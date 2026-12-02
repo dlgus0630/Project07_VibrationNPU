@@ -5,6 +5,9 @@ FPGA의 FFT·INT8 NPU·AXI·SPI·모터 제어·안전 회로를 VHDL RTL로 구
 상태 제어·데이터 계산·카운터·출력 레지스터의 역할을 각 프로세스에 명시한다.
 ARM 앱과 정수 기준 모델은 C, 분석·검증은 MATLAB·Python, 빌드는 Tcl을 사용한다.
 
+실측 프레임을 포함한 20개 기준 입력으로 feature·hidden·logits·class를 비교하고,
+NPU의 18클럭 처리 지연과 모터 제어·안전 회로의 클럭별 출력을 검사한다.
+
 ## 소스 구성
 
 - `fourier/vhdl/`: FFT·NPU·AXI·SPI·PID·encoder·PWM·안전 회로.
