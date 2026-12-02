@@ -6,22 +6,27 @@
 
 ## 1. 실측값으로 공부할 때
 
-시작 파일은 [RUN_MEASURED_STUDY.m](../RUN_MEASURED_STUDY.m)이다.
+프레임 하나를 따라 읽을 때는 [RUN_VIBRATION_FRAME.m](../RUN_VIBRATION_FRAME.m)에서 시작한다.
+전체 실험·그림·Simulink 실행은 [RUN_MEASURED_STUDY.m](../RUN_MEASURED_STUDY.m)이 담당한다.
+파일별 책임과 입출력은 [MATLAB 코드 구조](../matlab/README.md)에 정리했다.
 
 | 읽는 순서 | 파일 | 여기서 알아볼 것 |
 |---|---|---|
-| 1 | [실측 진동 불러오기](../matlab/measured/load_measured_vibration.m) | 왜 원본 해시, 64개 샘플, 수집 순서를 확인하는가 |
-| 2 | [실측 진동 분석](../matlab/measured/analyze_measured_vibration.m) | 원본 NPU 입력과 시각화용 평균 제거·PSD가 어떻게 다른가 |
+| 1 | [프레임 계산](../matlab/infer_vibration_frame.m) | FFT → 특징 → 신경망 → 결과 구조체의 순서 |
+| 2 | [실측 진동 불러오기](../matlab/measured/load_measured_vibration.m) | 왜 원본 해시, 64개 샘플, 수집 순서를 확인하는가 |
 | 3 | [정수 FFT](../matlab/fft64_fixed.m) | 비트 순서, butterfly, 매 단계 `/2`, signed 반올림 |
-| 4 | [정수 NPU](../matlab/npu_int8.m) | 특징 4개 → 은닉값 4개 → 점수 2개 → 클래스 |
+| 4 | [정수 NPU](../matlab/npu_int8.m), [은닉층](../matlab/npu_hidden_layer.m), [출력층](../matlab/npu_output_layer.m) | 가중합 → 정수 축소 → 포화 → 클래스 비교 |
 | 5 | [실측 Simulink 생성](../matlab/measured/build_measured_models.m) | 원본을 어느 블록에 넣고 어떤 중간값을 저장하는가 |
 | 6 | [모터 기록 불러오기](../matlab/measured/load_measured_motor.m)와 [분석](../matlab/measured/analyze_measured_motor.m) | 실제 속도·PWM·적분 레지스터와 단위 환산 |
+| 7 | [진동 통계](../matlab/measured/analyze_recorded_frames.m)와 [그림 출력](../matlab/measured/plot_measured_vibration.m) | 계산과 그림 저장이 각각 어디에서 이루어지는가 |
+| 8 | [전체 진동 분석](../matlab/measured/analyze_measured_vibration.m)과 [Simulink 실행](../matlab/measured/run_measured_simulink.m) | 배치 계산·결과 저장·재생 비교를 어떻게 호출하는가 |
 
 MATLAB에서 설명만 먼저 보려면 함수 경로를 추가한 후 `help`를 사용할 수 있다.
 
 ```matlab
 addpath('matlab', fullfile('matlab','measured'))
 help RUN_MEASURED_STUDY
+help RUN_VIBRATION_FRAME
 help load_measured_vibration
 help npu_int8
 ```

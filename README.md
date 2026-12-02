@@ -159,6 +159,12 @@ AXI interconnect, BRAM controller/memory, 직접 작성한 accelerator와 motor 
 
 ### 6-2. MATLAB·Simulink 정수 NPU 모델
 
+[MATLAB 코드 구조와 읽는 순서](matlab/README.md):
+[`RUN_VIBRATION_FRAME`](RUN_VIBRATION_FRAME.m)에서 실측 프레임 하나를 선택하고,
+[`infer_vibration_frame`](matlab/infer_vibration_frame.m)에서 FFT·특징·은닉층·출력 점수를 차례로 계산합니다.
+정리 전후의 계산은 GNU Octave에서 1,651프레임의 중간값을 비교했습니다.
+[검사 범위와 실행 기록](docs/evidence/matlab_readability_2026-12-02/README.md)을 함께 제공합니다.
+
 ![실제 저장된 Simulink NPU 모델의 원본 내장 미리보기](docs/images/simulink_npu_verified_thumbnail.png)
 
 위 그림은 **2026-09-17 MATLAB R2026a에서 저장된 `.slx`의 내장 원본 미리보기**입니다.
@@ -565,7 +571,7 @@ python3 tools/run.py build
 | 사용하는 자료 | 실행 범위 |
 |---|---|
 | 전체 저장소 | Golden·실측·6자유도 연구 및 `EXPORT_README_FIGURES` |
-| `artifacts/matlab_measured_input.zip` | 실측 원본을 포함한 `RUN_MEASURED_STUDY`; 그림은 `reports/measured/`에 생성 |
+| [`artifacts/matlab_measured_input_v5.zip`](artifacts/matlab_measured_input_v5.zip) | 역할별 MATLAB 함수와 실측 원본을 포함한 패키지; `RUN_VIBRATION_FRAME` 또는 `RUN_MEASURED_STUDY` 실행 |
 | `artifacts/matlab_research_input.zip` | 가정 기반 `RUN_RESEARCH_STUDY`와 Golden; 실측 CSV·모터 기록 미포함 |
 
 실측 ZIP의 진입점은 `RUN_MEASURED_STUDY`입니다. 전체 그림 내보내기는 전체 저장소에서

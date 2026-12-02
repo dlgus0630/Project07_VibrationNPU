@@ -53,7 +53,9 @@ report = RUN_MEASURED_STUDY(options);
 report = RUN_MEASURED_STUDY(struct('IncludeMotor', false));
 ```
 
-배포용 파일은 `artifacts/matlab_measured_input.zip`이다. 압축을 풀어 프로젝트의
+배포용 파일은 [`artifacts/matlab_measured_input_v5.zip`](../artifacts/matlab_measured_input_v5.zip)이다.
+역할별 함수 구조와 읽는 순서는 [MATLAB 코드 구조](../matlab/README.md)를 참고한다.
+압축을 풀어 프로젝트의
 `RUN_MEASURED_STUDY.m`이 있는 폴더에서 실행한다. 출력은 `reports/measured`에 저장된다.
 기존 연구 경로와 기존 golden 검증 스크립트는 별도로 유지한다.
 

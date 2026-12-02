@@ -1,0 +1,5 @@
+PASS integer pipeline: 1651 frames, 139 values each
+PASS adapters and batch: 360 recorded frames
+PASS archived Golden MEM: 20 fixtures
+PASS layer boundary cases: 32 models
+PASS recorded statistics: 7 runs (including constant-frame boundary)

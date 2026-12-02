@@ -1,0 +1,108 @@
+{
+  "baseline_git_commit": "fd35c53c6ac6d402c2243214fec05fdb3dc5e792",
+  "formatter": "MISS_HIT 0.9.44",
+  "checked_files": 20,
+  "comparison": "Identifiers, literals, operators and keywords match; whitespace, comments, continuation and delimiter tokens excluded.",
+  "files": [
+    {
+      "file": "EXPORT_README_FIGURES.m",
+      "before_sha256": "41a52d953809595b4a758923cd4ee38e7eb1ec584343bc4af531a8e71e46d3c3",
+      "after_sha256": "8503354b1c8a13d2ef7ba027b083278ee05bdb8b0a46e3e8b0a18183a362362e"
+    },
+    {
+      "file": "RUN_RESEARCH_STUDY.m",
+      "before_sha256": "42f34c96d5ac3fdd856ae859bed04e31c80eaba34c08c463306af94fc788eac8",
+      "after_sha256": "366fdfe4cc8247fa911dd3df59dfb250711be4f05362427b18da065b49960d38"
+    },
+    {
+      "file": "matlab/IDENTIFY_MOTOR.m",
+      "before_sha256": "1c5219654029981a69e726e23736541d0f3245df395a501e3add71ad00174f54",
+      "after_sha256": "9a16eb8a29e4b31a88ec460b77619cb9c9b7ad39fdd91dda25bf0770b0678f02"
+    },
+    {
+      "file": "matlab/measured/analyze_measured_motor.m",
+      "before_sha256": "5bc2bcdb148cdb6d5596bde297c3e45029373430938f8dfce72966ab4b0fc040",
+      "after_sha256": "b0e90f785647a34397306ac3bc6ebda1a36185b5021c0243de1aad69f0a784d3"
+    },
+    {
+      "file": "matlab/measured/load_measured_motor.m",
+      "before_sha256": "34aa68a28daab3305c5da122159723bd18a703a783c6e402878b7cba3cc2d4e8",
+      "after_sha256": "ec34f78cf6bd0387ce9cae59a70f5d1af9b4b1a2604c42aa80ec488070e49ef5"
+    },
+    {
+      "file": "matlab/measured/load_measured_vibration.m",
+      "before_sha256": "02140410f96e70e687a312a6bf4f3bad6e2b26daccf7450516a05564d5c6bdbf",
+      "after_sha256": "6a5a8ab8098d97055a023a5096d6c39fa41d236df01588aa6128ccc4044087e0"
+    },
+    {
+      "file": "matlab/measured/measured_sha256.m",
+      "before_sha256": "a7bd56b6afac164c2828eb17106bae42c8ba6d8c2439b9415ca846587ec7c8f2",
+      "after_sha256": "41d99097a04c11c65680e13babd92ac024ba4d7736684cc492f95d0a137fe591"
+    },
+    {
+      "file": "matlab/research/animate_vibration_3d.m",
+      "before_sha256": "3d0b90c9644ecd92789038d946aa6214456e165b70e66a1f6f641b6570f5bbed",
+      "after_sha256": "4c0c52177f3e697246b58a3ecaeccf9d8ac5e1bf7495ea987d3bd3d45defd191"
+    },
+    {
+      "file": "matlab/research/build_research_model.m",
+      "before_sha256": "7ef31f86bcea993f4dd523c222209fda9269686504c908cdb7fc4cbafde00a3d",
+      "after_sha256": "7ae1524fc101c1e1431aad1e01ca084ae31d831f3cbe54a7804a923dce705ca7"
+    },
+    {
+      "file": "matlab/research/vib3d_analyze.m",
+      "before_sha256": "372ac7c4f612f718b50291166a363b82f5848c72a5c401fb2b2d620a40fbe95b",
+      "after_sha256": "fd375b94b1a4c2122bea93d86f4ad4bf38a4f65f67247a34b7104afbda1a8256"
+    },
+    {
+      "file": "matlab/research/vib3d_classify.m",
+      "before_sha256": "1c0cd65c300cbe4fc139fd9f6f03bbf7961920919ffc0ae07469a0dd3b99e397",
+      "after_sha256": "051e90d73a508273dd28612bc9f6aebf85e9719a0bbbc7f5b9f6946311f2af8a"
+    },
+    {
+      "file": "matlab/research/vib3d_excitation.m",
+      "before_sha256": "af88902ab5d7ff8a1fa893d97563318c1a86bd71c76004ba0734653fc7547412",
+      "after_sha256": "7931aa002aedb98775cd4e8ef83cd74adb0a0b423f86b643b819f9e9e5c2d377"
+    },
+    {
+      "file": "matlab/research/vib3d_parameters.m",
+      "before_sha256": "cebe6a5e4f783fd3d9dd69962da628bfbc667b801642dea5a5eb1454f93aff22",
+      "after_sha256": "55715dd0f95d3739fc174e8411b307c93b0b52a79903f6abf36611aa263a2642"
+    },
+    {
+      "file": "matlab/research/vib3d_pipeline_self_test.m",
+      "before_sha256": "98a81cdae463dc5ad322f80d39977c137ceb348c7afcb24231d48b4a87140b4e",
+      "after_sha256": "35f650af7774b956de484aa3d77b57494051cce4b1a4eaf63b0449f25af6f827"
+    },
+    {
+      "file": "matlab/research/vib3d_plant_matrices.m",
+      "before_sha256": "fa6c309235ddd405156145766ab34b6bb89743c93165aa57fa50f8bb7104f2d6",
+      "after_sha256": "5096eb90e67b38d2f2e6244a20064e8ea21a43cd5a56c213dbf05e12adcb5e90"
+    },
+    {
+      "file": "matlab/research/vib3d_self_test.m",
+      "before_sha256": "e6ad24684633e0652b858aaf4e103f932fbf650176356687619ea79b7f83370e",
+      "after_sha256": "8873f87e6a2fc797270496f3ff6f91bdea9b38a710b89c20d876f59951e23d25"
+    },
+    {
+      "file": "matlab/research/vib3d_simulate.m",
+      "before_sha256": "7177cd9a356f1d579faab69ce9ace1ba09f0101f5d0f69bda7e46ee6e21998fb",
+      "after_sha256": "53a33ad4270bd608887eec42967c648d0727f433413b70bddd17afb9682bff4d"
+    },
+    {
+      "file": "matlab/research/vib3d_spectral.m",
+      "before_sha256": "9c682561149941bf31e2e14389c503bc881492f316f3ae96b735a682f16f1119",
+      "after_sha256": "071d74315b409b183af3544f50f5f7bd93675ac757f717e16e6a593e5532fe52"
+    },
+    {
+      "file": "matlab/research/vib3d_supervisor_step.m",
+      "before_sha256": "fc8151bf58106e34d633c176471bc3110761ac33a9e748b2b28f9c384b39ab29",
+      "after_sha256": "b653f1f9f6de8bafe12ef2052147f1bf34227ec3f806e7589fcdf50b4eab53ca"
+    },
+    {
+      "file": "matlab/source_digest.m",
+      "before_sha256": "981bce7ccd0154a56d1a8d5f5109e4474b23eb021a2c6bdedd244f3d6b31313c",
+      "after_sha256": "898e1bf724b829113275fd6b22382f7811bbc6e4d241ee19263351db92bb9c20"
+    }
+  ]
+}

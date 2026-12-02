@@ -5,6 +5,7 @@ No synthetic research sources, plant parameters, generated samples or old SLX
 artifacts are included. Model files are generated when MATLAB executes the
 measured entry point. Original capture bytes are copied without rewriting.
 """
+import argparse
 import csv
 import hashlib
 import json
@@ -69,6 +70,10 @@ def audit_motor(root):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path,
+                        default=ROOT / 'artifacts/matlab_measured_input_v5.zip')
+    args = parser.parse_args()
     # Fail on corrupt/missing captures; never fall back to an invented signal.
     reference = generate(ROOT, make_preview=True)
     motor_audit = audit_motor(ROOT)
@@ -80,7 +85,11 @@ def main():
     selected = set(reference['input_sha256'])
     selected.update(r['file'] for r in motor_audit['files'])
     selected.update({
-        'RUN_MEASURED_STUDY.m', 'matlab/fft64_fixed.m', 'matlab/npu_int8.m',
+        'RUN_MEASURED_STUDY.m', 'RUN_VIBRATION_FRAME.m', 'matlab/README.md',
+        'matlab/fft64_fixed.m', 'matlab/band_features_fixed.m',
+        'matlab/npu_int8.m', 'matlab/npu_hidden_layer.m', 'matlab/npu_output_layer.m',
+        'matlab/npu_layer_script.m', 'matlab/infer_vibration_frame.m',
+        'matlab/infer_vibration_frames.m',
         'matlab/fourier_fft_sl.m', 'matlab/fourier_features_sl.m',
         'docs/MATLAB_SIMULINK_MEASURED.md', 'docs/MATLAB_SIMULINK_RESEARCH.md',
         'docs/STUDY_CODE_NOTES.md', 'DESIGN.md',
@@ -112,6 +121,7 @@ def main():
 현재 폴더를 이 파일과 RUN_MEASURED_STUDY.m이 있는 곳으로 바꾸고 실행하세요.
 
 ```matlab
+result = RUN_VIBRATION_FRAME(1, 1); % 실측 프레임 하나의 계산 단계
 RUN_MEASURED_STUDY
 ```
 
@@ -126,9 +136,11 @@ MATLAB/Simulink 실행 확인은 아직 수행하지 않았습니다.
 기존 source 전체를 위한 FPGA build gate 패키지가 아니므로 .pass 파일을 만들지 않습니다.
 
 자세한 설명: [실측 가이드](docs/MATLAB_SIMULINK_MEASURED.md).
+파일별 책임과 읽는 순서: [MATLAB 코드 구조](matlab/README.md).
 기록된 Python 재현 결과: reports/measured_offline/.
 """
-    output = ROOT / 'artifacts/matlab_measured_input.zip'
+    output = args.output
+    output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for name in files:
             archive.write(ROOT / name, PREFIX + '/' + name)
