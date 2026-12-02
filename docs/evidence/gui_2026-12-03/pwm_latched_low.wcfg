@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config><wave_state/>
+<db_ref_list><db_ref path="/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/simulation/tb_pwm_scope_vhdl.wdb" id="1"><top_modules><top_module name="tb_pwm_scope_vhdl"/></top_modules></db_ref></db_ref_list>
+<zoom_setting><ZoomStartTime time="455000.000 ns"/><ZoomEndTime time="635000.000 ns"/><Cursor1Time time="530000.000 ns"/></zoom_setting>
+<column_width_setting><NameColumnWidth column_width="330"/><ValueColumnWidth column_width="115"/></column_width_setting>
+<WVObjectSize size="10"/>
+<wvobject type="logic" fp_name="/tb_pwm_scope_vhdl/class_valid"><obj_property name="ElementShortName">class_valid</obj_property><obj_property name="ObjectShortName">class_valid</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_pwm_scope_vhdl/class_id"><obj_property name="ElementShortName">class_id</obj_property><obj_property name="ObjectShortName">class_id</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_pwm_scope_vhdl/consecutive"><obj_property name="ElementShortName">consecutive</obj_property><obj_property name="ObjectShortName">consecutive</obj_property>
+<obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_pwm_scope_vhdl/warning"><obj_property name="ElementShortName">warning</obj_property><obj_property name="ObjectShortName">warning</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_pwm_scope_vhdl/derated"><obj_property name="ElementShortName">derated</obj_property><obj_property name="ObjectShortName">derated</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_pwm_scope_vhdl/fault"><obj_property name="ElementShortName">fault</obj_property><obj_property name="ObjectShortName">fault</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_pwm_scope_vhdl/armed"><obj_property name="ElementShortName">armed</obj_property><obj_property name="ObjectShortName">armed</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_pwm_scope_vhdl/requested_duty"><obj_property name="ElementShortName">requested_duty</obj_property><obj_property name="ObjectShortName">requested_duty</obj_property>
+<obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_pwm_scope_vhdl/U_MOTOR/U_IMPL/active_duty"><obj_property name="ElementShortName">active_duty</obj_property><obj_property name="ObjectShortName">active_duty</obj_property>
+<obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_pwm_scope_vhdl/pwm"><obj_property name="ElementShortName">pwm</obj_property><obj_property name="ObjectShortName">pwm</obj_property>
+</wvobject>
+</wave_config>

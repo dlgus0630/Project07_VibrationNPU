@@ -13,7 +13,9 @@
 | MATLAB 정수 기준 모델 | 2026-09-17에 저장된 `.mat`·`.slx` | [기준 배열](evidence/2026-09-17_matlab_reference.mat) · [Simulink 모델](evidence/2026-09-17_fourier_npu_algorithm.slx) |
 | 실측·6자유도 스터디 코드 | 독립 Python 수치 참조·정적 구문 검사 | [실측 코드](../tools/check_measured_replay.py) · [동역학 참조](../tools/check_research_reference.py) |
 
-README의 Vivado/XSim 화면 캡처일은 2026-09-25다. 구현·시뮬레이션 결과의 생성일은 위 표를 따른다.
+기존 Vivado/XSim 화면 캡처일은 2026-09-25다.
+`docs/images/gui_2026-12-03/`의 추가 화면은 현재 VHDL의 XSim 실행·단위 합성 결과를
+2026-12-03 Vivado GUI에서 캡처했다. [추가 자료의 소스·이미지 지문](evidence/gui_2026-12-03/capture_manifest.json)을 함께 제공한다.
 
 ## 2. 이미지별 원본
 
@@ -24,6 +26,11 @@ README의 Vivado/XSim 화면 캡처일은 2026-09-25다. 구현·시뮬레이션
 | `vivado_block_design.svg` | 같은 BD의 `write_bd_layout -format svg` 출력 | Vivado 벡터 도면 |
 | `vivado_timing_summary.png` | 2026-09-17 참조 구현의 `impl_1`에 `report_timing_summary` 적용 | Routed WNS·WHS |
 | `xsim_motor_safety.png` | 저장된 `tb_fourier_motor_behav.wdb`를 XSim에서 열어 캡처 | 참조 RTL의 분류·출력 제한·정지 파형 |
+| `gui_2026-12-03/pwm_*.png` | 현재 VHDL `tb_pwm_scope_vhdl`의 실제 WDB | 20 kHz, 50%·25%·래치 LOW·재arm |
+| `gui_2026-12-03/npu_18cycles.png` | 현재 VHDL 단독 FFT/NPU TB의 실제 WDB | 특징·은닉값·점수·18클럭 완료 |
+| `gui_2026-12-03/axi_handshake.png` | 현재 VHDL AXI TB의 실제 WDB | 주소·데이터 독립 수신과 응답 유지 |
+| `gui_2026-12-03/spi_atomic_read.png` | 현재 VHDL SPI TB의 실제 WDB | 2바이트 수신 후 16비트 결과 반영 |
+| `gui_2026-12-03/*_utilization.png` | 현재 VHDL의 단독 합성 DCP를 열어 `report_utilization -name` 실행 | 가속기·모터 제어 자원 수와 비율 |
 | `simulink_npu_verified_thumbnail.png` | 2026-09-17 `.slx`의 `metadata/thumbnail.png` | 저장된 정수 NPU 모델의 내장 미리보기 |
 | `matlab_saved_fft.png` | MATLAB 기준 `.mat`과 동일 입력을 Python/Matplotlib으로 렌더링 | 원시 입력과 저장된 정수 FFT 결과 |
 | `matlab_saved_npu_tensors.png` | 같은 `.mat`의 `expected_f/h/o`를 Python/Matplotlib으로 렌더링 | 실측 16개 입력의 feature·hidden·logits |

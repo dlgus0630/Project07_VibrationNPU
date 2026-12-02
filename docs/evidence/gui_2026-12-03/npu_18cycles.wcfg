@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config><wave_state/>
+<db_ref_list><db_ref path="/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/simulation/tb_fft_npu_native_vhdl.wdb" id="1"><top_modules><top_module name="tb_fft_npu_native_vhdl"/></top_modules></db_ref></db_ref_list>
+<zoom_setting><ZoomStartTime time="8000.000 ns"/><ZoomEndTime time="8310.000 ns"/><Cursor1Time time="8245.000 ns"/></zoom_setting>
+<column_width_setting><NameColumnWidth column_width="330"/><ValueColumnWidth column_width="115"/></column_width_setting>
+<WVObjectSize size="10"/>
+<wvobject type="logic" fp_name="/tb_fft_npu_native_vhdl/clk"><obj_property name="ElementShortName">clk</obj_property><obj_property name="ObjectShortName">clk</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_fft_npu_native_vhdl/fft_done"><obj_property name="ElementShortName">fft_done</obj_property><obj_property name="ObjectShortName">fft_done</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_fft_npu_native_vhdl/npu_start"><obj_property name="ElementShortName">npu_start</obj_property><obj_property name="ObjectShortName">npu_start</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_fft_npu_native_vhdl/npu_busy"><obj_property name="ElementShortName">npu_busy</obj_property><obj_property name="ObjectShortName">npu_busy</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_fft_npu_native_vhdl/npu_done"><obj_property name="ElementShortName">npu_done</obj_property><obj_property name="ObjectShortName">npu_done</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_fft_npu_native_vhdl/features"><obj_property name="ElementShortName">features</obj_property><obj_property name="ObjectShortName">features</obj_property>
+<obj_property name="Radix">HEXRADIX</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_fft_npu_native_vhdl/hidden"><obj_property name="ElementShortName">hidden</obj_property><obj_property name="ObjectShortName">hidden</obj_property>
+<obj_property name="Radix">HEXRADIX</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_fft_npu_native_vhdl/logits"><obj_property name="ElementShortName">logits</obj_property><obj_property name="ObjectShortName">logits</obj_property>
+<obj_property name="Radix">HEXRADIX</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_fft_npu_native_vhdl/class_id"><obj_property name="ElementShortName">class_id</obj_property><obj_property name="ObjectShortName">class_id</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_fft_npu_native_vhdl/cycles"><obj_property name="ElementShortName">cycles</obj_property><obj_property name="ObjectShortName">cycles</obj_property>
+<obj_property name="Radix">UNSIGNEDDECRADIX</obj_property>
+</wvobject>
+</wave_config>

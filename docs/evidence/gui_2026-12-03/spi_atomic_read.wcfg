@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config><wave_state/>
+<db_ref_list><db_ref path="/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/simulation/tb_spi.wdb" id="1"><top_modules><top_module name="tb_spi"/></top_modules></db_ref></db_ref_list>
+<zoom_setting><ZoomStartTime time="6400.000 ns"/><ZoomEndTime time="11500.000 ns"/><Cursor1Time time="11295.000 ns"/></zoom_setting>
+<column_width_setting><NameColumnWidth column_width="330"/><ValueColumnWidth column_width="115"/></column_width_setting>
+<WVObjectSize size="10"/>
+<wvobject type="logic" fp_name="/tb_spi/start"><obj_property name="ElementShortName">start</obj_property><obj_property name="ObjectShortName">start</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_spi/rd"><obj_property name="ElementShortName">rd</obj_property><obj_property name="ObjectShortName">rd</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_spi/read_two"><obj_property name="ElementShortName">read_two</obj_property><obj_property name="ObjectShortName">read_two</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_spi/busy"><obj_property name="ElementShortName">busy</obj_property><obj_property name="ObjectShortName">busy</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_spi/chip_select_n"><obj_property name="ElementShortName">chip_select_n</obj_property><obj_property name="ObjectShortName">chip_select_n</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_spi/sclk"><obj_property name="ElementShortName">sclk</obj_property><obj_property name="ObjectShortName">sclk</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_spi/mosi"><obj_property name="ElementShortName">mosi</obj_property><obj_property name="ObjectShortName">mosi</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_spi/miso"><obj_property name="ElementShortName">miso</obj_property><obj_property name="ObjectShortName">miso</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_spi/read_word"><obj_property name="ElementShortName">read_word</obj_property><obj_property name="ObjectShortName">read_word</obj_property>
+<obj_property name="Radix">HEXRADIX</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_spi/done"><obj_property name="ElementShortName">done</obj_property><obj_property name="ObjectShortName">done</obj_property>
+</wvobject>
+</wave_config>

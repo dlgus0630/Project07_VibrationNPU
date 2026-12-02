@@ -362,6 +362,16 @@ VHDL RTL은 XSim의 **13개 시험을 통과**했습니다. 기준값 비교와 
 [13개 시험 로그·소스 지문](docs/evidence/readability_complete_2026-11-15/) ·
 [VHDL 설계·검증 상세](docs/VHDL_DESIGN.md)
 
+#### 현재 VHDL의 NPU 처리 파형
+
+![현재 VHDL NPU의 18클럭 처리와 완료 신호](docs/images/gui_2026-12-03/npu_18cycles.png)
+
+현재 VHDL을 XSim 2024.2에서 실행해 캡처했습니다. `npu_busy`가 올라간 8,065 ns부터
+`npu_done`이 올라간 8,245 ns까지 **18클럭 × 10 ns = 180 ns**이며, 완료 시 `cycles=18`을 확인합니다.
+같은 TB에서 기존 Golden 입력 20개의 특징·은닉값·점수·클래스를 비교했습니다.
+[NPU·AXI-Lite·SPI 대표 파형 설명](docs/PORTFOLIO_WAVEFORMS.md) ·
+[이번 대표 시험 5개 로그와 원본 WDB](docs/evidence/gui_2026-12-03/)
+
 #### XSim 모터·안전 통합 파형
 
 ![XSim에서 연 모터 제어와 연속 이상 정지 파형](docs/images/xsim_motor_safety.png)
@@ -374,6 +384,23 @@ VHDL RTL은 XSim의 **13개 시험을 통과**했습니다. 기준값 비교와 
 [참조 RTL 모터 통합 로그](docs/evidence/2026-09-17_tb_fourier_motor.log)
 
 ### 14-2. 구현 타이밍과 자원
+
+#### 현재 VHDL 단위 합성 자원 사용률
+
+| FFT·NPU 가속기 `axi_vibration_top` | 모터 제어 `fourier_motor_control` |
+|---|---|
+| ![가속기 Vivado 자원 사용률](docs/images/gui_2026-12-03/accelerator_utilization.png) | ![모터 제어 Vivado 자원 사용률](docs/images/gui_2026-12-03/motor_utilization.png) |
+
+| 단독 합성 모듈 | LUT | FF | DSP | BRAM tile |
+|---|---:|---:|---:|---:|
+| FFT·NPU 가속기 | 7,298 (13.72%) | 2,893 (2.72%) | 4 (1.82%) | 0 |
+| 모터 제어 | 790 (1.48%) | 813 (0.76%) | 4 (1.82%) | 0 |
+
+2026-12-03 현재 VHDL을 **XC7Z020-CLG400-1, out-of-context** 조건으로 합성한 실제 Vivado 화면입니다.
+LUT는 조합 논리, FF는 상태·데이터 저장, DSP는 전용 곱셈·누산 자원입니다.
+아래의 전체 시스템 routed 결과는 PS·AXI 연결·공용 BRAM까지 포함하는 별도 범위입니다.
+[가속기 보고서](docs/evidence/gui_2026-12-03/accelerator_utilization.rpt) ·
+[모터 보고서](docs/evidence/gui_2026-12-03/motor_utilization.rpt)
 
 #### Vivado Timing Summary 실제 화면
 
@@ -420,6 +447,25 @@ UART `x`로 저장된 실제 이상 윈도우를 PL FFT/NPU에 세 번 입력하
 warning 단계에서는 50%가 유지되고, derate에서 25%, latch에서 PWM이 LOW가 되었습니다.
 정지 상태는 JD1의 정적 LOW 파형과 모터 구동 정지 기록으로 확인했습니다.
 [시험 절차·원본 기록](artifacts/safety_supervisor_hardware_2026-09-15.md)
+
+#### 같은 듀티 조건의 현재 VHDL 시뮬레이션
+
+![50%·25%·래치 LOW와 명시적 재arm의 실제 XSim 화면](docs/images/gui_2026-12-03/pwm_overview.png)
+
+듀티는 **HIGH 시간 / 주기 × 100**입니다. 위 실측 사진의 20 kHz는 주기 50 μs이며,
+50%에서는 HIGH 25 μs, 25%에서는 HIGH 12.5 μs입니다.
+현재 VHDL TB도 100 MHz 클럭·5,000클럭 PWM 주기로 실행해 같은 시간 비율을 확인했습니다.
+
+| 사진에서 확인할 것 | 시뮬레이션에서 함께 볼 신호 | 자동 판정 |
+|---|---|---|
+| 50.0%, 주기 50 μs | `active_duty=2048`, 첫 이상은 `warning=1` | HIGH 2,500 / 5,000클럭 |
+| 25.0%, 주기 50 μs | `consecutive=2`, `derated=1`, `active_duty=1024` | HIGH 1,250 / 5,000클럭 |
+| 펄스 없이 LOW 유지 | `fault=1`, `armed=0`, `active_duty=0` | 연속 15,000클럭 LOW |
+
+래치 구간에서는 요청 코드가 남아 있어도 구동 허용이 차단되어 PWM이 LOW로 유지됩니다.
+실측 LOW 사진의 `?`가 붙은 자동 듀티·주기 표시는 판정에 사용하지 않고 평탄한 LOW 파형을 확인합니다.
+[사진과 50%·25%·정지 파형을 나란히 읽는 상세 설명](docs/PWM_SCOPE_COMPARISON.md) ·
+[VHDL 비교 TB](fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd)
 
 #### 분류 데이터와 연산 성능
 
@@ -573,8 +619,8 @@ python3 tools/run.py build
 |---|---|
 | 전체 저장소 | Golden·실측·6자유도 연구 및 `EXPORT_README_FIGURES` |
 | [`artifacts/matlab_measured_input_v6.zip`](artifacts/matlab_measured_input_v6.zip) | 입력·계산·표시·재생 함수를 분리한 실측 패키지; `RUN_VIBRATION_FRAME` 또는 `RUN_MEASURED_STUDY` 실행 |
-| [`artifacts/matlab_input_v2.zip`](artifacts/matlab_input_v2.zip) | 현재 소스의 정수 Golden 검증 패키지; `RUN_MATLAB_CHECKS` 실행 |
-| [`artifacts/matlab_research_input_v2.zip`](artifacts/matlab_research_input_v2.zip) | 가정 기반 `RUN_RESEARCH_STUDY`와 Golden; 실측 CSV·모터 기록 미포함 |
+| [`artifacts/matlab_input_v3.zip`](artifacts/matlab_input_v3.zip) | 현재 소스의 정수 Golden 검증 패키지; `RUN_MATLAB_CHECKS` 실행 |
+| [`artifacts/matlab_research_input_v3.zip`](artifacts/matlab_research_input_v3.zip) | 가정 기반 `RUN_RESEARCH_STUDY`와 Golden; 실측 CSV·모터 기록 미포함 |
 
 실측 ZIP의 진입점은 `RUN_MEASURED_STUDY`입니다. 전체 그림 내보내기는 전체 저장소에서
 `RUN_MATLAB_CHECKS → RUN_MEASURED_STUDY → EXPORT_README_FIGURES` 순서로 실행합니다.

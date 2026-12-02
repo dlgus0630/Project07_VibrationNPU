@@ -1,0 +1,25 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Thu Dec  3 05:45:38 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_axi_capture/xsim_script.tcl
+# xsim {tb_axi_capture} -wdb {/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/simulation/tb_axi.wdb} -autoloadwcfg -tclbatch {/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/simulation/tb_axi_record.tcl}
+Time resolution is 1 ps
+source /home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/simulation/tb_axi_record.tcl
+## log_wave -r /
+WARNING: [Simtcl 6-197] One or more HDL objects could not be logged because of object type or size limitations.  To see details please rerun the command with -verbose (-v).
+## open_vcd {/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/simulation/tb_axi.vcd}
+## log_vcd /tb_axi/*
+INFO: HDL object /tb_axi/mem is an unpacked array. VCD does not support unpacked array type according to IEEE LRM 1800-2009, section21.7.5.
+INFO: HDL object /tb_axi/samples is an unpacked array. VCD does not support unpacked array type according to IEEE LRM 1800-2009, section21.7.5.
+## run all
+TEST PASS tb_axi AW/W skew, backpressure, byte strobes, busy reject, SPI status, PI tuning regs, quad status
+$finish called at time : 26600 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb_vhdl/tb_axi.sv" Line 385
+## close_vcd
+## quit
+INFO: [Common 17-206] Exiting xsim at Thu Dec  3 05:45:42 2026...

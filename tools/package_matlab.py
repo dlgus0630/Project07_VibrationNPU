@@ -12,7 +12,7 @@ EXCLUDED = {'artifacts', 'reports', 'build', 'measurements', '__pycache__', '.gi
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/matlab_input_v2.zip')
+    parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/matlab_input_v3.zip')
     args = parser.parse_args()
     files = [path for path in sorted(ROOT.rglob('*')) if path.is_file()
              and not any(part in EXCLUDED for part in path.relative_to(ROOT).parts)]

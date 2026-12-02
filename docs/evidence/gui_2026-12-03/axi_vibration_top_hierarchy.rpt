@@ -1,0 +1,40 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2024.2 (lin64) Build 5239630 Fri Nov 08 22:34:34 MST 2024
+| Date         : Thu Dec  3 05:46:32 2026
+| Host         : dlgus0630-850XAC running 64-bit Ubuntu 24.04.4 LTS
+| Command      : report_utilization -hierarchical -file /home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/synthesis/axi_vibration_top_hierarchy.rpt
+| Design       : axi_vibration_top
+| Device       : xc7z020clg400-1
+| Speed File   : -1
+| Design State : Synthesized
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++-----------------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
+|        Instance       |       Module       | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++-----------------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
+| axi_vibration_top     |              (top) |       7298 |       7298 |       0 |    0 | 2893 |      0 |      0 |          4 |
+|   (axi_vibration_top) |              (top) |          0 |          0 |       0 |    0 |    0 |      0 |      0 |          0 |
+|   U_IMPL              | axi_vibration_impl |       7298 |       7298 |       0 |    0 | 2893 |      0 |      0 |          4 |
+|     U_CORE            |     vibration_core |       7078 |       7078 |       0 |    0 | 2591 |      0 |      0 |          4 |
+|       (U_CORE)        |     vibration_core |        122 |        122 |       0 |    0 |  125 |      0 |      0 |          0 |
+|       U_FFT           |     fft64_features |       6505 |       6505 |       0 |    0 | 2281 |      0 |      0 |          4 |
+|       U_NPU           |            npu_2pe |        451 |        451 |       0 |    0 |  185 |      0 |      0 |          0 |
+|         (U_NPU)       |            npu_2pe |         67 |         67 |       0 |    0 |  121 |      0 |      0 |          0 |
+|         U_PE0         |             mac_pe |        203 |        203 |       0 |    0 |   32 |      0 |      0 |          0 |
+|         U_PE1         |           mac_pe_0 |        184 |        184 |       0 |    0 |   32 |      0 |      0 |          0 |
+|     U_MISO_SYNC       |         input_sync |          0 |          0 |       0 |    0 |    2 |      0 |      0 |          0 |
+|     U_REGS            |      axi_registers |        140 |        140 |       0 |    0 |  193 |      0 |      0 |          0 |
+|     U_SPI             |        mpu_reg_spi |         80 |         80 |       0 |    0 |  107 |      0 |      0 |          0 |
++-----------------------+--------------------+------------+------------+---------+------+------+--------+--------+------------+
+
+

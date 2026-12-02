@@ -1,0 +1,76 @@
+{
+  "status": "PASS",
+  "timestamp_utc": "2026-12-02T20:57:59.874975+00:00",
+  "tool": "Vivado/XSim 2024.2",
+  "tests": {
+    "tb_fft_npu_native_vhdl": "Note: TEST PASS tb_fft_npu_native_vhdl: 20 Golden cases and NPU 18 cycles",
+    "tb_safety_supervisor": "TEST PASS tb_safety_supervisor",
+    "tb_axi": "TEST PASS tb_axi AW/W skew, backpressure, byte strobes, busy reject, SPI status, PI tuning regs, quad status",
+    "tb_spi": "TEST PASS tb_spi read/write, atomic signed sample, reset abort",
+    "tb_pwm_scope_vhdl": "Note: TEST PASS tb_pwm_scope_vhdl: 20kHz, 50%, warning hold, 25%, latched LOW, explicit rearm"
+  },
+  "source_sha256": {
+    "fourier/vhdl/vibration_types.vhd": "d3823f7a0aa07eef9de048d818a90a1ac6e8095ba4a8fc7130f929dae2555d20",
+    "fourier/vhdl/vibration_regs.vhd": "83eec323743326157e7d6754fd4a7ffd4d7c2f19fd7df66911de6512795efa4c",
+    "common/reset_sync.vhd": "c90f52860844976d6fe91231b6246f34422f2cf08be39ab26f4ab66b7ac22c17",
+    "fourier/vhdl/input_sync_rtl.vhd": "bbeafe141934bb5c67a96daa9a0005fdc6f6756596dd360447912bdc923c7617",
+    "fourier/vhdl/mac_pe_rtl.vhd": "5cc3e6c6ad0496ce0d32ad73d81c7077e2138b584b51f6f5958a5f527f28d9bc",
+    "fourier/vhdl/fault_latch_rtl.vhd": "7bdb4c45f1450d91ce65ca9162cbd26a477bb9153a2ee4e99020be34029a6cd0",
+    "fourier/vhdl/safety_supervisor_rtl.vhd": "a91cd48da5596bb251422bee4491e5b689449e04f50118c6c601ac325ae6ba9a",
+    "fourier/vhdl/unsigned_divider_rtl.vhd": "81fdc269e6275ecc4cc9426f86b6d1c198eb04acbe4cebeec39c3ce38695ed19",
+    "fourier/vhdl/pwm_period_rtl.vhd": "dc7eeed4826fa1c5c6f805ea80486b6d75f7c238beb394eaf41f5dc3328150e0",
+    "fourier/vhdl/mpu_spi_fsm.vhd": "d5b6c288d048bf090a0416198e97aec1666c8e0e360ed5f92a8193db082e91fd",
+    "fourier/vhdl/fft64_features_fsm.vhd": "26af0bb5b263dc031d6cfeb3aebc5819457802168a2ffba81dc242b695ae7692",
+    "fourier/vhdl/npu_2pe_fsm.vhd": "8ae43cd7ef62a48edaf4441cb4c9e24c9dd18b3c985733378c5be546bf3b09c2",
+    "fourier/vhdl/vibration_core_fsm.vhd": "5489e590fab26fdf123a707c05759e374a66d6cae85c9a1af7fe32bb6a8eaca7",
+    "fourier/vhdl/pid_controller_fsm.vhd": "a05e33cb18c3f0999df95fa1bf56e49defc3b3b6d251a95dc6b5ad3509470efc",
+    "fourier/vhdl/encoder_quadrature_rtl.vhd": "d27cb1d6ad90239a90db2d96f28107f192c8b0f6a015408d94fd0fae8f4551df",
+    "fourier/vhdl/encoder_speed_rtl.vhd": "fcc62a85c09a95b319d8c6681bd4a960f8be37616e34fc1f5d18bf92bb1b05f0",
+    "fourier/vhdl/motor_run_control_rtl.vhd": "744e7330e8af515e50f388a8fd7e3c888be1b93960feeca2dc322db7701c1ad3",
+    "fourier/vhdl/fourier_motor_struct.vhd": "cd3006a07c19495da152fe57ac1c6a71399393cf8cbc44acbff437801575f8f4",
+    "fourier/vhdl/fourier_motor_control.vhd": "e74da6a7d51a12b6cb3b765578db7f8ff4ba2f318b6f7d5c3d8218daac9e5181",
+    "fourier/vhdl/axi_registers_rtl.vhd": "0a92616ceab43c26f7a5cd4ef9db93f29d9c67ba08c06d85578c72737a02bd49",
+    "fourier/vhdl/axi_vibration_struct.vhd": "9ba7964ce376b7b4a4dcc722bb7b4b8837e8da0d0a20fe284cdf44cd0ae617d7",
+    "fourier/vhdl/axi_vibration_top.vhd": "046a6def8030c11df77af35148ef11e23fb40b44f531b349c4f54da97a94eb23",
+    "fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd": "ae5cb87934bd9347087e0bf8e5bbd630ca13f0e795df880ca0a56fd44ad7db63",
+    "fourier/tb_vhdl/tb_safety_supervisor.sv": "57c74308994e987ef5191e303582eb56d3fb0f2eb25e9165331dcdb214ca3aa5",
+    "fourier/tb_vhdl/tb_axi.sv": "ac4f1d7a1e323d80f82a363e417d08c94edaad351e6eca983e1604848dd6da72",
+    "fourier/tb_vhdl/tb_spi.sv": "f38038d3735b487eb97020eee819267afc840e43b8032b3c4251f88bff07119c",
+    "fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd": "ff8c9fd9d046164485535f562fc0fc9df6ea049cd9213d5540e4fa085124814d",
+    "data/features.mem": "793e79255654b731f8401bd3a46ffa1ef90b9e47952dae417e9acf5d5b6f4417",
+    "data/shift.mem": "e3c0eb8d222a7f104323a5a0789c9fef978968b2b26f16f82da465b5701a2fe5",
+    "data/bias.mem": "83cab0f6ce8038275eac453dc7f9ee744d60e6159bf4d0f41827a49003ca1bc0",
+    "data/tw_im.mem": "afee13ebdc1ec0bd3f085e667098c426e6801bf3308eda80b05dbc4c3f608111",
+    "data/class.mem": "c2733cfad7a103e12fcc6e9e59145120c138c1120a45b913ad4e061f3b67b430",
+    "data/samples.mem": "77338e28f205dc5bf33cf7d1b9bd4cf64464e568e9cc24461a6990ef05413db8",
+    "data/tw_re.mem": "b3883ca6c049e566ebc4d86fcdda8362b4b64c5e34c7e912b34db6a86e7a9e34",
+    "data/fft_re.mem": "fc6734befea8353a472c7beb55cfa6c7956886cb5c40bca8e3fd134df0bdce30",
+    "data/w0.mem": "751922f602aae66978205fd02b556803279668b6ad09170b385e5f5df0cee2d3",
+    "data/w1.mem": "b8aa98405132b7833d43b89ff65781940d5b431747d999a0680e361da89fb77a",
+    "data/hidden.mem": "6f788ea460d0826da803bbbf31e3af059bb54002d123c1bd1a8697ac272248d9",
+    "data/logits.mem": "95286012667c418e02a498a1483682f8a3a07363cf168cacb065a02aefb419a1",
+    "data/fft_im.mem": "0dfa23ffc26e86920d5fd939ac2f954f95cb84bbde2b29ccfb569907fef94f1e"
+  },
+  "waves": {
+    "tb_fft_npu_native_vhdl": {
+      "wdb": "a9393255ed790d6dcaa8b0e2ec212a2ed354dc29343915490dc423a91b3c7e55",
+      "vcd": "7990a46af7fa3f1c4959eb1286dd1c8cfa69e6c38643ee96f4cb154803226a1a"
+    },
+    "tb_safety_supervisor": {
+      "wdb": "e793aaa15606c82fd96e27840edf7a0cd69b45b7cd7100353d32ce7d8e274512",
+      "vcd": "c40325ab42e9069a068994297fa90aad7527dced2b6d371b3068a362cd03b6ff"
+    },
+    "tb_axi": {
+      "wdb": "ca9784c0b095b04dce495a95bcab93ad27c8413e9a93cf1deb026d5ade8322dd",
+      "vcd": "3cbe4a9e079d9837da3be0fdd79a8c2ff9b51dca2d301e29ebf60c7a2f2e4d7b"
+    },
+    "tb_spi": {
+      "wdb": "3994d2c5c364e2a8cccb7342fec7c0726eb746401392a757713bb266b1956f7d",
+      "vcd": "5e58d0796757ff25135f9f245858dc5b0c81fb69312a8370fe7515eefc674c28"
+    },
+    "tb_pwm_scope_vhdl": {
+      "wdb": "f97124c28592244b4dbd93ce08ac3d7241d7b3a6492bc191b07fbf0ee221f494",
+      "vcd": "1a8e57270f465c66b9569c53376ac9e454a5420aecb9e99aa98039f40f2b3a8d"
+    }
+  }
+}

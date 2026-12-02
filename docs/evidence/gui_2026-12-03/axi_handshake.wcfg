@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<wave_config><wave_state/>
+<db_ref_list><db_ref path="/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/build/portfolio_capture_2026-12-03/simulation/tb_axi.wdb" id="1"><top_modules><top_module name="tb_axi"/></top_modules></db_ref></db_ref_list>
+<zoom_setting><ZoomStartTime time="0.000 ns"/><ZoomEndTime time="650.000 ns"/><Cursor1Time time="120.000 ns"/></zoom_setting>
+<column_width_setting><NameColumnWidth column_width="330"/><ValueColumnWidth column_width="115"/></column_width_setting>
+<WVObjectSize size="10"/>
+<wvobject type="logic" fp_name="/tb_axi/clk"><obj_property name="ElementShortName">clk</obj_property><obj_property name="ObjectShortName">clk</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_axi/awaddr"><obj_property name="ElementShortName">awaddr</obj_property><obj_property name="ObjectShortName">awaddr</obj_property>
+<obj_property name="Radix">HEXRADIX</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_axi/awvalid"><obj_property name="ElementShortName">awvalid</obj_property><obj_property name="ObjectShortName">awvalid</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_axi/awready"><obj_property name="ElementShortName">awready</obj_property><obj_property name="ObjectShortName">awready</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_axi/wdata"><obj_property name="ElementShortName">wdata</obj_property><obj_property name="ObjectShortName">wdata</obj_property>
+<obj_property name="Radix">HEXRADIX</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_axi/wvalid"><obj_property name="ElementShortName">wvalid</obj_property><obj_property name="ObjectShortName">wvalid</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_axi/wready"><obj_property name="ElementShortName">wready</obj_property><obj_property name="ObjectShortName">wready</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_axi/bvalid"><obj_property name="ElementShortName">bvalid</obj_property><obj_property name="ObjectShortName">bvalid</obj_property>
+</wvobject>
+<wvobject type="logic" fp_name="/tb_axi/bready"><obj_property name="ElementShortName">bready</obj_property><obj_property name="ObjectShortName">bready</obj_property>
+</wvobject>
+<wvobject type="array" fp_name="/tb_axi/bresp"><obj_property name="ElementShortName">bresp</obj_property><obj_property name="ObjectShortName">bresp</obj_property>
+<obj_property name="Radix">HEXRADIX</obj_property>
+</wvobject>
+</wave_config>
