@@ -1,7 +1,7 @@
-function replay = run_measured_simulink(dataset, motorRecords, vibrationResults, outDir, options)
+function replay = run_measured_simulink(dataset, motorRecords, vibrationResults, outputFolder, options)
     % RUN_MEASURED_SIMULINK 진동·모터 기록의 Simulink 재생을 실행하고 비교한다.
     % 입력 dataset/motorRecords : 원본 기록, vibrationResults : 정수 기준 결과.
-    %       outDir/options     : 결과 폴더와 실행 선택 사항.
+    %       outputFolder/options     : 결과 폴더와 실행 선택 사항.
     % 출력 replay : 생성 모델·그림·실험별 비교 결과·실행 상태.
 
     %% 1. 반환값과 실행 조건 준비
@@ -22,81 +22,21 @@ function replay = run_measured_simulink(dataset, motorRecords, vibrationResults,
     end
 
     %% 2. 이번 실행의 캐시·생성 폴더 설정
-    previousConfig = [];
-    try
-        previousConfig = Simulink.fileGenControl('getConfig');
-    catch configError
-        warning('Measured:PreviousFileGenConfig', ...
-                ['Previous Simulink file-generation configuration could not be read; ' ...
-                 'using this study folder. %s'], configError.message);
-    end
-    Simulink.fileGenControl('set', ...
-                            'CacheFolder', fullfile(outDir, 'sim_cache'), ...
-                            'CodeGenFolder', fullfile(outDir, 'sim_codegen'), ...
-                            'keepPreviousPath', false, 'createDir', true);
-    if ~isempty(previousConfig)
-        configCleanup = onCleanup(@() Simulink.fileGenControl( ...
-                                                              'setConfig', 'config', previousConfig)); %#ok<NASGU>
-    end
+    configCleanup = configure_replay_cache(outputFolder); %#ok<NASGU>
 
     %% 3. 원본 기록을 담은 모델 생성
-    replay.models = build_measured_models(outDir, dataset, motorRecords);
+    replay.models = build_measured_models(outputFolder, dataset, motorRecords);
 
     %% 4. 진동 실험별 FFT·NPU와 재생 결과 비교
-    for runIndex = 1:numel(dataset.runs)
-        recordedRun = dataset.runs(runIndex);
-        runFolder = fullfile(outDir, 'vibration', recordedRun.run_id);
-        if ~isfolder(runFolder)
-            mkdir(runFolder);
-        end
-        fprintf('Simulink measured frame replay: %s\n', recordedRun.run_id);
-        runResult = validate_vibration( ...
-                                       recordedRun, vibrationResults.runs(runIndex), runFolder);
-        if runIndex == 1
-            replay.vibration = runResult;
-        else
-            replay.vibration(runIndex) = runResult;
-        end
-    end
+    replay.vibration = validate_vibration_runs(dataset, vibrationResults, outputFolder);
 
     %% 5. 모터 실험별 기록 채널 비교
-    for runIndex = 1:numel(motorRecords)
-        recordedRun = motorRecords(runIndex);
-        runFolder = fullfile(outDir, 'motor', recordedRun.name);
-        if ~isfolder(runFolder)
-            mkdir(runFolder);
-        end
-        fprintf('Simulink original telemetry replay: %s\n', recordedRun.name);
-        runResult = validate_motor(recordedRun, runFolder);
-        if runIndex == 1
-            replay.motor = runResult;
-        else
-            replay.motor(runIndex) = runResult;
-        end
-    end
+    replay.motor = validate_motor_runs(motorRecords, outputFolder);
     replay.status = 'PASSED_EXACT_RECORDED_DATA_REPLAY';
 
     %% 6. 모델 그림 저장과 표시 상태 정리
-    modelNames = {'measured_vibration_replay'};
-    if options.IncludeMotor
-        modelNames{end + 1} = 'measured_motor_telemetry_replay';
-    end
-    for modelIndex = 1:numel(modelNames)
-        modelName = modelNames{modelIndex};
-        diagramPath = fullfile(outDir, [modelName '_diagram.png']);
-        try
-            print(['-s' modelName], '-dpng', '-r150', diagramPath);
-            replay.diagram_files{end + 1} = diagramPath;
-        catch printError
-            warning('Measured:DiagramExport', ...
-                    'Replay passed; diagram PNG unavailable: %s', printError.message);
-        end
-        if strcmp(options.Visible, 'on')
-            open_system(modelName);
-        else
-            close_system(modelName, 0);
-        end
-    end
+    replay.diagram_files = export_replay_diagrams(outputFolder, options);
+
 end
 
 function report = validate_vibration(recordedRun, expected, folder)
@@ -190,4 +130,91 @@ function values = read_log(simulationOutput, name, recordCount, width)
         values = values';
     end
     assert(isequal(size(values), [recordCount width]), 'Measured:ReplayShape', 'Unexpected logged shape: %s.', name);
+end
+
+function cleanup = configure_replay_cache(outputFolder)
+    % 현재 실행 폴더를 설정하고, 유효한 이전 설정의 복원 핸들을 돌려준다.
+    cleanup = [];
+    previousConfig = [];
+    try
+        previousConfig = Simulink.fileGenControl('getConfig');
+    catch configError
+        warning('Measured:PreviousFileGenConfig', ...
+                ['Previous Simulink file-generation configuration could not be read; ' ...
+                 'using this study folder. %s'], configError.message);
+    end
+    Simulink.fileGenControl('set', ...
+                            'CacheFolder', fullfile(outputFolder, 'sim_cache'), ...
+                            'CodeGenFolder', fullfile(outputFolder, 'sim_codegen'), ...
+                            'keepPreviousPath', false, 'createDir', true);
+    if ~isempty(previousConfig)
+        cleanup = onCleanup(@() Simulink.fileGenControl( ...
+                                                        'setConfig', 'config', previousConfig)); %#ok<NASGU>
+    end
+
+end
+
+function results = validate_vibration_runs(dataset, vibrationResults, outputFolder)
+    % 진동 실험마다 원본·FFT·NPU·라벨·품질 출력을 비교한다.
+    results = struct([]);
+    for runIndex = 1:numel(dataset.runs)
+        recordedRun = dataset.runs(runIndex);
+        runFolder = fullfile(outputFolder, 'vibration', recordedRun.run_id);
+        if ~isfolder(runFolder)
+            mkdir(runFolder);
+        end
+        fprintf('Simulink measured frame replay: %s\n', recordedRun.run_id);
+        runResult = validate_vibration( ...
+                                       recordedRun, vibrationResults.runs(runIndex), runFolder);
+        if runIndex == 1
+            results = runResult;
+        else
+            results(runIndex) = runResult;
+        end
+    end
+
+end
+
+function results = validate_motor_runs(motorRecords, outputFolder)
+    % 모터 실험마다 기록된 전체 채널을 비교한다.
+    results = struct([]);
+    for runIndex = 1:numel(motorRecords)
+        recordedRun = motorRecords(runIndex);
+        runFolder = fullfile(outputFolder, 'motor', recordedRun.name);
+        if ~isfolder(runFolder)
+            mkdir(runFolder);
+        end
+        fprintf('Simulink original telemetry replay: %s\n', recordedRun.name);
+        runResult = validate_motor(recordedRun, runFolder);
+        if runIndex == 1
+            results = runResult;
+        else
+            results(runIndex) = runResult;
+        end
+    end
+end
+
+function diagramFiles = export_replay_diagrams(outputFolder, options)
+    % 생성한 모델 화면을 저장하고 표시 옵션을 적용한다.
+    diagramFiles = {};
+    modelNames = {'measured_vibration_replay'};
+    if options.IncludeMotor
+        modelNames{end + 1} = 'measured_motor_telemetry_replay';
+    end
+    for modelIndex = 1:numel(modelNames)
+        modelName = modelNames{modelIndex};
+        diagramPath = fullfile(outputFolder, [modelName '_diagram.png']);
+        try
+            print(['-s' modelName], '-dpng', '-r150', diagramPath);
+            diagramFiles{end + 1} = diagramPath;
+        catch printError
+            warning('Measured:DiagramExport', ...
+                    'Replay passed; diagram PNG unavailable: %s', printError.message);
+        end
+        if strcmp(options.Visible, 'on')
+            open_system(modelName);
+        else
+            close_system(modelName, 0);
+        end
+    end
 end

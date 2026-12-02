@@ -9,6 +9,8 @@
 프레임 하나를 따라 읽을 때는 [RUN_VIBRATION_FRAME.m](../RUN_VIBRATION_FRAME.m)에서 시작한다.
 전체 실험·그림·Simulink 실행은 [RUN_MEASURED_STUDY.m](../RUN_MEASURED_STUDY.m)이 담당한다.
 파일별 책임과 입출력은 [MATLAB 코드 구조](../matlab/README.md)에 정리했다.
+[전체 파일과 하위 함수 목록](../matlab/MODULE_INDEX.md)에는 실측 로더·통계·그래프,
+Simulink 하위 블록 생성, 3D 장면 생성·프레임 갱신 및 TC별 검증 코드를 함께 정리했다.
 
 | 읽는 순서 | 파일 | 여기서 알아볼 것 |
 |---|---|---|

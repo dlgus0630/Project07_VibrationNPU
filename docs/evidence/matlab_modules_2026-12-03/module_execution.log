@@ -1,0 +1,7 @@
+PASS mechanical variants: 4; 16 excitations; 8004 FRF rows
+PASS spectral cases: 36
+PASS policy steps: 5000
+PASS framing lengths: 7
+PASS motor captures: 5 and no-tracking boundary
+PASS quality/sensor frames: 360; frame buffer samples: 193
+PASS geometry cases: 5

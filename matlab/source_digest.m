@@ -1,32 +1,32 @@
-function value = source_digest(root)
+function value = source_digest(projectRoot)
     % Byte-identical to tools/gates.py. JVM is available in normal MATLAB Online sessions.
-    d = dir(fullfile(root, '**', '*'));
+    directoryEntries = dir(fullfile(projectRoot, '**', '*'));
     paths = {};
-    for k = 1:numel(d)
-        if d(k).isdir
+    for fileIndex = 1:numel(directoryEntries)
+        if directoryEntries(fileIndex).isdir
             continue
         end
-        full = fullfile(d(k).folder, d(k).name);
-        rel = strrep(full(numel(root) + 2:end), '\', '/');
-        parts = strsplit(rel, '/');
+        absolutePath = fullfile(directoryEntries(fileIndex).folder, directoryEntries(fileIndex).name);
+        relativePath = strrep(absolutePath(numel(projectRoot) + 2:end), '\', '/');
+        parts = strsplit(relativePath, '/');
         if any(ismember(parts, {'artifacts', 'reports', 'build', 'measurements', '__pycache__', '.git', 'docs'}))
             continue
         end
-        [~, ~, ext] = fileparts(rel);
-        if strcmpi(ext, '.md')
+        [~, ~, extension] = fileparts(relativePath);
+        if strcmpi(extension, '.md')
             continue
         end
-        paths{end + 1} = rel;
+        paths{end + 1} = relativePath;
     end
     paths = sort(paths);
-    md = java.security.MessageDigest.getInstance('SHA-256');
-    for k = 1:numel(paths)
-        md.update(typecast(uint8(unicode2native(paths{k}, 'UTF-8')), 'int8'));
-        f = fopen(fullfile(root, paths{k}), 'rb');
-        assert(f >= 0, 'Source missing');
-        bytes = fread(f, Inf, '*uint8');
-        fclose(f);
-        md.update(typecast(bytes, 'int8'));
+    sha256Digest = java.security.MessageDigest.getInstance('SHA-256');
+    for fileIndex = 1:numel(paths)
+        sha256Digest.update(typecast(uint8(unicode2native(paths{fileIndex}, 'UTF-8')), 'int8'));
+        fileHandle = fopen(fullfile(projectRoot, paths{fileIndex}), 'rb');
+        assert(fileHandle >= 0, 'Source missing');
+        bytes = fread(fileHandle, Inf, '*uint8');
+        fclose(fileHandle);
+        sha256Digest.update(typecast(bytes, 'int8'));
     end
-    value = lower(reshape(dec2hex(typecast(md.digest(), 'uint8'), 2)', 1, []));
+    value = lower(reshape(dec2hex(typecast(sha256Digest.digest(), 'uint8'), 2)', 1, []));
 end

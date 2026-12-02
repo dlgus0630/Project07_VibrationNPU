@@ -72,7 +72,7 @@ def audit_motor(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path,
-                        default=ROOT / 'artifacts/matlab_measured_input_v5.zip')
+                        default=ROOT / 'artifacts/matlab_measured_input_v6.zip')
     args = parser.parse_args()
     # Fail on corrupt/missing captures; never fall back to an invented signal.
     reference = generate(ROOT, make_preview=True)
@@ -86,6 +86,7 @@ def main():
     selected.update(r['file'] for r in motor_audit['files'])
     selected.update({
         'RUN_MEASURED_STUDY.m', 'RUN_VIBRATION_FRAME.m', 'matlab/README.md',
+        'matlab/MODULE_INDEX.md',
         'matlab/fft64_fixed.m', 'matlab/band_features_fixed.m',
         'matlab/npu_int8.m', 'matlab/npu_hidden_layer.m', 'matlab/npu_output_layer.m',
         'matlab/npu_layer_script.m', 'matlab/infer_vibration_frame.m',

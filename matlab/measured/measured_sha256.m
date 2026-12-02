@@ -8,15 +8,15 @@ function value = measured_sha256(path)
     % A normal desktop/Online MATLAB JVM is required. No shell is invoked.
     assert(usejava('jvm'), 'Measured:JVMRequired', ...
            'SHA-256 verification requires MATLAB with its JVM enabled.');
-    fid = fopen(path, 'rb');
-    assert(fid >= 0, 'Measured:MissingFile', 'Cannot read file: %s', path);
-    cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
-    digest = java.security.MessageDigest.getInstance('SHA-256');
-    while ~feof(fid)
-        bytes = fread(fid, 1048576, '*uint8');
+    fileHandle = fopen(path, 'rb');
+    assert(fileHandle >= 0, 'Measured:MissingFile', 'Cannot read file: %s', path);
+    fileCleanup = onCleanup(@() fclose(fileHandle)); %#ok<NASGU>
+    sha256Digest = java.security.MessageDigest.getInstance('SHA-256');
+    while ~feof(fileHandle)
+        bytes = fread(fileHandle, 1048576, '*uint8');
         if ~isempty(bytes)
-            digest.update(typecast(bytes, 'int8'));
+            sha256Digest.update(typecast(bytes, 'int8'));
         end
     end
-    value = lower(reshape(dec2hex(typecast(digest.digest(), 'uint8'), 2).', 1, []));
+    value = lower(reshape(dec2hex(typecast(sha256Digest.digest(), 'uint8'), 2).', 1, []));
 end

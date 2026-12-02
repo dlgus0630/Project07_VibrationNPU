@@ -46,79 +46,15 @@ function path = build_vibration(outputFolder, run, model)
     set_param(modelName, 'Description', sprintf('Actual measured X-axis replay: %s. CSV SHA256 %s. No physical-time interpolation.', ...
                                                 run.run_id, run.source_sha256));
 
-    sourceSystem = subsystem(modelName, '01_Verified_recorded_windows', [35 145 225 310]);
-    names = {'Raw_X_INT16_counts', 'Measured_dt_us', 'Window_label_host_timestamp'};
-    variables = {'measured_raw', 'measured_dt_us', 'measured_metadata'};
-    for portIndex = 1:3
-        source(sourceSystem, names{portIndex}, variables{portIndex}, [35 40 + 75 * portIndex 225 75 + 75 * portIndex]);
-        port(sourceSystem, 'Out', names{portIndex}, portIndex, [305 50 + 75 * portIndex 335 70 + 75 * portIndex]);
-        line(sourceSystem, [names{portIndex} '/1'], ['Out_' names{portIndex} '/1']);
-    end
-    note(sourceSystem, ['Each record is an original 64-sample frame. Interpolation OFF. ' ...
-                        'Measured dt and host arrival timestamp remain separate; inter-frame samples were not acquired.'], [30 355 700 415]);
+    build_recorded_window_source(modelName);
 
-    fftSystem = subsystem(modelName, '02_FPGA_integer_FFT_features', [300 140 490 255]);
-    % [주3] 정수 FFT와 대역 특징은 배포한 처리 순서를 따릅니다. 원본 DC를 유지하며,
-    % 진단 PSD에서 쓰는 평균 제거/Hann 창을 추론 경로에 끼워 넣지 않습니다.
-    port(fftSystem, 'In', 'Raw_frame', 1, [20 100 50 120]);
-    chart(fftSystem, 'FFT64_scaled_by_64', sprintf('function v=fcn(u)\nv=fourier_fft_sl(u);\nend'), [105 80 300 140]);
-    chart(fftSystem, 'Four_L1_band_features', sprintf('function f=fcn(u)\nf=fourier_features_sl(u);\nend'), [365 80 565 140]);
-    line(fftSystem, 'In_Raw_frame/1', 'FFT64_scaled_by_64/1');
-    line(fftSystem, 'FFT64_scaled_by_64/1', 'Four_L1_band_features/1');
-    port(fftSystem, 'Out', 'Features', 1, [645 90 675 110]);
-    port(fftSystem, 'Out', 'FFT_real_imag', 2, [645 175 675 195]);
-    line(fftSystem, 'Four_L1_band_features/1', 'Out_Features/1');
-    line(fftSystem, 'FFT64_scaled_by_64/1', 'Out_FFT_real_imag/1');
-    note(fftSystem, ['Original raw DC is retained. No mean removal or Hann window before deployed inference. ' ...
-                     'Bins 1..6 / 7..12 / 13..20 / 21..31, >>5 and saturation to127.'], [25 255 775 320]);
+    build_integer_fft_path(modelName);
 
-    npuSystem = subsystem(modelName, '03_Existing_trained_INT8_NPU', [560 130 775 280]);
-    % [주4] floor(.../2^shift)는 정수 축소를, min/max는 표현 범위 포화를 재현합니다.
-    % 은닉층은 ReLU로 음수를 0으로 만들고, 출력 점수 두 개가 같으면 클래스 0을 고릅니다.
-    % npu_layer_script는 가중합·정수 축소·포화를 나눈 블록 코드를 생성합니다.
-    port(npuSystem, 'In', 'Features', 1, [20 105 50 125]);
-    chart(npuSystem, 'Hidden_ReLU_4x4', ...
-          npu_layer_script(model.w1, model.b1, model.shift1, 0, 127, 'f', 'h'), [105 85 290 145]);
-    chart(npuSystem, 'Logits_4x2', ...
-          npu_layer_script(model.w2, model.b2, model.shift2, -128, 127, 'h', 'o'), [350 85 530 145]);
-    chart(npuSystem, 'Argmax_tie_to_class0', sprintf('function c=fcn(o)\nc=double(o(2)>o(1));\nend'), [590 85 795 145]);
-    chain = {'In_Features', 'Hidden_ReLU_4x4', 'Logits_4x2', 'Argmax_tie_to_class0'};
-    for portIndex = 1:3
-        line(npuSystem, [chain{portIndex} '/1'], [chain{portIndex + 1} '/1']);
-    end
-    outs = {'Hidden', 'Logits', 'Class'};
-    for portIndex = 1:3
-        port(npuSystem, 'Out', outs{portIndex}, portIndex, [290 + 210 * portIndex 235 320 + 210 * portIndex 255]);
-        line(npuSystem, [chain{portIndex + 1} '/1'], ['Out_' outs{portIndex} '/1']);
-    end
-    note(npuSystem, 'Existing data/model.json weights. Training runs and original validation runs are reported separately; no retraining.', [25 325 950 370]);
+    build_integer_npu_path(modelName, model);
 
-    qualitySystem = subsystem(modelName, '04_Measured_frame_quality', [295 375 515 490]);
-    % [주5] 품질 출력 7개는 DC, AC RMS, ADC 양끝값 개수, dt 평균/최소/최대/흔들림입니다.
-    % dt는 첫 0을 제외한 63개이며, 여기 흔들림은 63으로 나눈 모집단 표준편차(us)입니다.
-    % 별도 MATLAB 분석의 std(dt,0,2)는 62로 나누는 표본 표준편차이므로 정의가 다릅니다.
-    port(qualitySystem, 'In', 'Raw', 1, [20 75 50 95]);
-    port(qualitySystem, 'In', 'Intervals', 2, [20 155 50 175]);
-    script = sprintf(['function q=fcn(raw,dt)\nx=double(raw(:)); d=double(dt(2:64));\n' ...
-                      'mu=sum(x)/64; rms_ac=sqrt(sum((x-mu).^2)/64);\n' ...
-                      'mean_dt=sum(d)/63; jitter=sqrt(sum((d-mean_dt).^2)/63);\n' ...
-                      'q=[mu;rms_ac;sum(x==-32768 | x==32767);mean_dt;min(d);max(d);jitter];\nend']);
-    chart(qualitySystem, 'DC_AC_RMS_clipping_timing', script, [120 85 385 155]);
-    line(qualitySystem, 'In_Raw/1', 'DC_AC_RMS_clipping_timing/1');
-    line(qualitySystem, 'In_Intervals/1', 'DC_AC_RMS_clipping_timing/2');
-    port(qualitySystem, 'Out', 'Quality', 1, [455 105 485 125]);
-    line(qualitySystem, 'DC_AC_RMS_clipping_timing/1', 'Out_Quality/1');
-    note(qualitySystem, 'Quality vector: DC, centered RMS [counts], rail count, mean/min/max dt [us], population dt jitter [us].', [25 240 700 285]);
+    build_frame_quality_path(modelName);
 
-    comparisonSystem = subsystem(modelName, '05_Recorded_label_comparison', [590 380 795 490]);
-    port(comparisonSystem, 'In', 'Class', 1, [20 65 50 85]);
-    port(comparisonSystem, 'In', 'Metadata', 2, [20 140 50 160]);
-    chart(comparisonSystem, 'Truth_prediction_correct', sprintf(['function y=fcn(c,m)\n' ...
-                                                                 'y=[m(2);c;double(c==m(2))];\nend']), [125 75 355 140]);
-    line(comparisonSystem, 'In_Class/1', 'Truth_prediction_correct/1');
-    line(comparisonSystem, 'In_Metadata/1', 'Truth_prediction_correct/2');
-    port(comparisonSystem, 'Out', 'Comparison', 1, [425 95 455 115]);
-    line(comparisonSystem, 'Truth_prediction_correct/1', 'Out_Comparison/1');
+    build_recorded_label_path(modelName);
 
     line(modelName, '01_Verified_recorded_windows/1', '02_FPGA_integer_FFT_features/1');
     line(modelName, '02_FPGA_integer_FFT_features/1', '03_Existing_trained_INT8_NPU/1');
@@ -277,4 +213,96 @@ function logging(modelName, name, signals, origins, position, prefix)
         line(logSystem, ['In_' signals{portIndex} '/1'], ['Log_' signals{portIndex} '/1']);
         line(modelName, origins{portIndex}, sprintf('%s/%d', name, portIndex));
     end
+end
+
+function build_recorded_window_source(modelName)
+    % 원본 프레임·측정 간격·메타데이터 출력 블록을 만든다.
+    sourceSystem = subsystem(modelName, '01_Verified_recorded_windows', [35 145 225 310]);
+    names = {'Raw_X_INT16_counts', 'Measured_dt_us', 'Window_label_host_timestamp'};
+    variables = {'measured_raw', 'measured_dt_us', 'measured_metadata'};
+    for portIndex = 1:3
+        source(sourceSystem, names{portIndex}, variables{portIndex}, [35 40 + 75 * portIndex 225 75 + 75 * portIndex]);
+        port(sourceSystem, 'Out', names{portIndex}, portIndex, [305 50 + 75 * portIndex 335 70 + 75 * portIndex]);
+        line(sourceSystem, [names{portIndex} '/1'], ['Out_' names{portIndex} '/1']);
+    end
+    note(sourceSystem, ['Each record is an original 64-sample frame. Interpolation OFF. ' ...
+                        'Measured dt and host arrival timestamp remain separate; inter-frame samples were not acquired.'], [30 355 700 415]);
+
+end
+
+function build_integer_fft_path(modelName)
+    % FFT와 대역 특징 블록을 연결한다.
+    fftSystem = subsystem(modelName, '02_FPGA_integer_FFT_features', [300 140 490 255]);
+    % [주3] 정수 FFT와 대역 특징은 배포한 처리 순서를 따릅니다. 원본 DC를 유지하며,
+    % 진단 PSD에서 쓰는 평균 제거/Hann 창을 추론 경로에 끼워 넣지 않습니다.
+    port(fftSystem, 'In', 'Raw_frame', 1, [20 100 50 120]);
+    chart(fftSystem, 'FFT64_scaled_by_64', sprintf('function v=fcn(u)\nv=fourier_fft_sl(u);\nend'), [105 80 300 140]);
+    chart(fftSystem, 'Four_L1_band_features', sprintf('function f=fcn(u)\nf=fourier_features_sl(u);\nend'), [365 80 565 140]);
+    line(fftSystem, 'In_Raw_frame/1', 'FFT64_scaled_by_64/1');
+    line(fftSystem, 'FFT64_scaled_by_64/1', 'Four_L1_band_features/1');
+    port(fftSystem, 'Out', 'Features', 1, [645 90 675 110]);
+    port(fftSystem, 'Out', 'FFT_real_imag', 2, [645 175 675 195]);
+    line(fftSystem, 'Four_L1_band_features/1', 'Out_Features/1');
+    line(fftSystem, 'FFT64_scaled_by_64/1', 'Out_FFT_real_imag/1');
+    note(fftSystem, ['Original raw DC is retained. No mean removal or Hann window before deployed inference. ' ...
+                     'Bins 1..6 / 7..12 / 13..20 / 21..31, >>5 and saturation to127.'], [25 255 775 320]);
+
+end
+
+function build_integer_npu_path(modelName, model)
+    % 기존 정수 계수로 은닉층·점수·판정 블록을 연결한다.
+    npuSystem = subsystem(modelName, '03_Existing_trained_INT8_NPU', [560 130 775 280]);
+    % [주4] floor(.../2^shift)는 정수 축소를, min/max는 표현 범위 포화를 재현합니다.
+    % 은닉층은 ReLU로 음수를 0으로 만들고, 출력 점수 두 개가 같으면 클래스 0을 고릅니다.
+    % npu_layer_script는 가중합·정수 축소·포화를 나눈 블록 코드를 생성합니다.
+    port(npuSystem, 'In', 'Features', 1, [20 105 50 125]);
+    chart(npuSystem, 'Hidden_ReLU_4x4', ...
+          npu_layer_script(model.w1, model.b1, model.shift1, 0, 127, 'f', 'h'), [105 85 290 145]);
+    chart(npuSystem, 'Logits_4x2', ...
+          npu_layer_script(model.w2, model.b2, model.shift2, -128, 127, 'h', 'o'), [350 85 530 145]);
+    chart(npuSystem, 'Argmax_tie_to_class0', sprintf('function c=fcn(o)\nc=double(o(2)>o(1));\nend'), [590 85 795 145]);
+    chain = {'In_Features', 'Hidden_ReLU_4x4', 'Logits_4x2', 'Argmax_tie_to_class0'};
+    for portIndex = 1:3
+        line(npuSystem, [chain{portIndex} '/1'], [chain{portIndex + 1} '/1']);
+    end
+    outs = {'Hidden', 'Logits', 'Class'};
+    for portIndex = 1:3
+        port(npuSystem, 'Out', outs{portIndex}, portIndex, [290 + 210 * portIndex 235 320 + 210 * portIndex 255]);
+        line(npuSystem, [chain{portIndex + 1} '/1'], ['Out_' outs{portIndex} '/1']);
+    end
+    note(npuSystem, 'Existing data/model.json weights. Training runs and original validation runs are reported separately; no retraining.', [25 325 950 370]);
+
+end
+
+function build_frame_quality_path(modelName)
+    % 원본 진동·샘플 간격의 품질 계산 블록을 만든다.
+    qualitySystem = subsystem(modelName, '04_Measured_frame_quality', [295 375 515 490]);
+    % [주5] 품질 출력 7개는 DC, AC RMS, ADC 양끝값 개수, dt 평균/최소/최대/흔들림입니다.
+    % dt는 첫 0을 제외한 63개이며, 여기 흔들림은 63으로 나눈 모집단 표준편차(us)입니다.
+    % 별도 MATLAB 분석의 std(dt,0,2)는 62로 나누는 표본 표준편차이므로 정의가 다릅니다.
+    port(qualitySystem, 'In', 'Raw', 1, [20 75 50 95]);
+    port(qualitySystem, 'In', 'Intervals', 2, [20 155 50 175]);
+    script = sprintf(['function q = fcn(raw,dt)\n' ...
+                      '    q = measured_frame_quality(raw,dt);\nend']);
+    chart(qualitySystem, 'DC_AC_RMS_clipping_timing', script, [120 85 385 155]);
+    line(qualitySystem, 'In_Raw/1', 'DC_AC_RMS_clipping_timing/1');
+    line(qualitySystem, 'In_Intervals/1', 'DC_AC_RMS_clipping_timing/2');
+    port(qualitySystem, 'Out', 'Quality', 1, [455 105 485 125]);
+    line(qualitySystem, 'DC_AC_RMS_clipping_timing/1', 'Out_Quality/1');
+    note(qualitySystem, 'Quality vector: DC, centered RMS [counts], rail count, mean/min/max dt [us], population dt jitter [us].', [25 240 700 285]);
+
+end
+
+function build_recorded_label_path(modelName)
+    % 원본 라벨과 예측 클래스 비교 블록을 만든다.
+    comparisonSystem = subsystem(modelName, '05_Recorded_label_comparison', [590 380 795 490]);
+    port(comparisonSystem, 'In', 'Class', 1, [20 65 50 85]);
+    port(comparisonSystem, 'In', 'Metadata', 2, [20 140 50 160]);
+    chart(comparisonSystem, 'Truth_prediction_correct', sprintf(['function y=fcn(c,m)\n' ...
+                                                                 'y=[m(2);c;double(c==m(2))];\nend']), [125 75 355 140]);
+    line(comparisonSystem, 'In_Class/1', 'Truth_prediction_correct/1');
+    line(comparisonSystem, 'In_Metadata/1', 'Truth_prediction_correct/2');
+    port(comparisonSystem, 'Out', 'Comparison', 1, [425 95 455 115]);
+    line(comparisonSystem, 'Truth_prediction_correct/1', 'Out_Comparison/1');
+
 end

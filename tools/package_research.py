@@ -5,6 +5,7 @@ The archive contains the same gate-tracked sources as package_matlab.py, plus
 the research guide. It does not contain generated or previously validated SLX
 files. RUN_RESEARCH_STUDY generates the new model inside MATLAB/Simulink.
 """
+import argparse
 import hashlib
 import json
 import zipfile
@@ -14,6 +15,9 @@ from gates import EXCLUDED, ROOT, digest
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/matlab_research_input_v2.zip')
+    args = parser.parse_args()
     documentation = [ROOT / 'docs' / name for name in
                      ('MATLAB_SIMULINK_RESEARCH.md', 'STUDY_CODE_NOTES.md', 'REAL_DATASET.md', 'HARDWARE.md')]
     documentation.append(ROOT / 'artifacts' / 'hardware_validation_2026-09-14.md')
@@ -26,7 +30,7 @@ def main():
              and not any(part in EXCLUDED for part in p.relative_to(ROOT).parts)]
     tracked = [p for p in files if p.suffix.lower() != '.md']
     source_hash = digest()
-    output = ROOT / 'artifacts' / 'matlab_research_input.zip'
+    output = args.output
     output.parent.mkdir(exist_ok=True)
     manifest = {
         'source_sha256': source_hash,
@@ -58,7 +62,7 @@ RUN_RESEARCH_STUDY('ripple')
 RUN_RESEARCH_STUDY('all')로 실행합니다. 새 MATLAB·Simulink 실행 검증은 아직 남아 있습니다.
 
 실측 센서 CSV와 모터 telemetry 원본은 이 ZIP에 포함되지 않습니다.
-실측 재현에는 별도 matlab_measured_input.zip을 사용하고 RUN_MEASURED_STUDY를 실행합니다.
+실측 재현에는 별도 matlab_measured_input_v6.zip을 사용하고 RUN_MEASURED_STUDY를 실행합니다.
 소스 지문을 유지하기 위해 실측 함수와 EXPORT_README_FIGURES 소스도 함께 들어 있지만,
 그 함수들은 이 연구 ZIP만으로 실행할 수 없습니다. README의 전체 그림 내보내기는
 실측 원본과 모든 소스가 있는 전체 저장소에서 수행해야 합니다.

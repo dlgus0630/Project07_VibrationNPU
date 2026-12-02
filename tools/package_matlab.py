@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import argparse
 import hashlib
 import zipfile
 from pathlib import Path
@@ -10,11 +11,14 @@ EXCLUDED = {'artifacts', 'reports', 'build', 'measurements', '__pycache__', '.gi
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/matlab_input_v2.zip')
+    args = parser.parse_args()
     files = [path for path in sorted(ROOT.rglob('*')) if path.is_file()
              and not any(part in EXCLUDED for part in path.relative_to(ROOT).parts)]
     digest_files = [path for path in files if path.suffix.lower() != '.md']
     expected = digest()
-    output = ROOT / 'artifacts' / 'matlab_input.zip'
+    output = args.output
     output.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
         for path in files:

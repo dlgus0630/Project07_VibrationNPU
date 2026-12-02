@@ -1,0 +1,602 @@
+{
+  "baseline_commit": "f5afdcf",
+  "reviewed_matlab_files": 52,
+  "files": [
+    {
+      "file": "EXPORT_README_FIGURES.m",
+      "role": "검증된 결과와 블록 화면 내보내기",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function EXPORT_README_FIGURES()",
+        "function paths = verify_files(projectRoot, files, context)",
+        "function hash = verify_golden(projectRoot)",
+        "function export_golden_tensors(reference, outputFolder)",
+        "function copy_verified_figures(projectRoot, verified, outputFolder)",
+        "function export_verified_models(projectRoot, outputFolder)"
+      ],
+      "sha256": "e7adcd353948888f85a4fc148c4589249c7ec3b163054abb606345fd700637fd"
+    },
+    {
+      "file": "RUN_MATLAB_CHECKS.m",
+      "role": "저장된 Golden·Simulink 정수 결과 검사",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function RUN_MATLAB_CHECKS()",
+        "function write_marker(path, value)",
+        "function values = read_hex(name, bits, signedValue)"
+      ],
+      "sha256": "c5115c6907cb6643a374d39db50fb73d92669a480e24af72cee727c2b41ce8eb"
+    },
+    {
+      "file": "RUN_MEASURED_STUDY.m",
+      "role": "실측 전체 분석의 실행 순서",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function study = RUN_MEASURED_STUDY(options)",
+        "function options = defaults(options)"
+      ],
+      "sha256": "eed51ed139af0e1873668b945e2d2392963ec4bc18af02b816b5378739cd514d"
+    },
+    {
+      "file": "RUN_RESEARCH_STUDY.m",
+      "role": "조건별 3D 계산의 실행 순서",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function study = RUN_RESEARCH_STUDY(scenario, options)",
+        "function options = defaults(options)",
+        "function validation = validate_simulink(parameters, result, folder)",
+        "function logValues = read_log(simulationOutput, name, sampleCount, width, time)",
+        "function export_pipeline(result, folder)",
+        "function plot_comparison(values, scenarios, outputFolder)",
+        "function write_json(path, value)",
+        "function [summary, comparisonRow, modelPath] = run_research_scenario(parameters, model, plant, name, folder, outputFolder, options, canSimulate, firstScenario)",
+        "function cleanup = configure_research_cache(outputFolder)"
+      ],
+      "sha256": "38d26b97f585aa7d5fea7064d90c57ae838e00c6aafb8e7f82415bd46e34b501"
+    },
+    {
+      "file": "RUN_VIBRATION_FRAME.m",
+      "role": "실측 프레임 하나 선택·추론",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function result = RUN_VIBRATION_FRAME(runIndex, frameIndex)"
+      ],
+      "sha256": "947ccb9cf30139e406a55b1539f58e88b8f15325c78adbabbc1f0e4e6bf98de6"
+    },
+    {
+      "file": "matlab/IDENTIFY_MOTOR.m",
+      "role": "지연 후보 적합·오차·물리 계수·그림",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function result = IDENTIFY_MOTOR(csvPath, makePlot)",
+        "function predicted = simulate_model(initial, dutyFraction, poleCoefficient, inputGain, offset, delaySamples)",
+        "function best = fit_delayed_model(speedRpm, dutyFraction, samplePeriodSeconds, trainingEnd, validationEnd)",
+        "function plot_identified_model(timeSeconds, dutyFraction, speedRpm, best, trainingEnd, validationEnd, values, folder, name)",
+        "function values = motor_model_metrics(speedRpm, dutyFraction, samplePeriodSeconds, best, trainingEnd, validationEnd)"
+      ],
+      "sha256": "2a782c8ab6006bc04ca58f57dc861e800bb73f6ff9dd3e5ec3d160bcade7d693"
+    },
+    {
+      "file": "matlab/band_features_fixed.m",
+      "role": "FFT 성분에서 NPU용 특징 4개를 추출한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function bandFeatures = band_features_fixed(fftReal, fftImag)"
+      ],
+      "sha256": "6a1bd0dc7f7ffb3e83092c0b2a7a45145f60bba4691faf086f23e40565a201f0"
+    },
+    {
+      "file": "matlab/build_model.m",
+      "role": "FFT·NPU 처리 순서대로 Simulink 블록을 만들고 저장한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function build_model(outputFolder)",
+        "function add_matlab_function(model, name, script, position)"
+      ],
+      "sha256": "190b29a554e5f781b68677cbf5bf0ec634590f9d6bbccc9cd5bd53833987e8c2"
+    },
+    {
+      "file": "matlab/fft64_fixed.m",
+      "role": "64개 원시 샘플의 고정소수점 FFT와 대역 특징을 계산한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function [fftReal, fftImag, bandFeatures] = fft64_fixed(inputSamples)",
+        "function [fftReal, fftImag] = load_bit_reversed_samples(inputSamples)",
+        "function [twiddleReal, twiddleImag] = create_twiddle_table()",
+        "function [upperReal, upperImag, lowerReal, lowerImag] = ...",
+        "function value = scale_butterfly_output(unscaledValue)"
+      ],
+      "sha256": "dc1254b4dab4a48ce9c0cb4fc824c7ff95f06a6c0e8119769c1f54e403da4ff0"
+    },
+    {
+      "file": "matlab/fourier_features_sl.m",
+      "role": "Simulink FFT 버스를 대역 특징 계산에 연결한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function bandFeatures = fourier_features_sl(fftComponents)"
+      ],
+      "sha256": "98e72ea3284b3c0bc51a053c56ddd6733479c0a6d1b5ed0cc1be46b74aec703b"
+    },
+    {
+      "file": "matlab/fourier_fft_sl.m",
+      "role": "Simulink FFT 블록의 입출력 형태를 맞춘다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function fftComponents = fourier_fft_sl(rawSamples)"
+      ],
+      "sha256": "2c3b3af8afdf18920167dfa9be5f6a317b96f5f81cae2c7a78a2e6735efe615b"
+    },
+    {
+      "file": "matlab/fourier_hidden_sl.m",
+      "role": "Simulink 은닉층 블록을 공통 추론 함수에 연결한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function hiddenValues = fourier_hidden_sl(bandFeatures)"
+      ],
+      "sha256": "30ef67d4d17102ae1fcc5705ba4c9605c9bc1e4afc2dcd5d501e498d4727ed17"
+    },
+    {
+      "file": "matlab/fourier_logits_sl.m",
+      "role": "Simulink 출력층 블록을 공통 추론 함수에 연결한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function outputLogits = fourier_logits_sl(hiddenValues)"
+      ],
+      "sha256": "4946f107a901df259dc8930e19ca53ed4c2a00ed38d312e679e7487ee95cf5da"
+    },
+    {
+      "file": "matlab/infer_vibration_frame.m",
+      "role": "한 프레임의 FFT·특징·신경망 결과를 계산한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function result = infer_vibration_frame(rawSamples, model)"
+      ],
+      "sha256": "e0bd36771f4dcf076675cd8524ce07401dc4fa387335fe3e3c195ea9572e3513"
+    },
+    {
+      "file": "matlab/infer_vibration_frames.m",
+      "role": "각 행의 원본 64개를 독립적으로 추론한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function results = infer_vibration_frames(rawFrames, model)"
+      ],
+      "sha256": "940a651f77de2efe87962e39d62edf419ae0701d750df90ced07675709e76502"
+    },
+    {
+      "file": "matlab/measured/analyze_measured_motor.m",
+      "role": "모터 통계 표·그림·보고서 저장",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function report = analyze_measured_motor(records, outputFolder, varargin)",
+        "function outputPath = plot_motor_record(record, outputFolder, visible)",
+        "function summary = collect_motor_statistics(records)"
+      ],
+      "sha256": "f25c0f7dc1f8706e59f13ed0b54d2d0b5bd6087be5669713783c0da38a0a18ca"
+    },
+    {
+      "file": "matlab/measured/analyze_measured_vibration.m",
+      "role": "실험별 추론·통계·표 구성",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function report = analyze_measured_vibration(dataset, outputFolder, visible)",
+        "function write_confusion(confusion, path)",
+        "function write_spectrum_csv(results, path)",
+        "function [runResult, metrics, summaryRow] = analyze_vibration_run(recordedRun, model, sampleRateHz)",
+        "function metrics = vibration_window_table(recordedRun, inference, signals, truth, correct)",
+        "function save_vibration_analysis(report, outputFolder)"
+      ],
+      "sha256": "047b45320f2e517a6b29cc849c8ead7639f8821c60d8c731827c459904c258b1"
+    },
+    {
+      "file": "matlab/measured/analyze_recorded_frames.m",
+      "role": "원본 프레임의 진동·PSD·타이밍 통계",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function signals = analyze_recorded_frames(recordedRun, sampleRateHz)"
+      ],
+      "sha256": "ce4ba1048acc82b3d3a91df8d13138391c5377c52bdb040eac19ff1cc8422282"
+    },
+    {
+      "file": "matlab/measured/build_measured_models.m",
+      "role": "입력·FFT·NPU·품질·판정 하위 블록 연결",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function models = build_measured_models(outputFolder, dataset, motorRecords)",
+        "function path = build_vibration(outputFolder, run, model)",
+        "function path = build_motor(outputFolder, record)",
+        "function create_model(modelName, recordCount)",
+        "function source = replay_input(values)",
+        "function path = finish_model(modelName, outputFolder)",
+        "function path = subsystem(parent, name, position)",
+        "function source(parent, name, variable, position)",
+        "function port(parent, direction, name, index, position)",
+        "function chart(parent, name, script, position)",
+        "function line(parent, from, to)",
+        "function note(parent, content, position)",
+        "function logging(modelName, name, signals, origins, position, prefix)",
+        "function build_recorded_window_source(modelName)",
+        "function build_integer_fft_path(modelName)",
+        "function build_integer_npu_path(modelName, model)",
+        "function build_frame_quality_path(modelName)",
+        "function build_recorded_label_path(modelName)"
+      ],
+      "sha256": "89812a0ff020365e06709f9eab3ae4554aa8280d4c79bff5c61dde0e6c2d1124"
+    },
+    {
+      "file": "matlab/measured/compare_measured_reference.m",
+      "role": "구현 언어로 계산한 참조 결과와 교차 확인한다. 먼저 같은 데이터/가중치인지 검사한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function checked = compare_measured_reference(projectRoot, dataset, report)"
+      ],
+      "sha256": "55bd574c2db0c18ecd5554a9dec7f09b215cc2473e651ab742ce70cb7c0f07eb"
+    },
+    {
+      "file": "matlab/measured/load_measured_motor.m",
+      "role": "모터 기록 형식·상태·단위 확인",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function records = load_measured_motor(projectRoot)",
+        "function digest = file_sha256(path)",
+        "function captureTable = read_motor_capture(path, required, columns, relative)",
+        "function exported = verify_motor_units(captureTable, columns, exportColumns, rpmPerCode, relative)"
+      ],
+      "sha256": "3704d3dfe40c8b62588d8d3d10397eab5372dc010d5c49d30d6d1480c8a7b30d"
+    },
+    {
+      "file": "matlab/measured/load_measured_vibration.m",
+      "role": "수집 목록·원본·프레임·신경망 계수 읽기",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function dataset = load_measured_vibration(projectRoot)",
+        "function require_fields(value, names, context)",
+        "function verify_split(projectRoot, runs, selectedRunIDs, filePrefix, expectedWindows)",
+        "function [manifest, manifestPath, trainingRunIDs, validationRunIDs] = read_capture_manifest(projectRoot)",
+        "function [csvPath, metadata, csvHash, metadataHash] = read_capture_source(projectRoot, manifest, source)",
+        "function [rawFrames, intervalsUs, hostTimestamps] = read_capture_frames(csvPath, source, metadata)",
+        "function [model, modelPath] = read_integer_classifier(projectRoot)"
+      ],
+      "sha256": "eac1ba0aef35c7cb6a2a624b9b2e445b80a8bc1a579b8671eb85b9dda7e2b445"
+    },
+    {
+      "file": "matlab/measured/measured_frame_quality.m",
+      "role": "한 프레임의 DC·RMS·샘플 간격 품질",
+      "review": "추가",
+      "functions": [
+        "function quality = measured_frame_quality(rawSamples, recordedIntervals)"
+      ],
+      "sha256": "71ec89af1a62f4b001bf62589d09afe6ebd66e267816ec918d63287d995bf588"
+    },
+    {
+      "file": "matlab/measured/measured_sha256.m",
+      "role": "원본 파일이 바뀌었는지 비교할 수 있도록 내용의 지문을 만듭니다.",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function value = measured_sha256(path)"
+      ],
+      "sha256": "406c91f474c27da7b39d3aa15d48e03294328507045f0acf5d4b2153ae7e2b36"
+    },
+    {
+      "file": "matlab/measured/measured_study_inputs.m",
+      "role": "파일 바이트의 지문이다. 동일 파일임을 추적하며 측정 정확도를 보증하지는 않는다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function provenance = measured_study_inputs(projectRoot, dataset, motorRecords)"
+      ],
+      "sha256": "c52a99b4896fda4643750a14fd5c7f767091a96d0279a021f91d43322fb8c8a3"
+    },
+    {
+      "file": "matlab/measured/measured_study_outputs.m",
+      "role": "실행에서 생성한 파일만 명시한다. 폴더 전체를 검색하면 과거 잔여 그림도 섞일 수 있다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function receipt = measured_study_outputs(projectRoot, study)"
+      ],
+      "sha256": "38dc149432d08240931c69320f4a9d392c16068779ec44d222567d2f15f558b3"
+    },
+    {
+      "file": "matlab/measured/motor_record_metrics.m",
+      "role": "추종 오차·듀티·상태 수치 계산",
+      "review": "추가",
+      "functions": [
+        "function metrics = motor_record_metrics(record)"
+      ],
+      "sha256": "2d9f8325b0b9ea434005751d3adb16201d9ad609a5e9dd6c85437059e3ed5321"
+    },
+    {
+      "file": "matlab/measured/plot_measured_vibration.m",
+      "role": "파형·PSD·품질·혼동행렬 표시",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function plot_measured_vibration(dataset, report, outputFolder, visible)",
+        "function plot_confusion(axesHandle, confusion, name)",
+        "function finish_figure(figureHandle, outputFolder, name, visible)",
+        "function plot_raw_frames(dataset, report, outputFolder, visible)",
+        "function plot_spectrum_surface(dataset, report, outputFolder, visible)",
+        "function plot_frame_quality(dataset, report, outputFolder, visible)",
+        "function plot_classifier_confusion(dataset, report, outputFolder, visible)"
+      ],
+      "sha256": "2b3c6bb2355a6476c398c3b3a0f5349a2e6989b7433e10343b6d8e3b89b78ea8"
+    },
+    {
+      "file": "matlab/measured/run_measured_simulink.m",
+      "role": "캐시 설정·실험별 재생 비교·다이어그램 저장",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function replay = run_measured_simulink(dataset, motorRecords, vibrationResults, outputFolder, options)",
+        "function report = validate_vibration(recordedRun, expected, folder)",
+        "function report = validate_motor(recordedRun, folder)",
+        "function source = replay_input(values)",
+        "function values = read_log(simulationOutput, name, recordCount, width)",
+        "function cleanup = configure_replay_cache(outputFolder)",
+        "function results = validate_vibration_runs(dataset, vibrationResults, outputFolder)",
+        "function results = validate_motor_runs(motorRecords, outputFolder)",
+        "function diagramFiles = export_replay_diagrams(outputFolder, options)"
+      ],
+      "sha256": "5b1366e098a77c77c722c7a93b28dd9893bb8901f699dc6dba5668fb1c5370ba"
+    },
+    {
+      "file": "matlab/measured/verify_measured_inputs.m",
+      "role": "계산 소스가 실행 도중 수정되면 어느 버전으로 계산했는지 모호해지므로 중단한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function verify_measured_inputs(projectRoot, provenance)"
+      ],
+      "sha256": "513764891581e9cff774e11b4882ceb43e20b85d1fc77b2b8a45793e69dc134b"
+    },
+    {
+      "file": "matlab/measured/write_measured_json.m",
+      "role": "읽을 수 있는 상태 파일을 남긴다. onCleanup은 오류가 나도 파일을 닫아 준다.",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function write_measured_json(path, value)"
+      ],
+      "sha256": "b5adc7f87c672adbe0431d7288e175f56e8e738b15856bd8bd933e1a1ab5d6ea"
+    },
+    {
+      "file": "matlab/npu_hidden_layer.m",
+      "role": "대역 특징 4개를 은닉 뉴런 4개의 정수값으로 변환한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function hiddenValues = npu_hidden_layer(bandFeatures, model)"
+      ],
+      "sha256": "42a14d1cf758b93b655fe2345cc600d25f3e502a280d37a28359fa8f98298978"
+    },
+    {
+      "file": "matlab/npu_int8.m",
+      "role": "학습된 4 -> 4 ReLU -> 2 정수 신경망으로 추론한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function [hiddenValues, outputLogits, classId] = npu_int8(bandFeatures, model)"
+      ],
+      "sha256": "402003364f42e87928b341ecbc1411e33853c1434fd1eed7b9a71a8c3ba9287f"
+    },
+    {
+      "file": "matlab/npu_layer_script.m",
+      "role": "고정 학습 계수를 갖는 Simulink MATLAB Function 코드를 만든다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function script = npu_layer_script(weights, biases, shiftBits, lowerLimit, upperLimit, inputName, outputName)"
+      ],
+      "sha256": "baf4562694f45b46f9a1d4b29170edc65a6f43870da2204381d47ea4252a61fd"
+    },
+    {
+      "file": "matlab/npu_output_layer.m",
+      "role": "은닉값 4개로 정상·주입 이상 점수 2개를 계산한다.",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function outputLogits = npu_output_layer(hiddenValues, model)"
+      ],
+      "sha256": "75af1035b790af2383bab2480ce1c72da846756e411ddcfd89de7f54414064a3"
+    },
+    {
+      "file": "matlab/research/animate_vibration_3d.m",
+      "role": "궤적 확인·장면 구성·프레임 갱신·영상 저장",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function outputs = animate_vibration_3d(result, parameters, outputFolder, options)",
+        "function settings = set_default(settings, name, value)",
+        "function style_axes(sceneAxes)",
+        "function draw_box(parent, center, dimensions, color)",
+        "function draw_cylinder_x(parent, start, lengthX, radius, color)",
+        "function h = plot3_local(parent, x, y, z, varargin)",
+        "function draw_triad(parent, origin, scale, labels)",
+        "function rotationMatrix = rotation_zyx(angles)",
+        "function [x, y, z] = spring_curve(bottom, top, radius, turns)",
+        "function [writer, path] = open_video(outputFolder, fileTag, frameRate)",
+        "function close_video(writer)",
+        "function cleanup_figure(figureHandle, shouldClose)",
+        "function options = animation_options(options)",
+        "function validate_trajectory(result, parameters)",
+        "function [scenario, fileTag] = animation_file_tag(result)",
+        "function scene = create_animation_scene(result, parameters, options, scenario)",
+        "function body = draw_motor_body(sceneAxes, geometry, bodyLength, bodyRadius, shaftRadius)",
+        "function rotor = draw_rotor(sceneAxes, body, geometry, shaftRadius, rotorX)",
+        "function diagnostics = draw_diagnostic_plots(figureHandle, result)",
+        "function update_frame(sampleIndex, result, parameters, options, scene, timelineSpeed)"
+      ],
+      "sha256": "cc378d2777b32cf6e1ea55c9a3d1985e8b5fdb428b7c936df5b6816bf064952f"
+    },
+    {
+      "file": "matlab/research/build_research_model.m",
+      "role": "외력·역학·센서·프레임·추론·정책 블록 연결",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function modelPath = build_research_model(outputFolder, parameters, plant, result, model)",
+        "function path = subsystem(parent, name, position)",
+        "function port(parent, direction, name, index, position)",
+        "function chart(parent, name, script, position)",
+        "function wire(parent, source, destination)",
+        "function note(parent, content, position)",
+        "function build_excitation_sources(modelName, parameters)",
+        "function build_mechanical_body(modelName, parameters)",
+        "function build_accelerometer(modelName, parameters)",
+        "function build_frame_acquisition(modelName)",
+        "function build_integer_inference(modelName, model)",
+        "function build_policy_observer(modelName, parameters)",
+        "function build_research_logs(modelName, parameters)"
+      ],
+      "sha256": "ecc8f691d6511186bf41fd5b9cce4c9ce9bedc861514ac92577c5516ea134d57"
+    },
+    {
+      "file": "matlab/research/vib3d_analyze.m",
+      "role": "축 통계·주파수 응답·모드 표·해석 그림",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function analysis = vib3d_analyze(parameters, plant, result, outputFolder)",
+        "function output = sensitivity_study(parameters)",
+        "function plot_modes(parameters, plant, outputFolder)",
+        "function write_figure(figureHandle, outputFolder, name)",
+        "function [metrics, welchSpectrum, spectrogram, keep] = calculate_axis_metrics(parameters, result)",
+        "function [modeTable, poleTable] = write_modal_tables(plant, outputFolder)",
+        "function write_time_history(result, outputFolder)",
+        "function plot_response_orbit(result, keep, outputFolder)",
+        "function plot_spectral_response(parameters, result, welchSpectrum, frequencyHz, accelerationResponse, forceAxis, outputFolder)",
+        "function plot_rotor_spectrogram(result, spectrogram, outputFolder)",
+        "function plot_sensitivity(analysis, outputFolder)"
+      ],
+      "sha256": "172ef4532b3525615ac673e5b0c8f32160f66de223b7ef94afb4a417f5d945e1"
+    },
+    {
+      "file": "matlab/research/vib3d_classify.m",
+      "role": "완성 프레임 추론·판정 유지·정책 관측",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function result = vib3d_classify(result, parameters, model)",
+        "function result = classify_complete_frames(result, model, frameCount, sampleCount)",
+        "function result = observe_policy(result, parameters, sampleCount)"
+      ],
+      "sha256": "fac8b131d4dda1d25f61707271f71277d74df601ed109275b1792eeec2f072f7"
+    },
+    {
+      "file": "matlab/research/vib3d_excitation.m",
+      "role": "회전 속도·위상·조건별 힘과 토크",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function input = vib3d_excitation(parameters, scenario)"
+      ],
+      "sha256": "04e77a8a4c5e0cf499ed0cf72146fbdf17de42b005ff52bb1de61f0fc0554240"
+    },
+    {
+      "file": "matlab/research/vib3d_frequency_response.m",
+      "role": "단위 힘에서 센서 가속도까지 모델 FRF",
+      "review": "추가",
+      "functions": [
+        "function [frequency, accelerationResponse, forceAxis] = vib3d_frequency_response(parameters, plant)"
+      ],
+      "sha256": "056d74e4d6e8a8661b39f35a21faf066685acf4d312154f0f371f816d1a0a908"
+    },
+    {
+      "file": "matlab/research/vib3d_parameters.m",
+      "role": "단위가 명시된 물리·센서·분석 설정",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function parameters = vib3d_parameters()"
+      ],
+      "sha256": "cb1deb1fc07f4361b9ebe564f31474b964d97d588961bde38b041db860a53b73"
+    },
+    {
+      "file": "matlab/research/vib3d_pipeline_self_test.m",
+      "role": "TC1~TC3 Golden·정책 경계 검사",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function report = vib3d_pipeline_self_test(projectRoot)"
+      ],
+      "sha256": "14ba66bd4087dfb5cc0af12ac795b2a75920d704d99478d3565d6c652eba8c56"
+    },
+    {
+      "file": "matlab/research/vib3d_plant_matrices.m",
+      "role": "지지점 행렬 조립·이산화·모드 계산",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function plant = vib3d_plant_matrices(parameters)",
+        "function skewMatrix = skew3(positionVector)",
+        "function plant = assemble_mount_matrices(plant, parameters)",
+        "function plant = calculate_modal_properties(plant)"
+      ],
+      "sha256": "06864d048c154fafc1c0c65e091eec2d330d8062d8a87ab4a6dd684204968e35"
+    },
+    {
+      "file": "matlab/research/vib3d_self_test.m",
+      "role": "TC1~TC8 물리·스펙트럼·재현성 검사",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function report = vib3d_self_test(parameters)",
+        "function state = held_sine(plant, samplePeriod, stepCount, angularFrequency)"
+      ],
+      "sha256": "02c3eec6ba026361e0d8d29b4f00213feb4266a3086327a8f6c8a91b6c9cbad5"
+    },
+    {
+      "file": "matlab/research/vib3d_simulate.m",
+      "role": "상태 갱신·센서 응답·정수화·에너지",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function result = vib3d_simulate(parameters, excitation)"
+      ],
+      "sha256": "a3b8656e0f59736bf55f2bb62eb587e38f40f0dab88f672e44f550ff4a94424f"
+    },
+    {
+      "file": "matlab/research/vib3d_spectral.m",
+      "role": "창·구간별 FFT·단측 PSD·Welch 평균",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function spectrum = vib3d_spectral(samples, sampleRateHz, segmentLength, overlapFraction)"
+      ],
+      "sha256": "7a5354e6d1fdc3233e7c3a31b436574110ce401ed435958895a809c172e482b7"
+    },
+    {
+      "file": "matlab/research/vib3d_supervisor_step.m",
+      "role": "명명된 상태 위치로 경고·제한·래치·watchdog 갱신",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function [nextState, policyOutput] = vib3d_supervisor_step(state, classId, frameValid, heartbeat, armed, clearRequest, requestedDuty, watchdogTicks)"
+      ],
+      "sha256": "c55b9f507e36940fa6b8352c326f5323de9e50058ea53320e1f858fc42037e51"
+    },
+    {
+      "file": "matlab/source_digest.m",
+      "role": "소스 경로와 바이트의 SHA-256",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function value = source_digest(projectRoot)"
+      ],
+      "sha256": "ac46b5f737a1b65e284eabe9d4bd9f3f966f65a5769965d94620168c37a4740d"
+    },
+    {
+      "file": "tests/matlab/verify_matlab_modules.m",
+      "role": "TC1~TC7 모듈·경계·생성 코드 전후 비교",
+      "review": "추가",
+      "functions": [
+        "function verify_matlab_modules(projectRoot, workFolder)",
+        "function count = check_mechanical_modules(parameters)",
+        "function count = check_spectral_module(parameters)",
+        "function count = check_policy_module()",
+        "function count = check_framing_module(projectRoot, parameters, frames)",
+        "function count = check_motor_statistics(records)",
+        "function count = check_generated_blocks(workFolder, parameters, inputs)",
+        "function count = check_geometry_math()",
+        "function write_block(folder, name, script)"
+      ],
+      "sha256": "df3bed6e1e783eea85fbf247a13ad3f718ef22983c1dd1a556f27a2060170fe6"
+    },
+    {
+      "file": "tests/matlab/verify_readable_math.m",
+      "role": "FFT·NPU 중간값과 통계 전후 비교",
+      "review": "기존 정리 유지·재검사",
+      "functions": [
+        "function verify_readable_math(projectRoot, workFolder)",
+        "function write_generated_function(folder, name, script)"
+      ],
+      "sha256": "c5600aee66036be4ba1d3d3a09e079f849636cbbb3e43fce0b2c40c7e2ff7ec3"
+    },
+    {
+      "file": "docs/demo/plot_disturbance_overlay.m",
+      "role": "원본 외란 기록과 저장된 식별 모델 표시",
+      "review": "이번 구조·명명·단계 정리",
+      "functions": [
+        "function plot_disturbance_overlay(csvPath)"
+      ],
+      "sha256": "90d233dda960e39aa4757d84a65553155ce440e7349ca892ad2b1d67f5343682"
+    }
+  ]
+}

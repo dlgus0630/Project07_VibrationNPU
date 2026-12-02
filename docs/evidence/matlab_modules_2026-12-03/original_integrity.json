@@ -1,0 +1,26 @@
+{
+  "docs/evidence/capture_manifest.json": {
+    "files": 42,
+    "mismatches": []
+  },
+  "docs/evidence/readability_complete_2026-11-15/validation.json": {
+    "files": 64,
+    "mismatches": []
+  },
+  "docs/evidence/readability_complete_2026-11-15/firmware_equivalence.json": {
+    "files": 25,
+    "mismatches": []
+  },
+  "docs/evidence/readability_complete_2026-11-15/golden_equivalence.json": {
+    "files": 13,
+    "mismatches": []
+  },
+  "docs/architecture/signal_manifest.json": {
+    "files": 25,
+    "mismatches": []
+  },
+  "docs/state_diagrams/state_manifest.json": {
+    "files": 23,
+    "mismatches": []
+  }
+}

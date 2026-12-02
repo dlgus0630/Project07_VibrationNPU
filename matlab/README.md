@@ -3,6 +3,9 @@
 계산 함수는 입력 인자로 받은 값으로 결과를 반환한다. 실측 파일 읽기, 그림 출력,
 Simulink 모델 생성, 결과 저장은 각 담당 함수에서 처리한다.
 
+[전체 MATLAB 파일별 책임과 하위 함수](MODULE_INDEX.md)에서 실행·입력·계산·표시·검증 파일을
+모두 확인할 수 있다. 공개 함수의 입출력을 읽고, 본문의 `%%` 단계와 이름 붙인 하위 함수를 따라간다.
+
 ## 먼저 읽을 파일
 
 프로젝트 루트에서 실측 프레임 하나를 계산한다. 실험 번호와 프레임 번호는 1부터 시작한다.
@@ -56,6 +59,8 @@ Simulink 재생 → 결과 저장이다. 다음 함수들이 실제 작업을 �
 | `analyze_measured_vibration` | 배치 추론·통계 결과를 기존 표와 보고서 스키마로 구성 |
 | `plot_measured_vibration` | 진동 분석 결과의 그림 출력 |
 | `analyze_measured_motor` | 원본 모터 텔레메트리의 통계와 그림 출력 |
+| `motor_record_metrics` | 한 모터 기록의 추종 오차·듀티·상태 수치 계산 |
+| `measured_frame_quality` | 한 프레임의 DC·RMS·포화·간격 품질 계산 |
 | `build_measured_models` | 기록 재생용 Simulink 블록과 연결 생성 |
 | `run_measured_simulink` | 캐시 설정, 시뮬레이션 실행, 원본·정수 기준값 비교 |
 | `compare_measured_reference` | 독립 정수 참조 결과와 비교 |
@@ -89,3 +94,15 @@ python3 tools/check_matlab_readability.py
 
 MATLAB·Simulink의 전체 실행 검사는 프로젝트 루트의 `RUN_MATLAB_CHECKS`와
 `RUN_MEASURED_STUDY`가 담당한다.
+
+나머지 모듈과 파일 형식의 정리 전후 비교는 다음 명령으로 실행한다.
+
+```bash
+python3 tools/check_matlab_modules.py
+python3 tools/audit_matlab_interfaces.py
+```
+
+모듈 비교는 원본 모터 기록 통계, 프레임 품질, 3D 행렬·가진력·PSD·회전, 정책 상태 전이,
+블록용 센서 변환과 프레임 버퍼를 확인한다. 인터페이스 검사는 기존 함수의 입출력 개수,
+출력 파일명, 프레임 표의 열 순서와 Simulink의 고정 신호 연결을 비교한다.
+이 비교 도구는 원본 코드 스냅샷이 포함된 전체 저장소에서 실행한다.
