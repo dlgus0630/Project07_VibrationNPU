@@ -143,11 +143,11 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 
 ![실측 입력 64개와 저장된 정수 FFT 결과](docs/images/matlab_saved_fft.png)
 
-위 패널은 정상과 주입 이상의 raw 64샘플, 아래 패널은 정수 FFT의 bin 1~31입니다. 주파수축은 명목 1 kHz 기준으로 bin 간격이 15.625 Hz이며 크기는 `FFT/64`의 count 단위입니다. FFT 입력에는 DC를 포함합니다.
+위 패널은 정상과 주입 이상의 raw 64샘플, 아래 패널은 정수 FFT의 bin 1–31입니다. 주파수축은 명목 1 kHz 기준으로 bin 간격이 15.625 Hz이며 크기는 `FFT/64`의 count 단위입니다. FFT 입력에는 DC를 포함합니다.
 
 ![실측 프레임 16개의 특징, 은닉값, logits heatmap](docs/images/matlab_saved_npu_tensors.png)
 
-각 행이 같은 실측 프레임입니다. 왼쪽부터 특징 4개, 은닉 활성값 4개, 출력 점수 2개이며 logits가 큰 쪽으로 분류합니다. 동점은 class 0입니다. 대역 bin은 1~6, 7~12, 13~20, 21~31입니다. [정수 연산 계약](DESIGN.md) · [MATLAB 코드 읽는 순서](matlab/README.md)
+각 행이 같은 실측 프레임입니다. 왼쪽부터 특징 4개, 은닉 활성값 4개, 출력 점수 2개이며 logits가 큰 쪽으로 분류합니다. 동점은 class 0입니다. 대역 bin은 1–6, 7–12, 13–20, 21–31입니다. [정수 연산 계약](DESIGN.md) · [MATLAB 코드 읽는 순서](matlab/README.md)
 
 #### 실측 전용 Simulink 재생과 3차원 스펙트럼
 
@@ -175,7 +175,7 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 |---|---|---|
 | 입력 | signed INT16 × 64 | MPU-6500 X축, ±2 g, 16,384 count/g |
 | FFT | signed INT16 Re/Im × 64 | bit-reversed load, 6단 butterfly, 단계별 `/2` |
-| 특징 | 0~127 × 4 | 대역별 `abs(Re)+abs(Im)` 합을 5비트 우시프트 후 포화 |
+| 특징 | 0–127 × 4 | 대역별 `abs(Re)+abs(Im)` 합을 5비트 우시프트 후 포화 |
 | 은닉층 | INT8 weight, INT32 누산 | MAC, bias, shift, ReLU와 포화 |
 | 출력 | signed INT8 logits × 2 | 재양자화 후 더 큰 점수 선택, 동점이면 class 0 |
 
@@ -188,9 +188,9 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 | 주소 | 주요 계약 |
 |---|---|
 | `0x43C00000` 제어 영역 | `+0x00` START·clear, `+0x04` BUSY·DONE·오류·안전 상태, `+0x08/+0x0C/+0x10` class와 처리 클럭 |
-| `0x43C00040` ~ `0x43C00064` | SPI 명령·응답, heartbeat, 속도·PWM telemetry, watchdog 카운터 |
-| `0x43C00068` ~ `0x43C00080` | open-loop 설정, PI 게인·anti-windup, quadrature 진단 |
-| `0x40000000` BRAM | word 0~63에 INT16 샘플, word 256~266에 feature·hidden·logits·class |
+| `0x43C00040`–`0x43C00064` | SPI 명령·응답, heartbeat, 속도·PWM telemetry, watchdog 카운터 |
+| `0x43C00068`–`0x43C00080` | open-loop 설정, PI 게인·anti-windup, quadrature 진단 |
+| `0x40000000` BRAM | 워드 0–63에 INT16 샘플을, 워드 256–266에 feature·hidden·logits·class를 저장합니다. |
 
 B/R 수신 측이 준비될 때까지 응답을 유지합니다. 아래 쓰기 파형에서 AW는 **55 ns**, W는 **95 ns**에 수신됩니다. `BREADY=0`인 동안 `BVALID`는 유지되고 **135 ns** 수신 에지에서 응답이 완료됩니다. [레지스터 정의](fourier/vhdl/vibration_regs.vhd) · [수치·주소 계약](DESIGN.md)
 
@@ -209,7 +209,7 @@ B/R 수신 측이 준비될 때까지 응답을 유지합니다. 아래 쓰기 �
 | 구동 중 heartbeat 500 ms 단절 | watchdog fault 래치, PWM LOW |
 | SW0 OFF → ON | 래치 해제와 재arm |
 
-래치 전 정상 판정은 연속 이상 횟수를 지웁니다. 래치 뒤에는 정지를 유지합니다. JD1~3은 PWM·IN1·IN2, JD4·JD7은 엔코더 C1·C2, JE1~4는 센서 SPI입니다. [안전 회로의 전이 조건](docs/SAFETY_SUPERVISOR.md) · [핀 맵과 배선](docs/HARDWARE.md)
+래치 전 정상 판정은 연속 이상 횟수를 지웁니다. 래치 뒤에는 정지를 유지합니다. JD1–3은 PWM·IN1·IN2, JD4·JD7은 엔코더 C1·C2, JE1–4는 센서 SPI입니다. [안전 회로의 전이 조건](docs/SAFETY_SUPERVISOR.md) · [핀 맵과 배선](docs/HARDWARE.md)
 
 <br>
 
@@ -327,8 +327,8 @@ flowchart LR
 |---|---|
 | 기록 데이터 평가 | 정상·주입 이상 각 3 run, 총 360 windows. 각 조건의 run 1·2로 학습하고 run 3으로 검증해 FP32 119/120, **INT8 118/120 (98.33%)**. INT8은 정상 58/60, 주입 이상 60/60. |
 | 저장 데이터 보드 재생 | CPU–PL 결과 **100/100 일치**. BRAM 입력·결과 기록을 포함한 PL 구간 833클럭(8.33 µs), NPU 18클럭(100 MHz). |
-| 속도 추종·정지 | 지령 2048, 측정 2040~2045로 오차 0.4% 이내. classifier 정지 때 전류 0.13 A → 0.01 A, 명시적 재arm 후 0.13 A. |
-| 외란·PI 게인 비교 | 12→9→12 V 외란 2회에서 속도 최대 −14.6%, 약 1.5~2 s 회복. PI 비교에서는 overshoot 11.10% → 3.68%, 후보 게인의 상승 응답은 느려졌습니다. |
+| 속도 추종·정지 | 지령 2048, 측정 2040–2045로 오차 0.4% 이내. classifier 정지 때 전류 0.13 A → 0.01 A, 명시적 재arm 후 0.13 A. |
+| 외란·PI 게인 비교 | 12→9→12 V 외란 2회에서 속도 최대 −14.6%, 약 1.5–2 s 회복. PI 비교에서는 overshoot 11.10% → 3.68%, 후보 게인의 상승 응답은 느려졌습니다. |
 
 [데이터 분리·정확도](docs/REAL_DATASET.md) · [저장 데이터 벤치마크](docs/PERFORMANCE.md) · [보드 통합 계측](artifacts/single_board_integration_2026-09-16.md) · [PI·quadrature 추가 계측](artifacts/single_board_integration_2026-09-17.md) · [실측 CSV](artifacts/experiments/)
 
