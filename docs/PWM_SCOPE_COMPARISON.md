@@ -72,6 +72,7 @@ TB는 연속 15,000클럭 동안 LOW를 검사하고, 정상 판정만으로 래
 
 ## 코드와 원본
 
+- [같은 세 조건의 ILA 신호·트리거 구성](ILA_PWM_EXPERIMENTS.md)
 - [PWM 비교 VHDL TB](../fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd): TC1~TC4 자동 판정
 - [운전·출력 제한](../fourier/vhdl/motor_run_control_rtl.vhd)
 - [안전 상태 갱신](../fourier/vhdl/safety_supervisor_rtl.vhd)

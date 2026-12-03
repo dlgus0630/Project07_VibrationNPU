@@ -586,6 +586,14 @@ EXPORT_README_FIGURES
 | MATLAB 정수 기준 모델 | 2026-09-17에 저장된 MATLAB 배열·Simulink 모델 | [MATLAB 기준 데이터](docs/evidence/2026-09-17_matlab_reference.mat) |
 | 실측·6자유도 스터디 코드 | 독립 Python 수치 참조·정적 구문 검사 | [실측 가이드](docs/MATLAB_SIMULINK_MEASURED.md) · [연구 가이드](docs/MATLAB_SIMULINK_RESEARCH.md) |
 
+### 14-7. PWM 실험용 ILA
+
+오실로스코프의 **정상 50%·제한 25%·래치 정지 LOW**에 맞춰, 분류 결과·연속 이상 횟수·
+안전 상태·요청 듀티·PWM 출력을 함께 관측하는 옵션을 제공합니다.
+12개 신호, 총 32비트를 100 MHz에서 16,384 samples 연속 저장해 163.84 μs를 확인합니다.
+기본 빌드는 ILA가 꺼져 있으며 `FOURIER_ILA_PROFILE=pwm`으로 선택합니다.
+[세 실험의 신호·트리거·빌드 방법](docs/ILA_PWM_EXPERIMENTS.md)에 설정과 검증 범위를 정리했습니다.
+
 ## 15. 빌드와 소프트웨어 연동
 
 MATLAB에서 `Project07_VibrationNPU`를 현재 폴더로 선택합니다.
@@ -619,8 +627,8 @@ python3 tools/run.py build
 |---|---|
 | 전체 저장소 | Golden·실측·6자유도 연구 및 `EXPORT_README_FIGURES` |
 | [`artifacts/matlab_measured_input_v6.zip`](artifacts/matlab_measured_input_v6.zip) | 입력·계산·표시·재생 함수를 분리한 실측 패키지; `RUN_VIBRATION_FRAME` 또는 `RUN_MEASURED_STUDY` 실행 |
-| [`artifacts/matlab_input_v3.zip`](artifacts/matlab_input_v3.zip) | 현재 소스의 정수 Golden 검증 패키지; `RUN_MATLAB_CHECKS` 실행 |
-| [`artifacts/matlab_research_input_v3.zip`](artifacts/matlab_research_input_v3.zip) | 가정 기반 `RUN_RESEARCH_STUDY`와 Golden; 실측 CSV·모터 기록 미포함 |
+| [`artifacts/matlab_input_v4.zip`](artifacts/matlab_input_v4.zip) | ILA 선택형 빌드 소스를 포함한 정수 Golden 검증 패키지; `RUN_MATLAB_CHECKS` 실행 |
+| [`artifacts/matlab_research_input_v4.zip`](artifacts/matlab_research_input_v4.zip) | 가정 기반 `RUN_RESEARCH_STUDY`와 Golden; 실측 CSV·모터 기록 미포함 |
 
 실측 ZIP의 진입점은 `RUN_MEASURED_STUDY`입니다. 전체 그림 내보내기는 전체 저장소에서
 `RUN_MATLAB_CHECKS → RUN_MEASURED_STUDY → EXPORT_README_FIGURES` 순서로 실행합니다.

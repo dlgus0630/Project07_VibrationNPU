@@ -1,0 +1,4 @@
+PASS: Vivado 2024.2 BD validated and generated
+ILA: 12 probes / 32 bits / 16384 samples / 100000000 Hz
+Continuous window: 163.84 us, 3.2768 PWM periods at 20 kHz
+No VHDL source, gate marker, bitstream or hardware capture was changed/generated.

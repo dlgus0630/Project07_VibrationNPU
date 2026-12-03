@@ -1,6 +1,10 @@
 source [file join [file dirname [info script]] common.tcl]
+source [file join $root vivado debug pwm_ila.tcl]
 if {[info exists ::env(DIGILENT_BOARD_REPO)]} {set_param board.repoPaths [list $::env(DIGILENT_BOARD_REPO)]}
 set project_dir [file join $root build fourier]
+if {[pwm_ila::enabled]} {
+    set project_dir [file join $root build fourier_ila]
+}
 if {[info exists ::env(VHDL_CHECK_PROJECT_DIR)]} {
     set project_dir [file normalize $::env(VHDL_CHECK_PROJECT_DIR)]
 }
@@ -93,8 +97,12 @@ set ram_seg [get_bd_addr_segs -of_objects [get_bd_intf_pins ram_controller/S_AXI
 if {[llength $ctrl_seg]!=1 || [llength $ram_seg]!=1} {error "Unexpected AXI address segment count"}
 assign_bd_address -offset 0x43C00000 -range 0x1000 -target_address_space [get_bd_addr_spaces ps/Data] $ctrl_seg
 assign_bd_address -offset 0x40000000 -range 0x1000 -target_address_space [get_bd_addr_spaces ps/Data] $ram_seg
+pwm_ila::insert
 validate_bd_design
 save_bd_design
+if {[pwm_ila::enabled]} {
+    pwm_ila::write_probe_map $project_dir
+}
 generate_target all [get_files system.bd]
 set wrapper [make_wrapper -files [get_files system.bd] -top]
 add_files -norecurse $wrapper

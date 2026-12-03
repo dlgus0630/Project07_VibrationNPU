@@ -1,0 +1,14 @@
+# clock_hz=100000000 depth=16384 capture_mode=ALWAYS
+probe	label	width	source_pin	bd_net
+probe0	class_valid	1	accelerator/class_valid	/accelerator_class_valid
+probe1	class_id	1	accelerator/class_id	/accelerator_class_id
+probe2	warning	1	motor/motor_warning	/motor_motor_warning
+probe3	derated	1	motor/motor_derated	/motor_motor_derated
+probe4	fault_latched	1	motor/motor_fault	/motor_motor_fault
+probe5	fault_cause	2	motor/motor_fault_cause	/motor_motor_fault_cause
+probe6	consecutive	8	motor/motor_fault_consec	/motor_motor_fault_consec
+probe7	requested_duty	13	motor/motor_requested_duty	/motor_motor_requested_duty
+probe8	armed	1	motor/motor_armed	/motor_motor_armed
+probe9	pwm	1	motor/motor_pwm	/motor_motor_pwm
+probe10	watchdog_fault	1	motor/motor_watchdog_fault	/motor_motor_watchdog_fault
+probe11	ps_heartbeat	1	accelerator/ps_heartbeat	/accelerator_ps_heartbeat

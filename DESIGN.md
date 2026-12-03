@@ -51,6 +51,11 @@ bit1은 heartbeat watchdog trip이다.
 
 ## 보드 출력
 
+PWM의 정상 50%·제한 25%·래치 LOW는 선택형 ILA에서도 같은 조건으로 관측한다.
+`FOURIER_ILA_PROFILE=pwm`은 기존 BD 출력에 12개 probe(총 32비트)를 연결하고,
+100 MHz에서 16,384 samples를 연속 저장한다. 기본값은 off이며 VHDL 포트·연산과 주소 계약은 유지한다.
+[실험별 관측 신호와 트리거](docs/ILA_PWM_EXPERIMENTS.md)를 따른다.
+
 PS FCLK0은 100 MHz다. `JE1..4`는 MPU-6500/9250 SPI, `JD1..3`은 L298N ENA/IN1/IN2다.
 모터 PWM은 20 kHz이며 SW2..1로 0/25/50/75%를 고른다. reset 뒤 SW0을 OFF에서 ON으로
 바꿔야 arm되고 BTN0 또는 SW0 OFF로 즉시 차단된다. SW3가 ON이면 정상 duty 선택을 대신해

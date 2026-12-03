@@ -16,7 +16,7 @@ from gates import EXCLUDED, ROOT, digest
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/matlab_research_input_v3.zip')
+    parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/matlab_research_input_v4.zip')
     args = parser.parse_args()
     documentation = [ROOT / 'docs' / name for name in
                      ('MATLAB_SIMULINK_RESEARCH.md', 'STUDY_CODE_NOTES.md', 'REAL_DATASET.md', 'HARDWARE.md')]
