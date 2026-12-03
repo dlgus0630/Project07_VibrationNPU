@@ -1,25 +1,132 @@
-# Project07_VibrationNPU | Zynq FFT·INT8 NPU와 모터 제어 RTL 설계·검증
+<div align="center">
 
-모터 하우징의 진동을 읽어 정상 운전과 **주입한 32 Hz 토크 리플**을 분류하고, 이상이 이어지면 PWM 출력을 제한한다. ARM은 센서 수집과 로그를 담당한다. **100 MHz PL**에는 64점 FFT·INT8 NPU, 엔코더 기반 PI·PWM, ARM 정지를 감시하는 watchdog을 VHDL로 구현했다.
+# Zybo Z7 NPU 가속기 : 진동 분류 기반 모터 제어 시스템
 
-**Zybo Z7-20 · Zynq-7000 XC7Z020 · VHDL RTL / ARM C · Vivado/XSim 2024.2 · MATLAB/Simulink**
+### FPGA FFT and INT8 NPU for Vibration-Based Motor Control on Zynq-7000
+
+<br>
+
+<img src="https://img.shields.io/badge/SoC-Zybo_Z7--20-2C3E50?style=for-the-badge&labelColor=4A5568" alt="Zybo Z7-20" />
+<img src="https://img.shields.io/badge/Device-Zynq--7000_XC7Z020-34495E?style=for-the-badge&labelColor=4A5568" alt="XC7Z020" />
+<img src="https://img.shields.io/badge/Language-VHDL-3D5A80?style=for-the-badge&labelColor=4A5568" alt="VHDL" />
+<img src="https://img.shields.io/badge/Tool-Vivado_2024.2-46627F?style=for-the-badge&labelColor=4A5568" alt="Vivado 2024.2" />
+
+<br>
+
+<img src="https://img.shields.io/badge/Bus-AXI4--Lite-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="AXI4-Lite" />
+<img src="https://img.shields.io/badge/Input-MPU--6500-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="MPU-6500" />
+<img src="https://img.shields.io/badge/Accelerator-FFT64_%2B_INT8_NPU-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="64점 FFT와 INT8 NPU" />
+<img src="https://img.shields.io/badge/Control-PI_%2B_20_kHz_PWM-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="PI와 20 kHz PWM" />
+
+<br><br>
+
+<img src="./docs/images/npu_hardware_main.png" alt="Zybo Z7-20, 모터 드라이버, 엔코더 모터와 오실로스코프 구성" width="820" />
+
+</div>
+
+<br>
+
+모터 하우징의 진동을 읽어 정상 운전과 **주입한 32 Hz 토크 리플**을 분류합니다. 이상이 이어지면 FPGA가 경고를 보내고, PWM 듀티를 제한한 뒤 모터 출력을 차단합니다.
+
+ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에는 64점 FFT·INT8 NPU, 엔코더 기반 PI·PWM, ARM 정지를 감시하는 watchdog을 VHDL로 구현했습니다.
 
 | 확인 항목 | 결과 | 근거 |
 |---|---|---|
-| RTL 기능·프로토콜 | XSim **13개 시험 통과**. 기준 벡터, AXI backpressure, BRAM 전송, reset·fault 검사 | [검증 흐름](#검증-흐름) |
+| RTL 기능·프로토콜 | XSim **13개 시험 통과**. 기준 벡터, AXI backpressure, BRAM 전송, reset·fault 검사 | [검증 흐름](#14-검증-및-성능-분석) |
 | NPU 처리 지연 | 고정소수점 NPU **18클럭 (180 ns)**, Golden 20개 입력의 정수 중간값 일치 | [NPU 처리 파형](#npu-처리-파형) |
 | SoC 통합 디버깅 | AXI로 watchdog 카운터를 읽고 ARM 정지 시 trip 조건을 보드에서 확인 | [watchdog 디버깅](#watchdog-디버깅) |
-| 보드 계측 | 저장 입력 100/100 CPU–PL 결과 일치. 이상 판정에 따른 **50% → 25% → LOW**를 JD1에서 확인 | [실물 측정 결과](#실물-측정-결과) |
+| 보드 계측 | 저장 입력 100/100 CPU–PL 결과 일치. 이상 판정에 따른 **50% → 25% → LOW**를 JD1에서 확인 | [실물 측정 결과](#14-3-실물-계측) |
 
-![Zybo Z7, 모터 드라이버와 엔코더 모터, 전원 공급기, 오실로스코프로 구성한 시험 장비](docs/images/npu_hardware_main.png)
+<br>
 
-## SoC 아키텍처
+## 0. 목차
 
-PS가 SPI 레지스터를 통해 MPU-6500 X축 데이터를 읽고, signed INT16 샘플 64개를 듀얼 포트 BRAM에 쓴다. AXI4-Lite로 `START`를 보내면 PL이 FFT와 분류를 실행하고 BRAM에 결과를 기록한다. 분류 결과는 `class_valid`와 함께 PL의 모터 보호 회로에 직접 전달된다.
+1. [동작 시나리오](#1-동작-시나리오)
+2. [핵심 기술 요약](#2-핵심-기술-요약)
+3. [프로젝트 개요](#3-프로젝트-개요)
+4. [주요 기능](#4-주요-기능)
+5. [시스템 구성](#5-시스템-구성)
+6. [아키텍처](#6-아키텍처)
+7. [FFT와 INT8 NPU 데이터 형식](#7-fft와-int8-npu-데이터-형식)
+8. [AXI4-Lite 인터페이스](#8-axi4-lite-인터페이스)
+9. [모터·안전 제어](#9-모터안전-제어)
+10. [처리 순서와 상태 전이](#10-처리-순서와-상태-전이)
+11. [실행 구조와 소스 구성](#11-실행-구조와-소스-구성)
+12. [핵심 설계 포인트](#12-핵심-설계-포인트)
+13. [Troubleshooting](#13-troubleshooting)
+14. [검증 및 성능 분석](#14-검증-및-성능-분석)
+15. [빌드와 소프트웨어 연동](#15-빌드와-소프트웨어-연동)
 
-![Vivado에서 연 실제 Zynq PS, AXI, BRAM, 가속기와 모터 제어 IP 연결](docs/images/vivado_block_design.png)
+<br>
 
-Vivado에서 저장된 `system.bd`를 연 화면이다. 현재 VHDL 포트명·폭·전달 방향은 신호 구조도에서 확대해 볼 수 있다. [Vivado 원본 SVG](docs/images/vivado_block_design.svg) · [모듈·신호 구조도](docs/architecture/README.md) · [FSM 4장과 동작도 7장](docs/state_diagrams/README.md)
+## 1. 동작 시나리오
+
+| 단계 | 입력과 처리 | 출력 |
+|---|---|---|
+| 센서 수집 | ARM이 SPI를 통해 MPU-6500 X축을 읽음 | signed INT16 × 64 |
+| 가속기 실행 | PS가 BRAM에 프레임을 쓰고 AXI `START`를 보냄 | FFT·네 대역 특징·INT8 추론 |
+| 결과 전달 | PL이 결과 11워드를 쓰고 `DONE`을 올림 | feature·hidden·logits·class |
+| 출력 보호 | `class_valid`마다 연속 이상 횟수를 갱신 | 1회 경고, 2회 최대 25%, 3회 정지 래치 |
+| 재가동 | SW0 OFF → ON으로 정지 해제 후 재arm | PWM 구동 허용 |
+
+<br>
+
+## 2. 핵심 기술 요약
+
+| 분류 | 핵심 기술 |
+|---|---|
+| SoC 연결 | Cortex-A9, AXI4-Lite 레지스터, 듀얼 포트 BRAM, IRQ |
+| 정수 연산 | 64-point radix-2 FFT, Q1.15 twiddle, 2-PE INT8 MLP |
+| 실시간 제어 | 하이브리드 엔코더 추정, 100 Hz PI·anti-windup, 20 kHz PWM |
+| 검증 | MATLAB·C 정수 모델, XSim 자동 판정, Vivado 보고서와 보드 계측 |
+
+<br>
+
+## 3. 프로젝트 개요
+
+| 항목 | 내용 |
+|---|---|
+| 프로젝트 | Project07_VibrationNPU |
+| 보드·소자 | Digilent Zybo Z7-20 / XC7Z020-1CLG400C |
+| 입력과 시험 조건 | MPU-6500 X축, 정상·주입 토크 리플 각 3 run, 총 360 windows |
+| 모터 계통 | L298N, Hall 엔코더 DC 모터 |
+| 개발 도구 | Vivado/XSim 2024.2, Vitis, MATLAB/Simulink, Python |
+
+<br>
+
+## 4. 주요 기능
+
+- **정수 추론**은 FFT, feature, hidden, logits를 단계별로 비교할 수 있습니다.
+- **폐루프 제어**는 PL에서 속도를 추정하고 PI·PWM을 실행합니다. AXI로 PI 게인과 open-loop 설정을 변경하고 상태를 읽을 수 있습니다.
+- **안전 회로**는 연속 이상과 500 ms heartbeat 단절을 각각 확인하고 출력 차단을 래치합니다.
+- **실측 재생**은 저장된 진동 프레임과 모터 telemetry를 MATLAB·Simulink에서 재현합니다.
+
+<br>
+
+## 5. 시스템 구성
+
+[![VHDL 모듈과 신호의 전체 구조. AXI·BRAM, 센서 SPI, 모터 제어·보호 경로](docs/architecture/01_system_signals.png)](docs/architecture/01_system_signals.svg)
+
+실제 BD와 VHDL 포트에 맞춰 AXI·BRAM 버스, 보드 입출력, 모듈 간 신호, 클럭·리셋을 표시했습니다. 가속기와 모터 사이에서 같은 방향으로 전달되는 제어·계측 신호는 한 경로로 묶었습니다. 이미지를 열면 신호명과 비트 폭을 확대할 수 있습니다. [전체 신호표](docs/architecture/README.md) · [모터 상세도](docs/architecture/02_motor_signals.svg) · [FFT/NPU 상세도](docs/architecture/03_fft_npu_signals.svg)
+
+<br>
+
+## 6. 아키텍처
+
+### 6-1. Zynq PS/PL Block Design
+
+[![Vivado에서 가속기와 모터 제어를 한 계층으로 묶어 배선을 재배치한 Zynq 시스템](docs/images/vivado_vhdl_bd_top.png)](docs/images/vivado_vhdl_bd_top.svg)
+
+현재 VHDL 프로젝트의 Vivado BD 복사본에서 `accelerator`와 `motor`를 `vibration_and_motor` 계층에 묶었습니다. 분류·운전 명령·telemetry 연결 27개가 계층 안에 들어가면서 상위 신호 net이 **47개에서 20개**로 줄었습니다. 굵은 파란색 경로를 따라가면 PS → SmartConnect → AXI 제어 레지스터와 BRAM Port A를, 가속기의 `M_BRAM`에서 BRAM Port B를 확인할 수 있습니다. [상위 BD 확대 SVG](docs/images/vivado_vhdl_bd_top.svg) · [가속기·모터 내부 핀 SVG](docs/images/vivado_vhdl_bd_internal.svg) · [원본 대비 연결·주소 검증](docs/evidence/vivado_layout_2026-12-04/)
+
+<details>
+<summary>기존 전체 Vivado 화면</summary>
+
+![기존 참조 구현의 전체 시스템 블록 디자인 화면](docs/images/vivado_block_design.png)
+
+[기존 Vivado 벡터 도면](docs/images/vivado_block_design.svg)
+
+</details>
 
 | 경로 | 설계 판단 |
 |---|---|
@@ -29,113 +136,7 @@ Vivado에서 저장된 `system.bd`를 연 화면이다. 현재 VHDL 포트명·�
 | [엔코더 속도](fourier/vhdl/encoder_speed_rtl.vhd) · [PI FSM](fourier/vhdl/pid_controller_fsm.vhd) | 100 Hz 제어 tick에서 PL이 속도 추정과 PI·anti-windup을 처리한다. C1은 속도 추정, C1/C2는 방향과 직교 위상 오류 진단에 사용한다. |
 | [안전 회로](fourier/vhdl/safety_supervisor_rtl.vhd) · [PWM](fourier/vhdl/pwm_period_rtl.vhd) | 분류 완료 때 연속 이상을 센다. 한 번이면 경고, 두 번이면 듀티 최대 25%, 세 번이면 차단을 래치한다. 구동 중 heartbeat 단절도 독립적으로 감시하며 SW0 OFF → ON으로 정지를 해제하고 재arm한다. |
 
-### AXI4-Lite와 공유 BRAM
-
-| 주소 | 주요 계약 |
-|---|---|
-| `0x43C00000` 제어 영역 | `+0x00` START·clear, `+0x04` BUSY·DONE·오류·안전 상태, `+0x08/+0x0C/+0x10` class와 처리 클럭 |
-| `0x43C00040` ~ `0x43C00064` | SPI 명령·응답, heartbeat, 속도·PWM telemetry, watchdog 카운터 |
-| `0x43C00068` ~ `0x43C00080` | open-loop 설정, PI 게인·anti-windup, quadrature 진단 |
-| `0x40000000` BRAM | word 0~63에 INT16 샘플, word 256~266에 feature·hidden·logits·class |
-
-B/R 수신 측이 준비될 때까지 응답을 유지한다. 아래 쓰기 파형에서 AW는 **55 ns**, W는 **95 ns**에 수신된다. `BREADY=0`인 동안 `BVALID`는 유지되고 **135 ns** 수신 에지에서 응답이 완료된다. [레지스터 정의](fourier/vhdl/vibration_regs.vhd) · [수치·주소 계약](DESIGN.md)
-
-![AW와 W의 독립 수신 및 B 채널 backpressure를 보여 주는 XSim 파형](docs/images/gui_2026-12-03/axi_handshake.png)
-
-## Watchdog 디버깅
-
-| 단계 | 확인한 내용 |
-|---|---|
-| 관측 | 500 ms로 설계한 watchdog이 초기 ARM 정지 시험에서 모터 전류·LED 관측 기준 약 1.5 s 뒤에 동작하는 것처럼 보였다. |
-| 계측 경로 추가 | PL의 `watchdog_count`를 AXI 읽기 주소 `0x43C00064`에 연결했다. ARM을 halt한 뒤 JTAG로 카운터와 fault 상태를 직접 읽었다. |
-| 재확인 | 두 시험에서 카운터 증가율은 100 MHz 기준 오차 0.06% 이내였다. 카운터가 **49,999,999**에 도달했을 때 watchdog·fault latch가 함께 설정됐다. ARM 정지 시점 기준 관측값은 452 ms와 508 ms였다. 마지막 heartbeat 시점과 약 50 ms의 폴링 간격이 관측값에 영향을 준다. |
-| 통합 타이밍 | 참조 구현에서 AXI 관측 경로를 추가한 뒤 여유가 작던 PI 적분 가산·포화 경로와 엔코더 곱셈·clamp 경로를 찾아 레지스터로 나눴다. 정수 결과를 유지하며 통합 타이밍을 다시 검증했다. |
-
-[원본 카운터 로그와 타이밍 분석](artifacts/single_board_integration_2026-09-16.md) · [현행 VHDL watchdog TB](fourier/tb_vhdl/tb_safety_supervisor.sv)
-
-센서 재고정 전 검출률이 15%로 낮아졌을 때는 CPU–PL 중간값, 샘플 간격, 주파수 대역 에너지를 차례로 비교했다. 재고정 후 별도 실시간 시험의 주입 이상은 **60/60**, 정상은 **28/30**이었다. [센서 위치와 대역 변화 기록](docs/README_VALIDATION_HISTORY.md) · [실시간 분류 기록](artifacts/hardware_validation_2026-09-14.md)
-
-## 검증 흐름
-
-**MATLAB·C 정수 기준값 → XSim 자동 판정 → Vivado 단위 합성·BD 검증 → 저장된 보드 계측과 대조**
-
-| XSim 시험 | 자동 판정 조건 |
-|---|---|
-| [FFT·NPU](fourier/tb_vhdl/tb_fft_npu_vhdl.sv) · [VHDL 단독 TB](fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd) | 기준 프레임 20개의 특징·은닉값·logits·class, NPU 18클럭 |
-| [MAC 전수 시험](fourier/tb_vhdl/tb_mac.sv) · [MAC 단독 TB](fourier/tb_vhdl/tb_mac_pe_vhdl.vhd) | signed INT8 곱 65,536조합, bias·hold·wrap과 reset·clear 우선순위 |
-| [가속기 코어](fourier/tb_vhdl/tb_core.sv) · [코어 동등성](fourier/tb_vhdl/tb_core_equivalence.sv) | BRAM 소유권, 결과 11워드, busy 유지와 reset abort, 클럭별 출력 비교 |
-| [AXI](fourier/tb_vhdl/tb_axi.sv) · [SPI](fourier/tb_vhdl/tb_spi.sv) | AW/W 순서, backpressure, byte strobe, BUSY 중 START 거부, 두 바이트 원자적 수신 |
-| [모터 동등성](fourier/tb_vhdl/tb_motor_equivalence.sv) · [PI 동등성](fourier/tb_vhdl/tb_pid_equivalence.sv) | 모터 출력·telemetry의 클럭별 비교, PI 입력 2,000회 |
-| [Reset](fourier/tb_vhdl/tb_reset_sync_vhdl.vhd) · [Fault latch](fourier/tb_vhdl/tb_fault_latch.sv) · [Safety](fourier/tb_vhdl/tb_safety_supervisor.sv) | 비동기 reset 인가와 동기 해제, warning·derate·classifier/watchdog 차단 |
-
-회귀 13개는 모두 통과했다. C 정수 모델은 실측 360개를 포함한 10,651개 입력으로 비교했고, ARM 앱 시험은 명령 20개 시나리오와 Cortex-A9 빌드를 포함한다. [XSim 로그·코드 지문](docs/evidence/readability_complete_2026-11-15/) · [C 기준 모델](docs/evidence/readability_complete_2026-11-15/golden_equivalence.json) · [펌웨어 검증](docs/evidence/readability_complete_2026-11-15/firmware_equivalence.json)
-
-### NPU 처리 파형
-
-![XSim에서 npu_busy부터 npu_done까지 18클럭과 정수 분류 결과를 확인한 파형](docs/images/gui_2026-12-03/npu_18cycles.png)
-
-`npu_busy`가 올라간 8,065 ns부터 `npu_done`이 올라간 8,245 ns까지 **180 ns**다. 100 MHz에서 18클럭이며, `cycles=18`과 함께 은닉 활성값·logits·class를 확인한다. [NPU·AXI·SPI 파형 읽는 법](docs/PORTFOLIO_WAVEFORMS.md) · [WDB와 시뮬레이션 로그](docs/evidence/gui_2026-12-03/)
-
-## 타이밍과 자원 사용률
-
-| Vivado 결과 | LUT | FF | DSP | BRAM 타일 | 타이밍 |
-|---|---:|---:|---:|---:|---|
-| [VHDL 가속기 단위 합성](docs/evidence/gui_2026-12-03/accelerator_utilization.rpt) | 7,298 (13.72%) | 2,893 (2.72%) | 4 | 0 | 단위 합성 자원 |
-| [VHDL 모터 제어 단위 합성](docs/evidence/gui_2026-12-03/motor_utilization.rpt) | 790 (1.48%) | 813 (0.76%) | 4 | 0 | 단위 합성 자원 |
-| [2026-09-17 전체 참조 구현](docs/evidence/2026-09-17_timing.rpt) | 12,201 (22.93%) | 8,187 (7.69%) | 8 | 1 | **WNS +0.091 ns / WHS +0.020 ns** |
-
-위 두 단위 합성은 2026-12-03 XC7Z020 대상 VHDL out-of-context 결과다. 전체 시스템 수치는 PS·AXI 연결과 공용 BRAM을 포함한 **2026-09-17 Verilog 참조 구현**의 배치배선 기록이다. 전체 참조 구현의 100 MHz 제약에서 TNS·THS는 0.000 ns이며 DRC는 오류 0건, 경고 23건이다. [전체 자원](docs/evidence/2026-09-17_utilization.rpt) · [DRC](docs/evidence/2026-09-17_drc.rpt) · [제약 예외](docs/evidence/2026-09-17_check_timing.rpt)
-
-<details>
-<summary>Vivado 타이밍과 VHDL 단위 합성 화면</summary>
-
-![전체 참조 구현의 Vivado Timing Summary](docs/images/vivado_timing_summary.png)
-
-| 가속기 Vivado Utilization | 모터 제어 Vivado Utilization |
-|---|---|
-| ![가속기 단위 합성 화면](docs/images/gui_2026-12-03/accelerator_utilization.png) | ![모터 단위 합성 화면](docs/images/gui_2026-12-03/motor_utilization.png) |
-
-</details>
-
-## 실물 측정 결과
-
-### JD1 PWM과 VHDL 파형
-
-2026-09-15 보드 시험에서 저장된 이상 프레임을 PL에 세 번 입력하고 오실로스코프로 JD1을 측정했다.
-
-| 정상 50% | 제한 25% | 래치 정지 LOW |
-|---|---|---|
-| ![JD1 50% 듀티 실측](measurements/scope_captures_2026-09-15/jd1_pwm_baseline_50pct.jpg) | ![JD1 25% 듀티 실측](measurements/scope_captures_2026-09-15/jd1_pwm_derated_25pct.jpg) | ![JD1 정적 LOW 실측](measurements/scope_captures_2026-09-15/jd1_pwm_latched_0pct.jpg) |
-
-![현재 VHDL에서 PWM 50%, 경고, 25%, 래치 LOW, 재arm을 확인한 XSim 파형](docs/images/gui_2026-12-03/pwm_overview.png)
-
-현재 VHDL의 PWM 시험도 **100 MHz / 5,000클럭 주기(20 kHz, 50 µs)**에서 실행했다. 첫 이상 판정은 경고를 올리고 HIGH 2,500클럭(25 µs)을 유지한다. 두 번째 판정은 HIGH 1,250클럭(12.5 µs)으로 줄이며, 세 번째 판정은 `fault=1`과 함께 연속 15,000클럭의 LOW를 확인했다. 보드의 정지 사진에서는 평탄한 LOW 파형으로 차단을 확인한다. [오실로스코프 시험 원본](artifacts/safety_supervisor_hardware_2026-09-15.md) · [조건별 사진·파형 비교](docs/PWM_SCOPE_COMPARISON.md) · [자동 판정 TB](fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd)
-
-### 분류와 제어 계측
-
-| 시험 범위 | 관측 결과 |
-|---|---|
-| 기록 데이터 평가 | 정상·주입 이상 각 3 run, 총 360 windows. 각 조건의 run 1·2로 학습하고 run 3으로 검증해 FP32 119/120, **INT8 118/120 (98.33%)**. INT8은 정상 58/60, 주입 이상 60/60. |
-| 저장 데이터 보드 재생 | CPU–PL 결과 **100/100 일치**. BRAM 입력·결과 기록을 포함한 PL 구간 833클럭(8.33 µs), NPU 18클럭(100 MHz). |
-| 속도 추종·정지 | 지령 2048, 측정 2040~2045로 오차 0.4% 이내. classifier 정지 때 전류 0.13 A → 0.01 A, 명시적 재arm 후 0.13 A. |
-| 외란·PI 게인 비교 | 12→9→12 V 외란 2회에서 속도 최대 −14.6%, 약 1.5~2 s 회복. PI 비교에서는 overshoot 11.10% → 3.68%, 후보 게인의 상승 응답은 느려졌다. |
-
-[데이터 분리·정확도](docs/REAL_DATASET.md) · [저장 데이터 벤치마크](docs/PERFORMANCE.md) · [보드 통합 계측](artifacts/single_board_integration_2026-09-16.md) · [PI·quadrature 추가 계측](artifacts/single_board_integration_2026-09-17.md) · [실측 CSV](artifacts/experiments/)
-
-<details>
-<summary>이전 통합 파형과 제어 실험 세부 조건</summary>
-
-![참조 RTL의 XSim 모터 안전 통합 파형](docs/images/xsim_motor_safety.png)
-
-2026-09-17 참조 RTL의 저장된 XSim WDB를 연 화면이다. 시간축은 TB의 축약 시간 설정을 따른다. 개별 실험 조건과 자료 지문은 [화면·보고서 출처](docs/SCREENSHOT_PROVENANCE.md)에서 확인할 수 있다.
-
-- 저장된 성능 기록에는 전송·비교를 포함한 가속기 구간 26.38 µs와 ARM 정수 계산 847 µs의 비교가 있다. [벤치마크 조건과 이력](docs/README_VALIDATION_HISTORY.md)
-- 외란에 대한 duty는 64.2%에서 85.8%까지 증가했다. 식별 모델은 gain 71.36 RPM/duty-pu, 시정수 0.620 s, 지연 0.060 s이며 test fit은 40.3%였다. [제어 확장 원본](artifacts/single_board_integration_2026-09-17.md)
-- 게인 비교에서 기존 overshoot는 단일 encoder spike를 제외한 분석값이다. Anti-windup의 동작 차이는 포화 조건의 XSim에서 확인했다. 실물 step의 duty는 최대 약 85%였다. Quadrature overflow는 경계 프리셋 뒤 실제 전이로 3번 확인했다. [실험·분석 조건](docs/CONTROL_EXTENSION_EXPERIMENT.md)
-
-</details>
-
-## MATLAB 기준값과 Simulink
+### 6-2. MATLAB·Simulink 정수 모델과 실측 재생
 
 ![MATLAB에서 저장한 정수 NPU Simulink 모델의 내장 미리보기](docs/images/simulink_npu_verified_thumbnail.png)
 
@@ -175,13 +176,196 @@ B/R 수신 측이 준비될 때까지 응답을 유지한다. 아래 쓰기 파�
 
 </details>
 
-## ILA와 관련 프로젝트
+<br>
+
+## 7. FFT와 INT8 NPU 데이터 형식
+
+| 단계 | 정수 형식 | 처리 |
+|---|---|---|
+| 입력 | signed INT16 × 64 | MPU-6500 X축, ±2 g, 16,384 count/g |
+| FFT | signed INT16 Re/Im × 64 | bit-reversed load, 6단 butterfly, 단계별 `/2` |
+| 특징 | 0~127 × 4 | 대역별 `abs(Re)+abs(Im)` 합을 5비트 우시프트 후 포화 |
+| 은닉층 | INT8 weight, INT32 누산 | MAC, bias, shift, ReLU와 포화 |
+| 출력 | signed INT8 logits × 2 | 재양자화 후 더 큰 점수 선택, 동점이면 class 0 |
+
+[정수 연산 계약](DESIGN.md) · [C 기준 모델](fourier/firmware/golden.c) · [MATLAB 단일 프레임 실행](RUN_VIBRATION_FRAME.m)
+
+<br>
+
+## 8. AXI4-Lite 인터페이스
+
+| 주소 | 주요 계약 |
+|---|---|
+| `0x43C00000` 제어 영역 | `+0x00` START·clear, `+0x04` BUSY·DONE·오류·안전 상태, `+0x08/+0x0C/+0x10` class와 처리 클럭 |
+| `0x43C00040` ~ `0x43C00064` | SPI 명령·응답, heartbeat, 속도·PWM telemetry, watchdog 카운터 |
+| `0x43C00068` ~ `0x43C00080` | open-loop 설정, PI 게인·anti-windup, quadrature 진단 |
+| `0x40000000` BRAM | word 0~63에 INT16 샘플, word 256~266에 feature·hidden·logits·class |
+
+B/R 수신 측이 준비될 때까지 응답을 유지한다. 아래 쓰기 파형에서 AW는 **55 ns**, W는 **95 ns**에 수신된다. `BREADY=0`인 동안 `BVALID`는 유지되고 **135 ns** 수신 에지에서 응답이 완료된다. [레지스터 정의](fourier/vhdl/vibration_regs.vhd) · [수치·주소 계약](DESIGN.md)
+
+![AW와 W의 독립 수신 및 B 채널 backpressure를 보여 주는 XSim 파형](docs/images/gui_2026-12-03/axi_handshake.png)
+
+<br>
+
+## 9. 모터·안전 제어
+
+| 조건 | 출력 |
+|---|---|
+| 정상·arm | 엔코더 속도 오차로 계산한 PI 듀티를 20 kHz PWM에 적용 |
+| 첫 이상 판정 | warning, 현재 듀티 유지 |
+| 연속 이상 2회 | warning·derate, 듀티 최대 25% |
+| 연속 이상 3회 | classifier fault 래치, PWM LOW |
+| 구동 중 heartbeat 500 ms 단절 | watchdog fault 래치, PWM LOW |
+| SW0 OFF → ON | 래치 해제와 재arm |
+
+래치 전 정상 판정은 연속 이상 횟수를 지웁니다. 래치 뒤에는 정지를 유지합니다. JD1~3은 PWM·IN1·IN2, JD4·JD7은 엔코더 C1·C2, JE1~4는 센서 SPI입니다. [안전 회로의 전이 조건](docs/SAFETY_SUPERVISOR.md) · [핀 맵과 배선](docs/HARDWARE.md)
+
+<br>
+
+## 10. 처리 순서와 상태 전이
+
+```mermaid
+flowchart LR
+    I[IDLE] -->|START| L["입력 64워드 읽기"]
+    L --> F["FFT64 → 4-band features"]
+    F --> N["INT8 NPU"]
+    N --> S["결과 11워드 기록"]
+    S --> D["DONE · class_valid"]
+    D --> I
+```
+
+`class_valid`는 완료된 프레임의 판정과 함께 전달됩니다. 모터 제어는 이 펄스에서 연속 이상을 갱신하고, heartbeat는 별도 카운터로 감시합니다. [코어·FFT·NPU·PI FSM과 시스템 동작도](docs/state_diagrams/README.md)
+
+<br>
+
+## 11. 실행 구조와 소스 구성
+
+| 위치 | 내용 |
+|---|---|
+| [fourier/vhdl](fourier/vhdl/) | 연결용 `*_struct.vhd`, 상태기계 `*_fsm.vhd`, 기능 회로 `*_rtl.vhd` |
+| [fourier/tb_vhdl](fourier/tb_vhdl/) | 정수·프로토콜·클럭별 비교, VHDL 단독 TB |
+| [fourier/firmware](fourier/firmware/) | ARM 앱, 센서·추론·모터·텔레메트리 모듈, C 정수 기준 |
+| [matlab](matlab/) · [measurements](measurements/) | 정수 Golden·실측 replay·Simulink, 원본 입력·사진 |
+| [vivado](vivado/) · [docs/evidence](docs/evidence/) | BD·회귀·구현 Tcl, 검증 로그·WDB·보고서 |
+
+<br>
+
+## 12. 핵심 설계 포인트
+
+- **PS/PL 소유권**. PS는 입력 샘플 쓰기를 마친 후 START를 보냅니다. PL이 결과 기록을 끝낸 뒤 PS가 읽습니다. [ARM 실행 코드](fourier/firmware/app_inference.c) · [코어 FSM](fourier/vhdl/vibration_core_fsm.vhd)
+- **정수 비교 지점**. MATLAB·C·RTL에서 feature, hidden, logits를 같은 기준으로 비교해 차이가 시작되는 단계를 좁힙니다. [MATLAB Golden 검증](RUN_MATLAB_CHECKS.m) · [NPU VHDL 시험](fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd)
+- **입력 데이터의 독립성**. 훈련·검증을 acquisition run 단위로 나눠 같은 run의 이웃 window가 섞이지 않게 했습니다. [데이터셋 기록](docs/REAL_DATASET.md)
+
+<br>
+
+## 13. Troubleshooting
+
+### Watchdog 디버깅
+
+| 단계 | 확인한 내용 |
+|---|---|
+| 관측 | 500 ms로 설계한 watchdog이 초기 ARM 정지 시험에서 모터 전류·LED 관측 기준 약 1.5 s 뒤에 동작하는 것처럼 보였다. |
+| 계측 경로 추가 | PL의 `watchdog_count`를 AXI 읽기 주소 `0x43C00064`에 연결했다. ARM을 halt한 뒤 JTAG로 카운터와 fault 상태를 직접 읽었다. |
+| 재확인 | 두 시험에서 카운터 증가율은 100 MHz 기준 오차 0.06% 이내였다. 카운터가 **49,999,999**에 도달했을 때 watchdog·fault latch가 함께 설정됐다. ARM 정지 시점 기준 관측값은 452 ms와 508 ms였다. 마지막 heartbeat 시점과 약 50 ms의 폴링 간격이 관측값에 영향을 준다. |
+| 통합 타이밍 | 참조 구현에서 AXI 관측 경로를 추가한 뒤 여유가 작던 PI 적분 가산·포화 경로와 엔코더 곱셈·clamp 경로를 찾아 레지스터로 나눴다. 정수 결과를 유지하며 통합 타이밍을 다시 검증했다. |
+
+[원본 카운터 로그와 타이밍 분석](artifacts/single_board_integration_2026-09-16.md) · [현행 VHDL watchdog TB](fourier/tb_vhdl/tb_safety_supervisor.sv)
+
+센서 재고정 전 검출률이 15%로 낮아졌을 때는 CPU–PL 중간값, 샘플 간격, 주파수 대역 에너지를 차례로 비교했다. 재고정 후 별도 실시간 시험의 주입 이상은 **60/60**, 정상은 **28/30**이었다. [센서 위치와 대역 변화 기록](docs/README_VALIDATION_HISTORY.md) · [실시간 분류 기록](artifacts/hardware_validation_2026-09-14.md)
+
+<br>
+
+## 14. 검증 및 성능 분석
+
+### 14-1. Self-checking RTL Simulation
+
+**MATLAB·C 정수 기준값 → XSim 자동 판정 → Vivado 단위 합성·BD 검증 → 저장된 보드 계측과 대조**
+
+| XSim 시험 | 자동 판정 조건 |
+|---|---|
+| [FFT·NPU](fourier/tb_vhdl/tb_fft_npu_vhdl.sv) · [VHDL 단독 TB](fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd) | 기준 프레임 20개의 특징·은닉값·logits·class, NPU 18클럭 |
+| [MAC 전수 시험](fourier/tb_vhdl/tb_mac.sv) · [MAC 단독 TB](fourier/tb_vhdl/tb_mac_pe_vhdl.vhd) | signed INT8 곱 65,536조합, bias·hold·wrap과 reset·clear 우선순위 |
+| [가속기 코어](fourier/tb_vhdl/tb_core.sv) · [코어 동등성](fourier/tb_vhdl/tb_core_equivalence.sv) | BRAM 소유권, 결과 11워드, busy 유지와 reset abort, 클럭별 출력 비교 |
+| [AXI](fourier/tb_vhdl/tb_axi.sv) · [SPI](fourier/tb_vhdl/tb_spi.sv) | AW/W 순서, backpressure, byte strobe, BUSY 중 START 거부, 두 바이트 원자적 수신 |
+| [모터 동등성](fourier/tb_vhdl/tb_motor_equivalence.sv) · [PI 동등성](fourier/tb_vhdl/tb_pid_equivalence.sv) | 모터 출력·telemetry의 클럭별 비교, PI 입력 2,000회 |
+| [Reset](fourier/tb_vhdl/tb_reset_sync_vhdl.vhd) · [Fault latch](fourier/tb_vhdl/tb_fault_latch.sv) · [Safety](fourier/tb_vhdl/tb_safety_supervisor.sv) | 비동기 reset 인가와 동기 해제, warning·derate·classifier/watchdog 차단 |
+
+회귀 13개는 모두 통과했다. C 정수 모델은 실측 360개를 포함한 10,651개 입력으로 비교했고, ARM 앱 시험은 명령 20개 시나리오와 Cortex-A9 빌드를 포함한다. [XSim 로그·코드 지문](docs/evidence/readability_complete_2026-11-15/) · [C 기준 모델](docs/evidence/readability_complete_2026-11-15/golden_equivalence.json) · [펌웨어 검증](docs/evidence/readability_complete_2026-11-15/firmware_equivalence.json)
+
+#### NPU 처리 파형
+
+![XSim에서 npu_busy부터 npu_done까지 18클럭과 정수 분류 결과를 확인한 파형](docs/images/gui_2026-12-03/npu_18cycles.png)
+
+`npu_busy`가 올라간 8,065 ns부터 `npu_done`이 올라간 8,245 ns까지 **180 ns**다. 100 MHz에서 18클럭이며, `cycles=18`과 함께 은닉 활성값·logits·class를 확인한다. [NPU·AXI·SPI 파형 읽는 법](docs/PORTFOLIO_WAVEFORMS.md) · [WDB와 시뮬레이션 로그](docs/evidence/gui_2026-12-03/)
+
+### 14-2. Timing·자원·성능 분석
+
+| Vivado 결과 | LUT | FF | DSP | BRAM 타일 | 타이밍 |
+|---|---:|---:|---:|---:|---|
+| [VHDL 가속기 단위 합성](docs/evidence/gui_2026-12-03/accelerator_utilization.rpt) | 7,298 (13.72%) | 2,893 (2.72%) | 4 | 0 | 단위 합성 자원 |
+| [VHDL 모터 제어 단위 합성](docs/evidence/gui_2026-12-03/motor_utilization.rpt) | 790 (1.48%) | 813 (0.76%) | 4 | 0 | 단위 합성 자원 |
+| [2026-09-17 전체 참조 구현](docs/evidence/2026-09-17_timing.rpt) | 12,201 (22.93%) | 8,187 (7.69%) | 8 | 1 | **WNS +0.091 ns / WHS +0.020 ns** |
+
+위 두 단위 합성은 2026-12-03 XC7Z020 대상 VHDL out-of-context 결과다. 전체 시스템 수치는 PS·AXI 연결과 공용 BRAM을 포함한 **2026-09-17 Verilog 참조 구현**의 배치배선 기록이다. 전체 참조 구현의 100 MHz 제약에서 TNS·THS는 0.000 ns이며 DRC는 오류 0건, 경고 23건이다. [전체 자원](docs/evidence/2026-09-17_utilization.rpt) · [DRC](docs/evidence/2026-09-17_drc.rpt) · [제약 예외](docs/evidence/2026-09-17_check_timing.rpt)
+
+<details>
+<summary>Vivado 타이밍과 VHDL 단위 합성 화면</summary>
+
+![전체 참조 구현의 Vivado Timing Summary](docs/images/vivado_timing_summary.png)
+
+| 가속기 Vivado Utilization | 모터 제어 Vivado Utilization |
+|---|---|
+| ![가속기 단위 합성 화면](docs/images/gui_2026-12-03/accelerator_utilization.png) | ![모터 단위 합성 화면](docs/images/gui_2026-12-03/motor_utilization.png) |
+
+</details>
+
+### 14-3. 실물 계측
+
+#### JD1 PWM과 VHDL 파형
+
+2026-09-15 보드 시험에서 저장된 이상 프레임을 PL에 세 번 입력하고 오실로스코프로 JD1을 측정했다.
+
+| 정상 50% | 제한 25% | 래치 정지 LOW |
+|---|---|---|
+| ![JD1 50% 듀티 실측](measurements/scope_captures_2026-09-15/jd1_pwm_baseline_50pct.jpg) | ![JD1 25% 듀티 실측](measurements/scope_captures_2026-09-15/jd1_pwm_derated_25pct.jpg) | ![JD1 정적 LOW 실측](measurements/scope_captures_2026-09-15/jd1_pwm_latched_0pct.jpg) |
+
+![현재 VHDL에서 PWM 50%, 경고, 25%, 래치 LOW, 재arm을 확인한 XSim 파형](docs/images/gui_2026-12-03/pwm_overview.png)
+
+현재 VHDL의 PWM 시험도 **100 MHz / 5,000클럭 주기(20 kHz, 50 µs)**에서 실행했다. 첫 이상 판정은 경고를 올리고 HIGH 2,500클럭(25 µs)을 유지한다. 두 번째 판정은 HIGH 1,250클럭(12.5 µs)으로 줄이며, 세 번째 판정은 `fault=1`과 함께 연속 15,000클럭의 LOW를 확인했다. 보드의 정지 사진에서는 평탄한 LOW 파형으로 차단을 확인한다. [오실로스코프 시험 원본](artifacts/safety_supervisor_hardware_2026-09-15.md) · [조건별 사진·파형 비교](docs/PWM_SCOPE_COMPARISON.md) · [자동 판정 TB](fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd)
+
+#### 분류와 제어 계측
+
+| 시험 범위 | 관측 결과 |
+|---|---|
+| 기록 데이터 평가 | 정상·주입 이상 각 3 run, 총 360 windows. 각 조건의 run 1·2로 학습하고 run 3으로 검증해 FP32 119/120, **INT8 118/120 (98.33%)**. INT8은 정상 58/60, 주입 이상 60/60. |
+| 저장 데이터 보드 재생 | CPU–PL 결과 **100/100 일치**. BRAM 입력·결과 기록을 포함한 PL 구간 833클럭(8.33 µs), NPU 18클럭(100 MHz). |
+| 속도 추종·정지 | 지령 2048, 측정 2040~2045로 오차 0.4% 이내. classifier 정지 때 전류 0.13 A → 0.01 A, 명시적 재arm 후 0.13 A. |
+| 외란·PI 게인 비교 | 12→9→12 V 외란 2회에서 속도 최대 −14.6%, 약 1.5~2 s 회복. PI 비교에서는 overshoot 11.10% → 3.68%, 후보 게인의 상승 응답은 느려졌다. |
+
+[데이터 분리·정확도](docs/REAL_DATASET.md) · [저장 데이터 벤치마크](docs/PERFORMANCE.md) · [보드 통합 계측](artifacts/single_board_integration_2026-09-16.md) · [PI·quadrature 추가 계측](artifacts/single_board_integration_2026-09-17.md) · [실측 CSV](artifacts/experiments/)
+
+<details>
+<summary>이전 통합 파형과 제어 실험 세부 조건</summary>
+
+![참조 RTL의 XSim 모터 안전 통합 파형](docs/images/xsim_motor_safety.png)
+
+2026-09-17 참조 RTL의 저장된 XSim WDB를 연 화면이다. 시간축은 TB의 축약 시간 설정을 따른다. 개별 실험 조건과 자료 지문은 [화면·보고서 출처](docs/SCREENSHOT_PROVENANCE.md)에서 확인할 수 있다.
+
+- 저장된 성능 기록에는 전송·비교를 포함한 가속기 구간 26.38 µs와 ARM 정수 계산 847 µs의 비교가 있다. [벤치마크 조건과 이력](docs/README_VALIDATION_HISTORY.md)
+- 외란에 대한 duty는 64.2%에서 85.8%까지 증가했다. 식별 모델은 gain 71.36 RPM/duty-pu, 시정수 0.620 s, 지연 0.060 s이며 test fit은 40.3%였다. [제어 확장 원본](artifacts/single_board_integration_2026-09-17.md)
+- 게인 비교에서 기존 overshoot는 단일 encoder spike를 제외한 분석값이다. Anti-windup의 동작 차이는 포화 조건의 XSim에서 확인했다. 실물 step의 duty는 최대 약 85%였다. Quadrature overflow는 경계 프리셋 뒤 실제 전이로 3번 확인했다. [실험·분석 조건](docs/CONTROL_EXTENSION_EXPERIMENT.md)
+
+</details>
+
+### 14-4. ILA와 관련 프로젝트
 
 - **PWM 관측 옵션**은 class·연속 이상 횟수·듀티·출력을 포함한 12개 신호, 총 32비트를 100 MHz에서 16,384샘플(163.84 µs) 저장하도록 구성했다. `FOURIER_ILA_PROFILE=pwm`의 Native ILA 블록 디자인과 생성 포트를 Vivado에서 검증했다. [트리거와 빌드 설정](docs/ILA_PWM_EXPERIMENTS.md) · [BD·포트 검증 기록](docs/evidence/ila_pwm_2026-12-03/)
 - **모터 제어 기준선**은 엔코더 속도 추정·고정소수점 PI·UART 계측과 보드의 계단 응답을 다룬다. [Project07_MotorControl](https://github.com/dlgus0630/Project07_MotorControl#readme)
 - **독립 ILA 시연**은 저장한 실측 프레임으로 NPU와 PWM 동작을 재생한다. 배치배선한 bit/LTX 쌍과 실행 가이드를 제공한다. [시연 프로젝트](https://github.com/dlgus0630/Project07_MotorControl/tree/main/artifacts/ila_demo)
 
-## 재현 방법
+<br>
+
+## 15. 빌드와 소프트웨어 연동
 
 <details>
 <summary>VHDL 회귀, MATLAB 검증, Vivado/Vitis 실행</summary>

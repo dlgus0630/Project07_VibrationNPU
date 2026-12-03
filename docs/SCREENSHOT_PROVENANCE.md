@@ -17,6 +17,8 @@
 `docs/images/gui_2026-12-03/`의 추가 화면은 현재 VHDL의 XSim 실행·단위 합성 결과를
 2026-12-03 Vivado GUI에서 캡처했다. [추가 자료의 소스·이미지 지문](evidence/gui_2026-12-03/capture_manifest.json)을 함께 제공한다.
 
+2026-12-04에는 현재 VHDL BD의 복사본에서 가속기와 모터 제어를 한 계층으로 묶어 상위 캔버스와 내부 캔버스를 내보냈다. [Vivado 배치·연결 검증](evidence/vivado_layout_2026-12-04/)
+
 ## 2. 이미지별 원본
 
 | README 이미지 | 원본·생성 방법 | 표시 내용 |
@@ -24,6 +26,7 @@
 | `npu_hardware_main.png` | 사용자 제공 대표 이미지 | Zybo·모터·전원·오실로스코프 구성 |
 | `vivado_block_design.png` | 저장된 `system.bd`를 Vivado 2024.2에서 열어 캡처 | IP Integrator 연결 |
 | `vivado_block_design.svg` | 같은 BD의 `write_bd_layout -format svg` 출력 | Vivado 벡터 도면 |
+| `vivado_vhdl_bd_top.svg`, `vivado_vhdl_bd_internal.svg` | 현재 VHDL BD 복사본을 계층화해 Vivado에서 직접 내보낸 도면 | 상위 AXI·BRAM·보드 포트 및 가속기·모터 핀 연결 |
 | `vivado_timing_summary.png` | 2026-09-17 참조 구현의 `impl_1`에 `report_timing_summary` 적용 | Routed WNS·WHS |
 | `xsim_motor_safety.png` | 저장된 `tb_fourier_motor_behav.wdb`를 XSim에서 열어 캡처 | 참조 RTL의 분류·출력 제한·정지 파형 |
 | `gui_2026-12-03/pwm_*.png` | 현재 VHDL `tb_pwm_scope_vhdl`의 실제 WDB | 20 kHz, 50%·25%·래치 LOW·재arm |

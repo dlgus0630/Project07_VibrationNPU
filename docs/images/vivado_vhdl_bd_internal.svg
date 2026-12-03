@@ -1,0 +1,452 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg viewBox="0 0 1642 704"
+     preserveAspectRatio="xMidYMid meet"
+     version="1.1"
+     baseProfile="full"
+     xmlns="http://www.w3.org/2000/svg"
+     xmlns:xlink="http://www.w3.org/1999/xlink"
+     xmlns:ev="http://www.w3.org/2001/xml-events"
+     xml:space="preserve">
+<title>vibration_and_motor_imp</title>
+<desc>Nlview schematic (SVG)</desc>
+<clipPath id="clippingbbox">
+<rect x="0" y="0" width="1642" height="704" />
+</clipPath>
+<g stroke="#102235"
+   stroke-width="1"
+   stroke-linecap="butt"
+   stroke-linejoin="miter"
+   stroke-miterlimit="4"
+   stroke-dasharray="none"
+   stroke-dashoffset="0"
+   fill="none"
+   font-family="Helvetica"
+   font-style="normal"
+   font-size="12"
+   writing-mode="lr-tb"
+   cursor="crosshair"
+   clip-path="url(#clippingbbox)">
+<path d="M0 0h1642v705h-1642z" stroke="none" fill="white" />
+<path d="M143 114l-7 7h-14v-14h14z" stroke="none" fill="#ddd4d0" />
+<g>
+<path d="M143 114l-7 7h-14v-14h14z" />
+<text x="118" y="114" fill="black" stroke-width="0" text-anchor="end" dy="4.4">clk</text>
+<path d="M143 134l-7 7h-14v-14h14z" stroke="none" fill="#ddd4d0" />
+<path d="M143 134l-7 7h-14v-14h14z" />
+<text x="118" y="134" fill="black" stroke-width="0" text-anchor="end" dy="4.4">reset_n</text>
+<path d="M143 154l-7 7h-14v-14h14z" stroke="none" fill="#ddd4d0" />
+<path d="M143 154l-7 7h-14v-14h14z" />
+<text x="118" y="154" fill="black" stroke-width="0" text-anchor="end" dy="4.4">motor_stop</text>
+<path d="M143 174l-7 7h-14v-14h14z" stroke="none" fill="#ddd4d0" />
+</g>
+<g stroke-width="3">
+<path d="M143 174l-7 7h-14v-14h14z" />
+<text x="118" y="174" fill="black" stroke-width="0" text-anchor="end" dy="4.4">motor_sw[3:0]</text>
+<path d="M143 254l-7 7h-14v-14h14z" stroke="none" fill="#ddd4d0" />
+</g>
+<g>
+<path d="M143 254l-7 7h-14v-14h14z" />
+<text x="118" y="254" fill="black" stroke-width="0" text-anchor="end" dy="4.4">encoder_a</text>
+<path d="M143 274l-7 7h-14v-14h14z" stroke="none" fill="#ddd4d0" />
+<path d="M143 274l-7 7h-14v-14h14z" />
+<text x="118" y="274" fill="black" stroke-width="0" text-anchor="end" dy="4.4">encoder_b</text>
+<path d="M143 584l-7 7h-14v-14h14z" stroke="none" fill="#ddd4d0" />
+</g>
+<g stroke="#2a5e6f" stroke-width="3">
+<path d="M143 584l-7 7h-14v-14h14z" />
+<text x="118" y="584" fill="black" stroke-width="0" text-anchor="end" dy="4.4">S_AXI</text>
+<path d="M143 604l-7 7h-14v-14h14z" stroke="none" fill="#ddd4d0" />
+</g>
+<g>
+<path d="M143 604l-7 7h-14v-14h14z" />
+<text x="118" y="604" fill="black" stroke-width="0" text-anchor="end" dy="4.4">mpu_miso</text>
+<path d="M310 26h386l3 1l2 1l1 2l1 3v462l-1 3l-1 2l-2 1l-3 1h-386l-3 -1l-2 -1l-1 -2l-1 -3v-462l1 -3l1 -2l2 -1z" stroke="none" fill="#edf6fe" />
+<text x="503" y="24" fill="black" stroke-width="0" text-anchor="middle" dy="-1.6">motor</text>
+<text x="503" y="504" fill="#41619f" stroke-width="0" text-anchor="middle" dy="9.6">fourier_motor_control_v1_0</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M293 114h10" />
+<text x="305" y="114" fill="black" stroke-width="0" font-size="10" dy="3.66667">clk</text>
+<circle cx="300" cy="134" r="3" />
+<path d="M293 134h4" />
+<text x="305" y="134" fill="black" stroke-width="0" font-size="10" dy="3.66667">reset_n</text>
+<path d="M293 154h10" />
+<text x="305" y="154" fill="black" stroke-width="0" font-size="10" dy="3.66667">stop_button</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M293 174h10" />
+<text x="305" y="174" fill="black" stroke-width="0" font-size="10" dy="3.66667">sw[3:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M713 54h-10" />
+<text x="701" y="54" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_pwm</text>
+<path d="M713 74h-10" />
+<text x="701" y="74" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_in1</text>
+<path d="M713 94h-10" />
+<text x="701" y="94" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_in2</text>
+<path d="M713 114h-10" />
+<text x="701" y="114" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_armed</text>
+<path d="M293 194h10" />
+<text x="305" y="194" fill="black" stroke-width="0" font-size="10" dy="3.66667">class_valid</text>
+<path d="M293 214h10" />
+<text x="305" y="214" fill="black" stroke-width="0" font-size="10" dy="3.66667">class_id</text>
+<path d="M293 234h10" />
+<text x="305" y="234" fill="black" stroke-width="0" font-size="10" dy="3.66667">ps_heartbeat</text>
+<path d="M713 134h-10" />
+<text x="701" y="134" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_fault</text>
+<path d="M713 154h-10" />
+<text x="701" y="154" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_warning</text>
+<path d="M713 174h-10" />
+<text x="701" y="174" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_derated</text>
+<path d="M713 194h-10" />
+<text x="701" y="194" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_watchdog_fault</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M713 214h-10" />
+<text x="701" y="214" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_fault_cause[1:0]</text>
+<path d="M713 234h-10" />
+<text x="701" y="234" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_fault_consec[7:0]</text>
+<path d="M713 254h-10" />
+<text x="701" y="254" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_abnormal_count[15:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M293 254h10" />
+<text x="305" y="254" fill="black" stroke-width="0" font-size="10" dy="3.66667">encoder_a</text>
+<path d="M293 274h10" />
+<text x="305" y="274" fill="black" stroke-width="0" font-size="10" dy="3.66667">encoder_b</text>
+<path d="M293 294h10" />
+<text x="305" y="294" fill="black" stroke-width="0" font-size="10" dy="3.66667">quad_position_wr_en</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M293 314h10" />
+<text x="305" y="314" fill="black" stroke-width="0" font-size="10" dy="3.66667">quad_position_wr_value[31:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M713 274h-10" />
+<text x="701" y="274" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">quad_direction</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M713 294h-10" />
+<text x="701" y="294" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">quad_position[31:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M713 314h-10" />
+<text x="701" y="314" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">quad_illegal_fault</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M713 334h-10" />
+<text x="701" y="334" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">quad_illegal_count[15:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M713 354h-10" />
+<text x="701" y="354" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">quad_timeout_fault</text>
+<path d="M713 374h-10" />
+<text x="701" y="374" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">quad_overflow_fault</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M713 394h-10" />
+<text x="701" y="394" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_speed_reference[12:0]</text>
+<path d="M713 414h-10" />
+<text x="701" y="414" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_measured_speed[12:0]</text>
+<path d="M713 434h-10" />
+<text x="701" y="434" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_requested_duty[12:0]</text>
+<path d="M713 454h-10" />
+<text x="701" y="454" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_pid_integral[31:0]</text>
+<path d="M713 474h-10" />
+<text x="701" y="474" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">motor_watchdog_count[31:0]</text>
+<path d="M293 334h10" />
+<text x="305" y="334" fill="black" stroke-width="0" font-size="10" dy="3.66667">kp_gain[17:0]</text>
+<path d="M293 354h10" />
+<text x="305" y="354" fill="black" stroke-width="0" font-size="10" dy="3.66667">ki_gain[17:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M293 374h10" />
+<text x="305" y="374" fill="black" stroke-width="0" font-size="10" dy="3.66667">anti_windup_enable</text>
+<path d="M293 394h10" />
+<text x="305" y="394" fill="black" stroke-width="0" font-size="10" dy="3.66667">open_loop_enable</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M293 414h10" />
+<text x="305" y="414" fill="black" stroke-width="0" font-size="10" dy="3.66667">open_loop_duty[12:0]</text>
+</g>
+<g stroke="#41619f">
+<path d="M310 26h386" />
+<path d="M696,26 A6.83537,6.83537 1.61957 0,1 703,33" />
+<path d="M703 33v462" />
+<path d="M703,495 A6.83537,6.83537 1.61957 0,1 696,502" />
+<path d="M696 502h-386" />
+<path d="M310,502 A6.83537,6.83537 1.61957 0,1 303,495" />
+<path d="M303 495v-462" />
+<path d="M303,33 A6.83537,6.83537 1.61957 0,1 310,26" />
+<path d="M960 26h386l3 1l2 1l1 2l1 3v482l-1 3l-1 2l-2 1l-3 1h-386l-3 -1l-2 -1l-1 -2l-1 -3v-482l1 -3l1 -2l2 -1z" stroke="none" fill="#edf6fe" />
+<text x="1153" y="24" fill="black" stroke-width="0" text-anchor="middle" dy="-1.6">accelerator</text>
+<text x="1153" y="524" fill="#41619f" stroke-width="0" text-anchor="middle" dy="9.6">axi_vibration_top_v1_0</text>
+<path d="M943 45h10v18h-10z" stroke="none" fill="#edf6fe" />
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M962 49v10" />
+<path d="M957 54h10" />
+</g>
+<g stroke="black">
+<path d="M955 47h14v14h-14z" />
+<text x="970" y="54" fill="black" stroke-width="0" font-size="10" dy="3.66667">S_AXI</text>
+<path d="M1353 125h10v18h-10z" stroke="none" fill="#edf6fe" />
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M1343 129v10" />
+<path d="M1338 134h10" />
+</g>
+<g stroke="black">
+<path d="M1336 127h14v14h-14z" />
+<text x="1336" y="134" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">M_BRAM</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M943 74h10" />
+<text x="955" y="74" fill="black" stroke-width="0" font-size="10" dy="3.66667">aclk</text>
+<circle cx="950" cy="94" r="3" />
+<path d="M943 94h4" />
+<text x="955" y="94" fill="black" stroke-width="0" font-size="10" dy="3.66667">aresetn</text>
+<path d="M1363 154h-10" />
+<text x="1351" y="154" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">mpu_sclk</text>
+<path d="M1363 174h-10" />
+<text x="1351" y="174" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">mpu_mosi</text>
+<path d="M943 114h10" />
+<text x="955" y="114" fill="black" stroke-width="0" font-size="10" dy="3.66667">mpu_miso</text>
+<path d="M1363 194h-10" />
+<text x="1351" y="194" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">mpu_cs_n</text>
+<path d="M1363 214h-10" />
+<text x="1351" y="214" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">irq</text>
+<path d="M1363 234h-10" />
+<text x="1351" y="234" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">class_valid</text>
+<path d="M1363 254h-10" />
+<text x="1351" y="254" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">class_id</text>
+<path d="M943 134h10" />
+<text x="955" y="134" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_fault_latched</text>
+<path d="M943 154h10" />
+<text x="955" y="154" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_warning</text>
+<path d="M943 174h10" />
+<text x="955" y="174" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_derated</text>
+<path d="M943 194h10" />
+<text x="955" y="194" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_watchdog_fault</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M943 214h10" />
+<text x="955" y="214" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_fault_cause[1:0]</text>
+<path d="M943 234h10" />
+<text x="955" y="234" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_fault_consec[7:0]</text>
+<path d="M943 254h10" />
+<text x="955" y="254" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_abnormal_count[15:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M1363 274h-10" />
+<text x="1351" y="274" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">ps_heartbeat</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M943 274h10" />
+<text x="955" y="274" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_speed_reference[12:0]</text>
+<path d="M943 294h10" />
+<text x="955" y="294" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_measured_speed[12:0]</text>
+<path d="M943 314h10" />
+<text x="955" y="314" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_requested_duty[12:0]</text>
+<path d="M943 334h10" />
+<text x="955" y="334" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_pid_integral[31:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M943 354h10" />
+<text x="955" y="354" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_armed_status</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M943 374h10" />
+<text x="955" y="374" fill="black" stroke-width="0" font-size="10" dy="3.66667">motor_watchdog_count[31:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M1363 294h-10" />
+<text x="1351" y="294" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">open_loop_enable</text>
+<path d="M1363 314h-10" />
+<text x="1351" y="314" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">anti_windup_enable</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M1363 334h-10" />
+<text x="1351" y="334" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">open_loop_duty[12:0]</text>
+<path d="M1363 354h-10" />
+<text x="1351" y="354" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">kp_gain[17:0]</text>
+<path d="M1363 374h-10" />
+<text x="1351" y="374" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">ki_gain[17:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M943 394h10" />
+<text x="955" y="394" fill="black" stroke-width="0" font-size="10" dy="3.66667">quad_direction</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M943 414h10" />
+<text x="955" y="414" fill="black" stroke-width="0" font-size="10" dy="3.66667">quad_position[31:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M943 434h10" />
+<text x="955" y="434" fill="black" stroke-width="0" font-size="10" dy="3.66667">quad_illegal_fault</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M943 454h10" />
+<text x="955" y="454" fill="black" stroke-width="0" font-size="10" dy="3.66667">quad_illegal_count[15:0]</text>
+</g>
+<g stroke="black" stroke-width="3">
+<path d="M943 474h10" />
+<text x="955" y="474" fill="black" stroke-width="0" font-size="10" dy="3.66667">quad_timeout_fault</text>
+<path d="M943 494h10" />
+<text x="955" y="494" fill="black" stroke-width="0" font-size="10" dy="3.66667">quad_overflow_fault</text>
+<path d="M1363 394h-10" />
+<text x="1351" y="394" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">quad_position_wr_en</text>
+</g>
+<g stroke="black" stroke-width="5">
+<path d="M1363 414h-10" />
+<text x="1351" y="414" fill="black" stroke-width="0" font-size="10" text-anchor="end" dy="3.66667">quad_position_wr_value[31:0]</text>
+</g>
+<g stroke="#41619f">
+<path d="M960 26h386" />
+<path d="M1346,26 A6.83537,6.83537 1.61957 0,1 1353,33" />
+<path d="M1353 33v482" />
+<path d="M1353,515 A6.83537,6.83537 1.61957 0,1 1346,522" />
+<path d="M1346 522h-386" />
+<path d="M960,522 A6.83537,6.83537 1.61957 0,1 953,515" />
+<path d="M953 515v-482" />
+<path d="M953,33 A6.83537,6.83537 1.61957 0,1 960,26" />
+<path d="M1513 134v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+</g>
+<g stroke="#2a5e6f" stroke-width="3">
+<path d="M1513 134v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="134" fill="black" stroke-width="0" dy="4.4">M_BRAM</text>
+<path d="M1513 154v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+</g>
+<g>
+<path d="M1513 154v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="154" fill="black" stroke-width="0" dy="4.4">mpu_sclk</text>
+<path d="M1513 174v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+<path d="M1513 174v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="174" fill="black" stroke-width="0" dy="4.4">mpu_mosi</text>
+<path d="M1513 194v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+<path d="M1513 194v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="194" fill="black" stroke-width="0" dy="4.4">mpu_cs_n</text>
+<path d="M1513 214v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+<path d="M1513 214v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="214" fill="black" stroke-width="0" dy="4.4">irq</text>
+<path d="M1513 534v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+<path d="M1513 534v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="534" fill="black" stroke-width="0" dy="4.4">motor_pwm</text>
+<path d="M1513 554v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+<path d="M1513 554v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="554" fill="black" stroke-width="0" dy="4.4">motor_in1</text>
+<path d="M1513 574v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+<path d="M1513 574v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="574" fill="black" stroke-width="0" dy="4.4">motor_in2</text>
+<path d="M1513 594v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+<path d="M1513 594v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="594" fill="black" stroke-width="0" dy="4.4">motor_armed</text>
+<path d="M1513 614v-7h14l7 7l-7 7h-14z" stroke="none" fill="#ddd4d0" />
+<path d="M1513 614v-7h14l7 7l-7 7h-14z" />
+<text x="1538" y="614" fill="black" stroke-width="0" dy="4.4">motor_fault</text>
+</g>
+<g stroke="#41619f" stroke-width="4">
+<path d="M1363 134h150" />
+</g>
+<g>
+<path d="M293 374h-60v300h1230v-360h-100" />
+<path d="M293 214h-70v320h620v70h550v-350h-30" />
+<path d="M293 194h-90v360h540v60h690v-380h-70" />
+<path d="M1363 214h150" />
+</g>
+<g stroke-width="3">
+<path d="M293 354h-50v310h1200v-290h-80" />
+<path d="M293 334h-40v320h1200v-300h-90" />
+</g>
+<g>
+<path d="M1363 194h150" />
+<path d="M1363 174h150" />
+<path d="M1363 154h150" />
+</g>
+<g stroke-width="3">
+<path d="M293 414h-110v280h1230v-360h-50" />
+</g>
+<g>
+<path d="M293 394h-80v290h1260v-390h-110" />
+<path d="M293 234h-100v340h540v50h670v-350h-40" />
+<path d="M293 294h-20v340h1150v-240h-60" />
+</g>
+<g stroke-width="3">
+<path d="M293 314h-30v330h1120v-230h-20" />
+</g>
+<g>
+<path d="M143 254h150" />
+<path d="M143 274h150" />
+</g>
+<g stroke="#41619f" stroke-width="4">
+<path d="M143 584h660v-530h140" />
+</g>
+<g stroke-width="3">
+<path d="M713 254h230" />
+</g>
+<g>
+<path d="M713 114h110v470h670v10h20" />
+<path d="M823 354h120" />
+<path d="M821 352h5v5h-5z" stroke="none" fill="#102235" />
+<path d="M713 174h230" />
+<path d="M713 134h210v460h560v20h30" />
+<path d="M923 134h20" />
+<path d="M921 132h5v5h-5z" stroke="none" fill="#102235" />
+</g>
+<g stroke-width="3">
+<path d="M713 214h230" />
+<path d="M713 234h230" />
+</g>
+<g>
+<path d="M713 74h140v485h280v5h360v-10h20" />
+<path d="M713 94h160v480h640" />
+</g>
+<g stroke-width="3">
+<path d="M713 414h80v-120h150" />
+<path d="M713 454h200v-120h30" />
+</g>
+<g>
+<path d="M713 54h70v500h700v-20h30" />
+</g>
+<g stroke-width="3">
+<path d="M713 434h180v-120h50" />
+<path d="M713 394h30v-120h200" />
+</g>
+<g>
+<path d="M713 154h230" />
+</g>
+<g stroke-width="3">
+<path d="M713 474h50v-100h180" />
+</g>
+<g>
+<path d="M713 194h230" />
+<path d="M713 274h20v110h195v10h15" />
+</g>
+<g stroke-width="3">
+<path d="M713 334h190v110h25v10h15" />
+</g>
+<g>
+<path d="M713 314h130v110h85v10h15" />
+<path d="M713 374h40v120h190" />
+</g>
+<g stroke-width="3">
+<path d="M713 294h60v110h155v10h15" />
+</g>
+<g>
+<path d="M713 354h100v120h130" />
+<path d="M143 154h150" />
+</g>
+<g stroke-width="3">
+<path d="M143 174h150" />
+</g>
+<g>
+<path d="M143 604h690v-490h110" />
+<path d="M143 114h30v450h690v-490h80" />
+<path d="M173 114h120" />
+<path d="M171 112h5v5h-5z" stroke="none" fill="#102235" />
+<path d="M143 134h20v410h720v-450h60" />
+<path d="M163 134h130" />
+<path d="M161 132h5v5h-5z" stroke="none" fill="#102235" />
+</g>
+</g>
+</svg>

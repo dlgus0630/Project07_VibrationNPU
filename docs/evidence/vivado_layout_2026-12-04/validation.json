@@ -1,0 +1,23 @@
+{
+  "tool": "Vivado 2024.2",
+  "date_local": "2026-12-04",
+  "purpose": "Documentation view, created from validated VHDL BD in a local copy",
+  "validated_in_vivado": true,
+  "baseline_sha256": "99a94a5ada0ce5f78a09707a1c29cd8798de3b02f6ec83ae567a623c0474af3f",
+  "grouped_sha256": "e726e9d3e294a8402c8058f914c971c36591c622ac25585e157bd59c18777817",
+  "comparison": {
+    "leaf_module_configurations_equal": 9,
+    "board_signal_ports_equal": 13,
+    "external_interface_ports_equal": 2,
+    "functional_nets_equal": 47,
+    "interface_nets_equal": 7,
+    "address_map_equal": true,
+    "scalar_nets_drawn_at_top_before": 47,
+    "scalar_nets_drawn_at_top_after": 20,
+    "scalar_nets_internal_to_group": 27
+  },
+  "exports_sha256": {
+    "grouped_top.svg": "e8955d353acc45b4bc03e81c26574570bdec9e9c172ee962754d654661f58151",
+    "grouped_inside.svg": "19aa6ec25ea385b5d894029dd9ba4ab2581869342febf452634c7cc71507d517"
+  }
+}
