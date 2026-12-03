@@ -119,14 +119,11 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 
 현재 VHDL 프로젝트의 Vivado BD 복사본에서 `accelerator`와 `motor`를 `vibration_and_motor` 계층에 묶었습니다. 분류·운전 명령·telemetry 연결 27개가 계층 안에 들어가면서 상위 신호 net이 **47개에서 20개**로 줄었습니다. 굵은 파란색 경로를 따라가면 PS → SmartConnect → AXI 제어 레지스터와 BRAM Port A를, 가속기의 `M_BRAM`에서 BRAM Port B를 확인할 수 있습니다. [상위 BD 확대 SVG](docs/images/vivado_vhdl_bd_top.svg) · [가속기·모터 내부 핀 SVG](docs/images/vivado_vhdl_bd_internal.svg) · [원본 대비 연결·주소 검증](docs/evidence/vivado_layout_2026-12-04/)
 
-<details>
-<summary>기존 전체 Vivado 화면</summary>
+#### 기존 전체 Vivado 화면
 
 ![기존 참조 구현의 전체 시스템 블록 디자인 화면](docs/images/vivado_block_design.png)
 
 [기존 Vivado 벡터 도면](docs/images/vivado_block_design.svg)
-
-</details>
 
 | 경로 | 설계 판단 |
 |---|---|
@@ -142,8 +139,7 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 
 샘플 64개 → 정수 FFT Re/Im → 네 대역 특징 → ReLU 활성값 4개 → signed INT8 logits 2개를 단계별로 확인한다. Golden 입력은 **실측 검증 프레임 16개와 산술 경계값 4개**다. 아래 두 그래프는 저장된 MATLAB 기준 배열을 시각화한 결과다. [저장된 Simulink 모델](docs/evidence/2026-09-17_fourier_npu_algorithm.slx) · [MATLAB 기준 배열](docs/evidence/2026-09-17_matlab_reference.mat) · [생성 코드와 출처](docs/SCREENSHOT_PROVENANCE.md#5-matlab-기준-데이터와-그림-생성)
 
-<details>
-<summary>FFT 입력·스펙트럼과 INT8 중간값 그래프</summary>
+#### FFT 입력·스펙트럼과 INT8 중간값 그래프
 
 ![실측 입력 64개와 저장된 정수 FFT 결과](docs/images/matlab_saved_fft.png)
 
@@ -153,10 +149,7 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 
 각 행이 같은 실측 프레임이다. 왼쪽부터 특징 4개, 은닉 활성값 4개, 출력 점수 2개이며 logits가 큰 쪽으로 분류한다. 동점은 class 0이다. 대역 bin은 1~6, 7~12, 13~20, 21~31이다. [정수 연산 계약](DESIGN.md) · [MATLAB 코드 읽는 순서](matlab/README.md)
 
-</details>
-
-<details>
-<summary>실측 전용 Simulink 재생과 3차원 스펙트럼</summary>
+#### 실측 전용 Simulink 재생과 3차원 스펙트럼
 
 `RUN_MEASURED_STUDY`는 진동 **360개 window**와 모터 telemetry **5개 CSV·19,381 records**를 원래 순서대로 재생한다. 진동 모델은 다음 신호를 기록한다. [실측 재현 가이드](docs/MATLAB_SIMULINK_MEASURED.md) · [모델 생성 코드](matlab/measured/build_measured_models.m)
 
@@ -173,8 +166,6 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 ![실측 X축의 프레임별 3차원 스펙트럼](docs/images/measured_python_preview_3d.png)
 
 위 화면은 실측 X축의 **주파수 × 프레임 × 크기**를 그린 Python 검증 미리보기다. MATLAB의 `measured_spectrum_3d.png` 출력은 periodic-Hann PSD [counts²/Hz]를 사용한다. 원시 프레임, 샘플 간격 품질, 혼동행렬, 모터 telemetry 그림도 생성한다. [실측 코드 검증](tools/check_measured_replay.py) · [MATLAB 정수 계산의 1,651프레임 비교 기록](docs/evidence/matlab_modules_2026-12-03/)
-
-</details>
 
 <br>
 
@@ -308,16 +299,13 @@ flowchart LR
 
 위 두 단위 합성은 2026-12-03 XC7Z020 대상 VHDL out-of-context 결과다. 전체 시스템 수치는 PS·AXI 연결과 공용 BRAM을 포함한 **2026-09-17 Verilog 참조 구현**의 배치배선 기록이다. 전체 참조 구현의 100 MHz 제약에서 TNS·THS는 0.000 ns이며 DRC는 오류 0건, 경고 23건이다. [전체 자원](docs/evidence/2026-09-17_utilization.rpt) · [DRC](docs/evidence/2026-09-17_drc.rpt) · [제약 예외](docs/evidence/2026-09-17_check_timing.rpt)
 
-<details>
-<summary>Vivado 타이밍과 VHDL 단위 합성 화면</summary>
+#### Vivado 타이밍과 VHDL 단위 합성 화면
 
 ![전체 참조 구현의 Vivado Timing Summary](docs/images/vivado_timing_summary.png)
 
 | 가속기 Vivado Utilization | 모터 제어 Vivado Utilization |
 |---|---|
 | ![가속기 단위 합성 화면](docs/images/gui_2026-12-03/accelerator_utilization.png) | ![모터 단위 합성 화면](docs/images/gui_2026-12-03/motor_utilization.png) |
-
-</details>
 
 ### 14-3. 실물 계측
 
@@ -344,8 +332,7 @@ flowchart LR
 
 [데이터 분리·정확도](docs/REAL_DATASET.md) · [저장 데이터 벤치마크](docs/PERFORMANCE.md) · [보드 통합 계측](artifacts/single_board_integration_2026-09-16.md) · [PI·quadrature 추가 계측](artifacts/single_board_integration_2026-09-17.md) · [실측 CSV](artifacts/experiments/)
 
-<details>
-<summary>이전 통합 파형과 제어 실험 세부 조건</summary>
+#### 이전 통합 파형과 제어 실험 세부 조건
 
 ![참조 RTL의 XSim 모터 안전 통합 파형](docs/images/xsim_motor_safety.png)
 
@@ -354,8 +341,6 @@ flowchart LR
 - 저장된 성능 기록에는 전송·비교를 포함한 가속기 구간 26.38 µs와 ARM 정수 계산 847 µs의 비교가 있다. [벤치마크 조건과 이력](docs/README_VALIDATION_HISTORY.md)
 - 외란에 대한 duty는 64.2%에서 85.8%까지 증가했다. 식별 모델은 gain 71.36 RPM/duty-pu, 시정수 0.620 s, 지연 0.060 s이며 test fit은 40.3%였다. [제어 확장 원본](artifacts/single_board_integration_2026-09-17.md)
 - 게인 비교에서 기존 overshoot는 단일 encoder spike를 제외한 분석값이다. Anti-windup의 동작 차이는 포화 조건의 XSim에서 확인했다. 실물 step의 duty는 최대 약 85%였다. Quadrature overflow는 경계 프리셋 뒤 실제 전이로 3번 확인했다. [실험·분석 조건](docs/CONTROL_EXTENSION_EXPERIMENT.md)
-
-</details>
 
 ### 14-4. ILA와 관련 프로젝트
 
@@ -367,8 +352,7 @@ flowchart LR
 
 ## 15. 빌드와 소프트웨어 연동
 
-<details>
-<summary>VHDL 회귀, MATLAB 검증, Vivado/Vitis 실행</summary>
+### VHDL 회귀, MATLAB 검증, Vivado/Vitis 실행
 
 저장소 루트에서 실행한다.
 
@@ -388,10 +372,7 @@ python3 tools/run.py build
 
 [Zynq 연결·Vitis·UART 명령](docs/VITIS_2024_2.md) · [핀과 배선](docs/HARDWARE.md) · [VHDL 모듈과 프로세스](fourier/vhdl/README.md)
 
-</details>
-
-<details>
-<summary>MATLAB Online 패키지와 그림 내보내기</summary>
+### MATLAB Online 패키지와 그림 내보내기
 
 | 다운로드 | 실행 범위 |
 |---|---|
@@ -408,5 +389,3 @@ EXPORT_README_FIGURES
 ```
 
 내보내기는 실측 replay 비교 결과를 확인한 뒤 `docs/images/matlab_exports/`에 저장하도록 구성했다. 내보내기 코드는 정적 구문 검사로 검증했으며, 창별 정수 재생의 비교 근거는 실측 가이드에 있다. [내보내기 코드](EXPORT_README_FIGURES.m) · [MATLAB 함수별 역할](matlab/MODULE_INDEX.md)
-
-</details>
