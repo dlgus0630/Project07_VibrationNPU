@@ -17,7 +17,8 @@ uint64_t platform_ticks(void)
 
 uint32_t platform_microseconds(uint64_t elapsed_ticks)
 {
-    uint64_t elapsed_microseconds = elapsed_ticks * 1000000U / COUNTS_PER_SECOND;
+    /* BSP가 COUNTS_PER_SECOND를 괄호 없는 나눗셈 식으로 정의할 수 있다. */
+    uint64_t elapsed_microseconds = elapsed_ticks * 1000000U / (COUNTS_PER_SECOND);
 
     return (uint32_t)elapsed_microseconds;
 }

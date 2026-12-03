@@ -70,7 +70,7 @@ Encoder C2 -> quadrature 방향/fault 검출 (관측용, 루프에 피드백 없
 | 실측 sample 간격 | 998.8 us = 1001.2 Hz, 폐기 window 0건 |
 | PL FFT+NPU | 833 cycle = 8.33 us @ 100 MHz |
 | NPU 구간 | 18 cycle |
-| 가속기 end-to-end | 26.38 us (ARM 소프트웨어 847 us 대비 약 32배) |
+| 초기 가속기 end-to-end 타이머 출력 | 26.38 us (ARM 소프트웨어 출력 847 us). 타이머 수정 후 수치는 [보드 재측정 결과](PERFORMANCE.md)를 참조 |
 | 최종 MATLAB/Simulink | source digest 일치 PASS |
 | 최종 Vitis | safety XSA에 대해 ARM 앱 ELF build PASS. FSBL·BSP는 safety XSA로 재빌드하지 않았고, 실물 기동은 JTAG `ps7_init` + ELF 다운로드 경로라 FSBL을 사용하지 않는다 |
 | PL 안전 정지 실측 | 실제 class 1 연속 3회 후 모터 정지, `LD0 OFF / LD1 ON` |

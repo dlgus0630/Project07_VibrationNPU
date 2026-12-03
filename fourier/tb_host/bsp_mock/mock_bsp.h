@@ -6,7 +6,8 @@
 #include <stddef.h>
 
 typedef uint64_t XTime;
-#define COUNTS_PER_SECOND 1000000U
+/* 실제 BSP처럼 괄호 없는 나눗셈으로 1 MHz를 정의해 시간 환산을 검사한다. */
+#define COUNTS_PER_SECOND 2000000U / 2U
 #define XPAR_XUARTPS_0_BASEADDR 0xe0000000U
 
 void XTime_GetTime(XTime *time);

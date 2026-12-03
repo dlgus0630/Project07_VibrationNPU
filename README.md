@@ -32,6 +32,7 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 
 | 확인 항목 | 결과 | 근거 |
 |---|---|---|
+| ARM 대비 가속 | 64점 FFT·특징 추출·INT8 추론 **3.391 ms → 0.108 ms (31.5배)**. PL 경로는 전송과 결과 비교 포함 | [CPU와 PL 처리 시간](#cpu와-pl-처리-시간) |
 | RTL 기능·프로토콜 | XSim **13개 시험 통과**. 기준 벡터, AXI backpressure, BRAM 전송, reset·fault 검사 | [검증 흐름](#14-검증-및-성능-분석) |
 | NPU 처리 지연 | 고정소수점 NPU **18클럭 (180 ns)**, Golden 20개 입력의 정수 중간값 일치 | [NPU 처리 파형](#npu-처리-파형) |
 | SoC 통합 디버깅 | AXI로 watchdog 카운터를 읽고 ARM 정지 시 trip 조건을 보드에서 확인 | [watchdog 디버깅](#watchdog-디버깅) |
@@ -291,6 +292,23 @@ flowchart LR
 
 ### 14-2. Timing·자원·성능 분석
 
+#### CPU와 PL 처리 시간
+
+ARM Cortex-A9에서 C로 실행하던 **64점 고정소수점 FFT → 4대역 특징 추출 → INT8 MLP 분류**를 PL로 옮겼습니다. Zybo 보드에서 저장 프레임을 번갈아 100회 재생해 C 기준과 PL의 처리 시간을 비교했습니다. ARM D-cache는 OFF, PL은 100 MHz 설정입니다. [벤치마크 기록과 측정 경계](docs/PERFORMANCE.md)
+
+![저장된 100회 재측정 평균. ARM C 기준 3.391ms, 전송·비교 포함 PL 경로 0.108ms, 31.5배](docs/images/cpu_pl_latency_benchmark.png)
+
+| 측정 구간 | 프레임당 지연 | 포함 작업 |
+|---|---:|---|
+| ARM C 기준 | 3,391.43 µs | heartbeat 쓰기와 정수 FFT·특징·MLP 계산 |
+| **PL 사용 경로** | **107.56 µs** | BRAM 64개 입력 쓰기, START·완료 폴링, PL 처리, 결과 읽기·C 기준값 비교 |
+| PL 하드웨어 내부 | 8.33 µs (833클럭) | BRAM 입력 읽기, FFT·특징·NPU 계산, 결과 11워드 저장 |
+| NPU 연산 구간 | 0.18 µs (18클럭) | INT8 MLP의 MAC, ReLU·재양자화, logits와 class 결정 |
+
+가속 배율은 **3,391.43 ÷ 107.56 = 31.5배**로 계산했습니다. 이 비교는 저장된 한 프레임을 처리하는 구간을 기준으로 하며, 센서 수집 시간과 UART 출력 시간은 별도입니다. [펌웨어 측정 시작·종료 위치](fourier/firmware/app_inference.c) · [보드 재측정 기록](HANDOFF.md#다음-작업-순서--zybo-단일보드-완전-통합-2026-09-15-결정)
+
+#### Vivado 자원 사용률
+
 | Vivado 결과 | LUT | FF | DSP | BRAM 타일 | 타이밍 |
 |---|---:|---:|---:|---:|---|
 | [VHDL 가속기 단위 합성](docs/evidence/gui_2026-12-03/accelerator_utilization.rpt) | 7,298 (13.72%) | 2,893 (2.72%) | 4 | 0 | 단위 합성 자원 |
@@ -338,7 +356,6 @@ flowchart LR
 
 2026-09-17 참조 RTL의 저장된 XSim WDB를 연 화면입니다. 시간축은 TB의 축약 시간 설정을 따릅니다. 개별 실험 조건과 자료 지문은 [화면·보고서 출처](docs/SCREENSHOT_PROVENANCE.md)에서 확인할 수 있습니다.
 
-- 저장된 성능 기록에는 전송·비교를 포함한 가속기 구간 26.38 µs와 ARM 정수 계산 847 µs의 비교가 있습니다. [벤치마크 조건과 이력](docs/README_VALIDATION_HISTORY.md)
 - 외란에 대한 duty는 64.2%에서 85.8%까지 증가했습니다. 식별 모델은 gain 71.36 RPM/duty-pu, 시정수 0.620 s, 지연 0.060 s이며 test fit은 40.3%였습니다. [제어 확장 원본](artifacts/single_board_integration_2026-09-17.md)
 - 게인 비교에서 기존 overshoot는 단일 encoder spike를 제외한 분석값입니다. Anti-windup의 동작 차이는 포화 조건의 XSim에서 확인했습니다. 실물 step의 duty는 최대 약 85%였습니다. Quadrature overflow는 경계 프리셋 뒤 실제 전이로 3번 확인했습니다. [실험·분석 조건](docs/CONTROL_EXTENSION_EXPERIMENT.md)
 
@@ -376,9 +393,9 @@ python3 tools/run.py build
 
 | 다운로드 | 실행 범위 |
 |---|---|
-| [정수 Golden ZIP](artifacts/matlab_input_v4.zip) | `RUN_MATLAB_CHECKS` |
+| [정수 Golden ZIP](artifacts/matlab_input_v5.zip) | `RUN_MATLAB_CHECKS` |
 | [실측 전용 ZIP](artifacts/matlab_measured_input_v6.zip) | `RUN_VIBRATION_FRAME` 또는 `RUN_MEASURED_STUDY` |
-| [6자유도 연구 ZIP](artifacts/matlab_research_input_v4.zip) | `RUN_RESEARCH_STUDY('ripple')`, 가정한 질량·강성·감쇠 기반 [모델·입력 설명](docs/MATLAB_SIMULINK_RESEARCH.md) |
+| [6자유도 연구 ZIP](artifacts/matlab_research_input_v5.zip) | `RUN_RESEARCH_STUDY('ripple')`, 가정한 질량·강성·감쇠 기반 [모델·입력 설명](docs/MATLAB_SIMULINK_RESEARCH.md) |
 
 전체 저장소에서 MATLAB 그림과 Simulink 계층도를 내보내는 순서는 다음과 같습니다.
 
