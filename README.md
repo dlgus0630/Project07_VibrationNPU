@@ -290,6 +290,19 @@ flowchart LR
 
 `npu_busy`가 올라간 8,065 ns부터 `npu_done`이 올라간 8,245 ns까지 **180 ns**입니다. 100 MHz에서 18클럭이며, `cycles=18`과 함께 은닉 활성값·logits·class를 확인합니다. [NPU·AXI·SPI 파형 읽는 법](docs/PORTFOLIO_WAVEFORMS.md) · [WDB와 시뮬레이션 로그](docs/evidence/gui_2026-12-03/)
 
+#### 실측 프레임 한 건의 처리와 검증
+
+`fault_ripple_03`의 첫 프레임(검증 벡터 `case 1`)으로 PS 입력부터 PL 판정까지 따라갑니다. [실측 원본](measurements/final_50pct/fault_ripple_03.csv) · [검증 입력 목록](data/cases.csv)
+
+| 단계 | 데이터와 판정 기준 |
+|---|---|
+| 입력 준비 | PS가 BRAM 워드 `0–63`에 MPU-6500 X축 샘플 64개를 씁니다. 첫 세 값은 `16508, 16572, 16508`입니다. |
+| 시작과 처리 | PS가 AXI `START`를 보냅니다. PL은 `BUSY`를 유지하면서 FFT·특징 추출·INT8 분류를 실행합니다. AXI 시험은 처리 중 재요청이 거부되는지 확인합니다. |
+| 결과 기록 | BRAM 워드 `256–259`에 특징 `[3, 1, 3, 4]`, `260–263`에 은닉값 `[0, 0, 0, 0]`, `264–265`에 signed logits `[-61, 60]`, `266`에 class `1`(주입 이상)을 기록합니다. |
+| 완료와 비교 | 마지막 워드를 기록한 뒤 `DONE`과 `class_valid`가 올라갑니다. 코어 시험은 결과 11워드의 정수값과 입력 보존을 확인합니다. 보드 재생 로그에서도 같은 정수값과 `match=1`을 확인했습니다. |
+
+저장 프레임 재생의 **100/100**은 CPU 기준 모델과 PL이 같은 결과를 냈음을 뜻합니다. **118/120 (98.33%)**은 별도 검증 데이터에서 예측 class가 기록 라벨과 일치한 횟수입니다. [코어 시험](fourier/tb_vhdl/tb_core.sv) · [AXI 시험](fourier/tb_vhdl/tb_axi.sv) · [보드 재생 로그](measurements/hw_validation_2026-09-14/hw_replay_real_model_b100.csv) · [데이터셋 평가](docs/REAL_DATASET.md)
+
 ### 14-2. Timing·자원·성능 분석
 
 #### CPU와 PL 처리 시간
@@ -306,6 +319,8 @@ ARM Cortex-A9에서 C로 실행하던 **64점 고정소수점 FFT → 4대역 �
 | NPU 연산 구간 | 0.18 µs (18클럭) | INT8 MLP의 MAC, ReLU·재양자화, logits와 class 결정 |
 
 가속 배율은 **3,391.43 ÷ 107.56 = 31.5배**로 계산했습니다. 이 비교는 저장된 한 프레임을 처리하는 구간을 기준으로 하며, 센서 수집 시간과 UART 출력 시간은 별도입니다. [펌웨어 측정 시작·종료 위치](fourier/firmware/app_inference.c) · [보드 재측정 기록](HANDOFF.md#다음-작업-순서--zybo-단일보드-완전-통합-2026-09-15-결정)
+
+PL 사용 경로와 코어 내부의 시간 차이는 **99.23 µs**로, PL 사용 경로의 약 **92%**입니다. PS의 BRAM 입력 쓰기, AXI 시작·완료 확인, 결과 읽기·비교에 걸린 시간이 합산된 값입니다.
 
 #### Vivado 자원 사용률
 
