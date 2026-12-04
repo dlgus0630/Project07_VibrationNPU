@@ -1,6 +1,6 @@
 <div align="center">
 
-# Zybo Z7 NPU 가속기 : 진동 분류 기반 모터 제어 시스템
+# 📈 Zybo Z7 NPU 가속기 : 진동 분류 기반 모터 제어 시스템
 
 ### FPGA FFT and INT8 NPU for Vibration-Based Motor Control on Zynq-7000
 
