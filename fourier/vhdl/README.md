@@ -1,9 +1,9 @@
 # VHDL 코드 읽는 순서
 
 먼저 최상위 `*_struct.vhd`에서 `U_*` 연결을 보고, 해당 기능 파일의 이름 있는
-`PROCESS`를 읽는다. 상태 레지스터, 다음 상태, 데이터 계산, 카운터를 나누었으며
-한 레지스터의 기록 책임은 한 프로세스가 소유한다. 정수 연산·상태 순서·출력 클럭은
-[설계 계약](../../DESIGN.md)을 따른다.
+`PROCESS`를 읽습니다. 상태 레지스터, 다음 상태, 데이터 계산, 카운터를 나누었으며
+한 레지스터의 기록 책임은 한 프로세스가 소유합니다. 정수 연산·상태 순서·출력 클럭은
+[설계 계약](../../DESIGN.md)을 따릅니다.
 
 ## 모듈 연결
 
@@ -31,20 +31,20 @@ fourier_motor_control.vhd             Vivado 연결용 VHDL-93 포트
    └─ U_PWM        pwm_period_rtl.vhd
 ```
 
-`fault_latch_rtl.vhd`는 기존 연속 이상 latch의 단독 검증용 기준 기능이다.
-현재 모터의 warning·derate·watchdog 통합 경로는 `U_SAFETY`가 담당한다.
+`fault_latch_rtl.vhd`는 기존 연속 이상 latch의 단독 검증용 기준 기능입니다.
+현재 모터의 warning·derate·watchdog 통합 경로는 `U_SAFETY`가 담당합니다.
 `vibration_types.vhd`는 공통 정수 형식과 `.mem` 읽기,
-`vibration_regs.vhd`는 AXI 주소·응답·초기 게인을 정의한다.
+`vibration_regs.vhd`는 AXI 주소·응답·초기 게인을 정의합니다.
 
-파일 이름의 `struct`는 연결, `fsm`은 순서 제어, `rtl`은 개별 회로를 뜻한다.
-`pid_controller_fsm.vhd`의 entity 이름은 `pid_fixed`다.
+파일 이름의 `struct`는 연결, `fsm`은 순서 제어, `rtl`은 개별 회로를 뜻합니다.
+`pid_controller_fsm.vhd`의 entity 이름은 `pid_fixed`입니다.
 설계 파일에서는 `ENTITY work.이름(rtl)`로 연결 대상을 직접 지정하고,
-학습용 VHDL TB에서는 `COMPONENT` 선언과 명시적 binding을 함께 보여 준다.
+학습용 VHDL TB에서는 `COMPONENT` 선언과 명시적 binding을 함께 보여 줍니다.
 
 ## 프로세스 구성
 
-현재 설계는 패키지 2개와 entity 20개, 이름 있는 프로세스 **88개**로 구성한다.
-최상위 연결 파일 4개에는 프로세스가 없다. 아래 개수는 TB를 제외한 설계 코드 기준이다.
+현재 설계는 패키지 2개와 entity 20개, 이름 있는 프로세스 **88개**로 구성합니다.
+최상위 연결 파일 4개에는 프로세스가 없습니다. 아래 개수는 TB를 제외한 설계 코드 기준입니다.
 
 | 파일 | 개수 | 프로세스와 담당 동작 |
 |---|---:|---|
@@ -59,7 +59,7 @@ fourier_motor_control.vhd             Vivado 연결용 VHDL-93 포트
 | [safety_supervisor_rtl.vhd](safety_supervisor_rtl.vhd) | 3 | `classification_count_proc` 연속/전체 이상 횟수, `watchdog_count_proc` heartbeat 대기, `fault_latch_proc` 원인과 latch |
 | [encoder_speed_rtl.vhd](encoder_speed_rtl.vhd) | 9 | `window_speed_comb_proc` 창 합/곱셈, `speed_limit_comb_proc` 속도 제한, `encoder_sync_proc`, `period_count_proc`, `window_count_proc`, `divider_request_proc`, `period_speed_proc`, `speed_snapshot_proc`, `speed_output_proc` |
 | [unsigned_divider_rtl.vhd](unsigned_divider_rtl.vhd) | 1 | `divide_proc` 비트별 나눗셈 |
-| [pid_controller_fsm.vhd](pid_controller_fsm.vhd) | 15 | 조합 계산 5개와 상태·레지스터 처리 10개. 아래 표에서 계산과 저장을 구분한다. |
+| [pid_controller_fsm.vhd](pid_controller_fsm.vhd) | 15 | 조합 계산 5개와 상태·레지스터 처리 10개. 아래 표에서 계산과 저장을 구분합니다. |
 | [encoder_quadrature_rtl.vhd](encoder_quadrature_rtl.vhd) | 7 | `phase_decode_comb_proc` 위상 전이표, `encoder_sync_proc`, `phase_tracking_proc`, `timeout_count_proc`, `direction_proc`, `position_proc`, `fault_status_proc` |
 | [pwm_period_rtl.vhd](pwm_period_rtl.vhd) | 4 | `duty_scale_comb_proc` duty 환산, `pwm_output_comb_proc` 출력 비교, `period_count_proc` PWM 주기, `duty_latch_proc` 주기 시작 duty 저장 |
 | [fault_latch_rtl.vhd](fault_latch_rtl.vhd) | 1 | `fault_count_proc` 연속 이상 latch |
@@ -67,9 +67,9 @@ fourier_motor_control.vhd             Vivado 연결용 VHDL-93 포트
 
 ### PI 계산과 저장
 
-`*_comb_proc`는 입력이 바뀌면 계산하는 조합 회로다. `VARIABLE`은 한 계산을 단계별로
-풀어 쓰기 위한 중간값이며 조합 경로에서 계산된다.
-클럭 프로세스는 FSM의 정해진 상태에서 계산 결과를 저장한다.
+`*_comb_proc`는 입력이 바뀌면 계산하는 조합 회로입니다. `VARIABLE`은 한 계산을 단계별로
+풀어 쓰기 위한 중간값이며 조합 경로에서 계산됩니다.
+클럭 프로세스는 FSM의 정해진 상태에서 계산 결과를 저장합니다.
 
 | 조합 프로세스 | 계산 | 저장하는 프로세스 |
 |---|---|---|
@@ -80,13 +80,13 @@ fourier_motor_control.vhd             Vivado 연결용 VHDL-93 포트
 | `anti_windup_select_comb_proc` | 출력 한계를 더 벗어나게 하면 이전 적분 유지 | `integral_update_proc` |
 
 나머지 클럭/상태 프로세스는 `clocked_proc`, `nextstate_proc`, `sample_input_proc`,
-`proposed_output_proc`, `output_pipeline_proc`, `duty_output_proc`다.
-적분 계산은 `PRODUCTS` → `PRODUCTS_HI` 두 상태에서 처리한다.
-`derivative`는 필터 진단 출력이고, PI 제어의 `d_term`은 0이다.
+`proposed_output_proc`, `output_pipeline_proc`, `duty_output_proc`입니다.
+적분 계산은 `PRODUCTS` → `PRODUCTS_HI` 두 상태에서 처리합니다.
+`derivative`는 필터 진단 출력이고, PI 제어의 `d_term`은 0입니다.
 
 표기에 쓰인 `signed`는 부호 있는 수로 해석, `resize`는 값의 비트 폭 맞춤,
-`shift_right`는 산술 우측 이동, `&`는 비트 연결을 뜻한다. 게인 곱에 대한 16비트 우측 이동은
-Q16 소수점 조정이며, 음수에서는 내림 방향으로 계산한다.
+`shift_right`는 산술 우측 이동, `&`는 비트 연결을 뜻합니다. 게인 곱에 대한 16비트 우측 이동은
+Q16 소수점 조정이며, 음수에서는 내림 방향으로 계산합니다.
 
 ## 먼저 열어 볼 파일
 
@@ -96,9 +96,9 @@ Q16 소수점 조정이며, 음수에서는 내림 방향으로 계산한다.
 4. [axi_vibration_struct.vhd](axi_vibration_struct.vhd): AXI·FFT/NPU·SPI 전체 연결.
 5. [vibration_core_fsm.vhd](vibration_core_fsm.vhd): FFT 시작부터 BRAM 결과 기록까지.
 
-프로세스들은 같은 클럭에서 동시에 동작한다. 클럭 프로세스의 `<=`는 해당 클럭의
-이전 값을 읽고 갱신할 값을 예약한다. clear/start/done이 같은 클럭에 발생하면
-각 프로세스에 명시한 우선순위를 따른다.
+프로세스들은 같은 클럭에서 동시에 동작합니다. 클럭 프로세스의 `<=`는 해당 클럭의
+이전 값을 읽고 갱신할 값을 예약합니다. clear/start/done이 같은 클럭에 발생하면
+각 프로세스에 명시한 우선순위를 따릅니다.
 
 ## 학습용 단독 TB
 
@@ -109,8 +109,8 @@ Q16 소수점 조정이며, 음수에서는 내림 방향으로 계산한다.
 | [tb_fft_npu_native_vhdl.vhd](../tb_vhdl/tb_fft_npu_native_vhdl.vhd) | 기존 20개 입력의 feature·hidden·logits·class와 NPU 18클럭 |
 
 각 TB는 DUT/확인 항목 → 시간 상수 → 입력/출력 신호 → COMPONENT/binding → PORT MAP →
-클럭 생성 → TC 자극/ASSERT 순서로 작성했다. 결과 메시지는 영어, 학습 주석은 한국어다.
-입력과 기대값은 기존 `data/*.mem`을 읽는다.
+클럭 생성 → TC 자극/ASSERT 순서로 작성했습니다. 결과 메시지는 영어, 학습 주석은 한국어입니다.
+입력과 기대값은 기존 `data/*.mem`을 읽습니다.
 
-전체 검증 명령과 검증 범위는 [VHDL RTL 설계·검증](../../docs/VHDL_DESIGN.md)에 정리한다.
-현재 사용하는 비교 TB와 TC 구성은 [TB 안내](../tb_vhdl/README.md)를 따른다.
+전체 검증 명령과 검증 범위는 [VHDL RTL 설계·검증](../../docs/VHDL_DESIGN.md)에 정리합니다.
+현재 사용하는 비교 TB와 TC 구성은 [TB 안내](../tb_vhdl/README.md)를 따릅니다.

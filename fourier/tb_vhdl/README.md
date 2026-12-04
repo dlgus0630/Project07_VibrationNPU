@@ -1,12 +1,12 @@
 # 현재 HDL 검증 코드
 
-현재 회귀 검사는 이 폴더의 VHDL/SV TB를 사용한다.
-동등성 비교에 사용하는 Verilog 참조 회로와 TB는 `fourier/rtl`, `fourier/tb`에 보관한다.
+현재 회귀 검사는 이 폴더의 VHDL/SV TB를 사용합니다.
+동등성 비교에 사용하는 Verilog 참조 회로와 TB는 `fourier/rtl`, `fourier/tb`에 보관합니다.
 
 TB는 확인 항목 → 입력/출력 신호 → 이름 기반 DUT 포트 연결 → 클럭/주변장치 모델 →
-자극과 자동 판정 → timeout 순서로 읽는다.
-비교 TB의 `_v`는 VHDL, `_r`는 참조 Verilog 출력이다.
-`output_check_proc`는 `check_signal()`로 한 신호씩 비교해 실패한 신호 이름을 출력한다.
+자극과 자동 판정 → timeout 순서로 읽습니다.
+비교 TB의 `_v`는 VHDL, `_r`는 참조 Verilog 출력입니다.
+`output_check_proc`는 `check_signal()`로 한 신호씩 비교해 실패한 신호 이름을 출력합니다.
 
 | TB | 확인 항목 |
 |---|---|
@@ -24,6 +24,6 @@ TB는 확인 항목 → 입력/출력 신호 → 이름 기반 DUT 포트 연결
 | [tb_mac_pe_vhdl.vhd](tb_mac_pe_vhdl.vhd) | reset, clear 우선, signed MAC, hold와 wrap |
 | [tb_fft_npu_native_vhdl.vhd](tb_fft_npu_native_vhdl.vhd) | COMPONENT/binding 방식의 20개 FFT/NPU 단독 검사 |
 
-기존 자극 순서·대기 시간·seed·판정 조건을 유지했다.
-프로젝트 루트에서 `python3 tools/run_vhdl_validation.py`로 13개 검사를 실행한다.
-실행마다 새 폴더에 소스 지문과 실제 XSim 로그를 저장한다.
+기존 자극 순서·대기 시간·seed·판정 조건을 유지했습니다.
+프로젝트 루트에서 `python3 tools/run_vhdl_validation.py`로 13개 검사를 실행합니다.
+실행마다 새 폴더에 소스 지문과 실제 XSim 로그를 저장합니다.

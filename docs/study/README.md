@@ -29,7 +29,7 @@
 8. [fourier/rtl/vibration_core.v](fourier/rtl/vibration_core.v) — FFT와 NPU를 순서대로 묶는 상위 제어기
 9. [fourier/firmware/golden.h](fourier/firmware/golden.h),
    [fourier/firmware/golden.c](fourier/firmware/golden.c) — 위 FFT+NPU와 **완전히 같은 계산**을
-   순수 C로 구현한 독립 검증용 코드(ARM에서도 돌고, PC에서도 돈다)
+   ARM과 PC에서 실행할 수 있는 순수 C 기반 독립 검증 코드
 10. [fourier/firmware/host_check.c](fourier/firmware/host_check.c) — golden.c를 PC에서 자동
     테스트하는 프로그램
 

@@ -1,8 +1,8 @@
 # 시스템별 상태천이도·동작도
 
-포트폴리오 본문에는 가속기 순서 제어·FFT·NPU·PI의 **핵심 FSM 4장**을 권장한다.
-전체 자료는 **11장**이며, 현재 VHDL의 **20개 entity**를 도면별로 대응했다.
-코드의 상태 이름·조건·인코딩을 유지하고 리셋·대기 반복·완료 처리를 표시했다.
+포트폴리오 본문에는 가속기 순서 제어·FFT·NPU·PI의 **핵심 FSM 4장**을 권장합니다.
+전체 자료는 **11장**이며, 현재 VHDL의 **20개 entity**를 도면별로 대응했습니다.
+코드의 상태 이름·조건·인코딩을 유지하고 리셋·대기 반복·완료 처리를 표시했습니다.
 
 ## 도면 목록
 
@@ -24,21 +24,21 @@
 
 ![가속기 순서 제어 FSM](01_core_fsm.png)
 
-가속기 전체 실행은 `IDLE → FSTART → FWAIT → NSTART → NWAIT → STORE → IDLE`다.
-`FWAIT`, `NWAIT`, `STORE`에서는 완료 조건까지 머무르며, 마지막 BRAM 기록 처리 에지에 `done`이 발생한다.
+가속기 전체 실행은 `IDLE → FSTART → FWAIT → NSTART → NWAIT → STORE → IDLE`입니다.
+`FWAIT`, `NWAIT`, `STORE`에서는 완료 조건까지 머무르며, 마지막 BRAM 기록 처리 에지에 `done`이 발생합니다.
 
 ## 표기와 범위
 
-- **1~4번은 실제 RTL FSM**이다. `nextstate_proc`의 `CASE state`, `IF`, `next_state` 대입에서 화살표를 추출한다.
-- 파선의 공통 reset 표기는 각 상태에 적용된다. 1~4번 FSM의 reset은 상승 에지에서 적용된다.
-- 조건이 거짓일 때의 self-loop도 `next_state <= state` 기본값을 반영한다.
-- 노드 안 동작은 해당 **현재 상태를 처리하는 활성 클럭 에지** 기준이다. 조합 출력은 별도로 표시한다.
-- **5~11번은 회로의 동작도**다. 설명용 모드·단계 이름을 RTL의 추가 상태나 추가 클럭으로 해석하지 않는다.
-- 10번은 이전 A/B 위상과 현재 위상의 실제 전이다. `state`라는 변수 이름만으로 제어 FSM으로 분류하지 않는다.
-- 서로 다른 패널은 동시에 동작하는 프로세스다. 패널 배치 순서가 실행 순서를 뜻하지 않는다.
-- `fault_latch`는 독립 entity이며 현재 상위 RTL에서는 인스턴스되지 않는다. 실제 통합 안전 경로는 `safety_supervisor`다.
-- `axi_vibration_top`, `fourier_motor_control`은 `U_IMPL` 연결용 최상위다. `*_impl`은 하위 모듈 연결 계층이며 별도 상태를 추가하지 않는다.
-- `vibration_types`, `vibration_regs`는 타입·함수·주소 상수 패키지라 자체 상태천이도가 없다.
+- **1~4번은 실제 RTL FSM**입니다. `nextstate_proc`의 `CASE state`, `IF`, `next_state` 대입에서 화살표를 추출합니다.
+- 파선의 공통 reset 표기는 각 상태에 적용됩니다. 1~4번 FSM의 reset은 상승 에지에서 적용됩니다.
+- 조건이 거짓일 때의 self-loop도 `next_state <= state` 기본값을 반영합니다.
+- 노드 안 동작은 해당 **현재 상태를 처리하는 활성 클럭 에지** 기준입니다. 조합 출력은 별도로 표시합니다.
+- **5~11번은 회로의 동작도**입니다. 설명용 모드·단계 이름을 RTL의 추가 상태나 추가 클럭으로 해석하지 않습니다.
+- 10번은 이전 A/B 위상과 현재 위상의 실제 전입니다. `state`라는 변수 이름만으로 제어 FSM으로 분류하지 않습니다.
+- 서로 다른 패널은 동시에 동작하는 프로세스입니다. 패널 배치 순서가 실행 순서를 뜻하지 않습니다.
+- `fault_latch`는 독립 entity이며 현재 상위 RTL에서는 인스턴스되지 않습니다. 실제 통합 안전 경로는 `safety_supervisor`입니다.
+- `axi_vibration_top`, `fourier_motor_control`은 `U_IMPL` 연결용 최상위입니다. `*_impl`은 하위 모듈 연결 계층이며 별도 상태를 추가하지 않습니다.
+- `vibration_types`, `vibration_regs`는 타입·함수·주소 상수 패키지라 자체 상태천이도가 없습니다.
 
 ## 코드와 도면 대응
 
@@ -67,8 +67,8 @@
 
 ## 상태 전이 표
 
-다음 표의 상태와 조건은 현재 소스에서 추출한 결과다. `다음 clk`는 무조건 전이다.
-`rst=1`에서는 상태 레지스터가 `IDLE`로 초기화되고, 미사용 인코딩의 `OTHERS`도 다음 상태가 `IDLE`다.
+다음 표의 상태와 조건은 현재 소스에서 추출한 결과입니다. `다음 clk`는 무조건 전입니다.
+`rst=1`에서는 상태 레지스터가 `IDLE`로 초기화되고, 미사용 인코딩의 `OTHERS`도 다음 상태가 `IDLE`입니다.
 
 ### `vibration_core` · 6 states
 
@@ -134,9 +134,9 @@
 
 ## 생성과 확인
 
-`python3 tools/render_state_diagrams.py`로 DOT·SVG·PNG와 상태/소스 매니페스트를 생성한다.
-렌더링에는 Graphviz `dot`과 `Noto Sans CJK KR` 글꼴을 사용한다.
-상태 전이 추출, 20개 entity 대응, 소스 SHA-256은 [state_manifest.json](state_manifest.json)에 기록한다.
-5~11번은 소스 프로세스를 읽고 작성한 설명도이므로 코드 변경 시 조건과 우선순위도 함께 검토한다.
+`python3 tools/render_state_diagrams.py`로 DOT·SVG·PNG와 상태/소스 매니페스트를 생성합니다.
+렌더링에는 Graphviz `dot`과 `Noto Sans CJK KR` 글꼴을 사용합니다.
+상태 전이 추출, 20개 entity 대응, 소스 SHA-256은 [state_manifest.json](state_manifest.json)에 기록합니다.
+5~11번은 소스 프로세스를 읽고 작성한 설명도이므로 코드 변경 시 조건과 우선순위도 함께 검토합니다.
 
 [모듈·신호 연결도](../architecture/README.md) · [포트폴리오 전체 아키텍처](../PORTFOLIO_ARCHITECTURE.md)
