@@ -34,7 +34,9 @@ def main():
     if args.real_data:
         meta=json.loads((args.real_data/'dataset.json').read_text())
         sensors=meta['sensor'] if isinstance(meta['sensor'],list) else [meta['sensor']]
-        assert meta['sample_rate_hz']==1000 and sensors and set(sensors)<= {'MPU-6500','MPU-9250'} and meta['axis']=='X' and meta['range_g']==2
+        assert meta['sample_rate_hz'] in (250, 1000), 'Capture timing must be 250 or 1000 Hz.'
+        assert sensors and set(sensors) <= {'MPU-6500', 'MPU-9250'}
+        assert meta['axis'] == 'X' and meta['range_g'] == 2
         assert meta['split_by']=='run_id','Split by separate acquisition runs, not adjacent overlapping windows.'
         waves=np.loadtxt(args.real_data/'train_samples.csv',delimiter=',',dtype=int,ndmin=2)
         val=np.loadtxt(args.real_data/'val_samples.csv',delimiter=',',dtype=int,ndmin=2)

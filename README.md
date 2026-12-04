@@ -98,6 +98,7 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 ## 4. 주요 기능
 
 - **정수 추론**은 FFT, feature, hidden, logits를 단계별로 비교할 수 있습니다.
+- **연속 진동 감시**는 새 센서 프레임마다 PL로 분류합니다. 센서 또는 PL 응답이 끊기면 heartbeat를 중단해 구동 중인 모터를 PL watchdog으로 차단합니다.
 - **폐루프 제어**는 PL에서 속도를 추정하고 PI·PWM을 실행합니다. AXI로 PI 게인과 open-loop 설정을 변경하고 상태를 읽을 수 있습니다.
 - **안전 회로**는 연속 이상과 500 ms heartbeat 단절을 각각 확인하고 출력 차단을 래치합니다.
 - **실측 재생**은 저장된 진동 프레임과 모터 telemetry를 MATLAB·Simulink에서 재현합니다.
@@ -212,6 +213,16 @@ B/R 수신 측이 준비될 때까지 응답을 유지합니다. 아래 쓰기 �
 
 래치 전 정상 판정은 연속 이상 횟수를 지웁니다. 래치 뒤에는 정지를 유지합니다. JD1–3은 PWM·IN1·IN2, JD4·JD7은 엔코더 C1·C2, JE1–4는 센서 SPI입니다. [안전 회로의 전이 조건](docs/SAFETY_SUPERVISOR.md) · [핀 맵과 배선](docs/HARDWARE.md)
 
+#### 연속 진동 감시와 입력 중단 처리
+
+`i`로 센서를 초기화한 뒤 `a`를 보내면 **64샘플 수집 → PL 분류 → 유효 프레임이 완료될 때마다 heartbeat**를 반복합니다. 센서 샘플 사이에 UART 명령과 telemetry를 처리합니다. 모터의 구동 허용과 재arm은 보드 SW0가 담당합니다. [연속 감시 코드](fourier/firmware/app_monitor.c) · [UART 사용법](docs/VITIS_2024_2.md)
+
+| 상황 | 동작 |
+|---|---|
+| 유효 프레임 완료 | PL 분류 결과를 사용하고 heartbeat를 갱신합니다. 연속 이상은 기존 경고 → 25% 제한 → 정지 경로로 전달됩니다. |
+| 센서 통신·샘플 간격 오류, PL 실패 또는 400 ms 동안 유효 프레임 없음 | UART에 원인을 기록하고 heartbeat를 중단합니다. 구동 중 PL은 마지막 heartbeat부터 500 ms가 지나면 PWM을 LOW로 래치합니다. |
+| PC에서 센서 원시 데이터 수집 | 보정된 MPU-6500 간격 **2,800–5,200 µs**를 받아 250 Hz로 기록합니다. 각 수집 run과 학습 데이터셋은 동일한 시간 기준을 사용합니다. |
+
 <br>
 
 ## 10. 처리 순서와 상태 전이
@@ -283,6 +294,8 @@ flowchart LR
 | [Reset](fourier/tb_vhdl/tb_reset_sync_vhdl.vhd) · [Fault latch](fourier/tb_vhdl/tb_fault_latch.sv) · [Safety](fourier/tb_vhdl/tb_safety_supervisor.sv) | 비동기 reset 인가와 동기 해제, warning·derate·classifier/watchdog 차단 |
 
 회귀 13개는 모두 통과했습니다. C 정수 모델은 실측 360개를 포함한 10,651개 입력으로 비교했고, ARM 앱 시험은 명령 20개 시나리오와 Cortex-A9 빌드를 포함합니다. [XSim 로그·코드 지문](docs/evidence/readability_complete_2026-11-15/) · [C 기준 모델](docs/evidence/readability_complete_2026-11-15/golden_equivalence.json) · [펌웨어 검증](docs/evidence/readability_complete_2026-11-15/firmware_equivalence.json)
+
+연속 감시의 가상 BSP 시험 **8개**에서 반복 추론, 센서 입력 중단, 샘플 간격 오류, PL 응답 지연, 유효 프레임 만료를 확인했습니다. 센서 입력을 중단했을 때 새 추론과 heartbeat가 발생하지 않았습니다. PC 수집 시험에서는 3,993 µs 입력이 250 Hz run에 기록되고 서로 다른 간격의 프레임은 거부됐습니다. XSim에서는 heartbeat 단절 후 PL의 watchdog 정지와 재arm을 검증했습니다. [펌웨어 시험](tools/check_firmware_equivalence.py) · [PC 수집 시험](tools/test_capture_dataset.py) · [모터 안전 TB](fourier/tb_vhdl/tb_motor_equivalence.sv)
 
 #### NPU 처리 파형
 
@@ -392,6 +405,8 @@ PL 사용 경로와 코어 내부의 시간 차이는 **99.23 µs**로, PL 사�
 python3 -m pip install -r requirements.txt
 python3 tools/run_vhdl_validation.py
 python3 tools/check_vhdl_preservation.py
+python3 tools/test_capture_dataset.py
+python3 tools/check_firmware_equivalence.py
 ```
 
 MATLAB에서 `RUN_MATLAB_CHECKS`를 실행해 현재 소스의 정수 기준 모델과 Simulink 결과를 확인합니다. 공식 sim/build는 이 실행의 소스 지문을 확인합니다. Vivado 2024.2와 Zybo Z7-20 board files가 필요합니다.
@@ -408,7 +423,7 @@ python3 tools/run.py build
 
 | 다운로드 | 실행 범위 |
 |---|---|
-| [정수 Golden ZIP](artifacts/matlab_input_v5.zip) | `RUN_MATLAB_CHECKS` |
+| [정수 Golden ZIP](artifacts/matlab_input_v6.zip) | `RUN_MATLAB_CHECKS` |
 | [실측 전용 ZIP](artifacts/matlab_measured_input_v6.zip) | `RUN_VIBRATION_FRAME` 또는 `RUN_MEASURED_STUDY` |
 | [6자유도 연구 ZIP](artifacts/matlab_research_input_v5.zip) | `RUN_RESEARCH_STUDY('ripple')`, 가정한 질량·강성·감쇠 기반 [모델·입력 설명](docs/MATLAB_SIMULINK_RESEARCH.md) |
 

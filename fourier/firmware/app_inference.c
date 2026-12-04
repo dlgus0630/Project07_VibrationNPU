@@ -30,16 +30,20 @@ static int wait_for_accelerator(uint64_t start_time)
     do {
         status = Xil_In32(CONTROL_BASE_ADDRESS + REG_STATUS);
         if (platform_microseconds(platform_ticks() - start_time) > 10000U) {
-            puts("ERROR,PL timeout");
-            return -1;
+            return INFERENCE_TIMEOUT;
         }
     } while ((status & STATUS_DONE) == 0);
 
     if ((status & (STATUS_BUSY | STATUS_ERROR)) != 0) {
-        puts("ERROR,PL status");
-        return -1;
+        return INFERENCE_STATUS_ERROR;
     }
     return 0;
+}
+
+static void start_accelerator(const int16_t samples[64])
+{
+    write_input_samples(samples);
+    Xil_Out32(CONTROL_BASE_ADDRESS + REG_CONTROL, 1);
 }
 
 static int compare_accelerator_result(const inference_result *golden)
@@ -99,15 +103,17 @@ int inference_run_window(const char *source, const int16_t samples[64])
     uint32_t pl_cycles;
     uint32_t npu_cycles;
     int match;
+    int result;
 
     platform_heartbeat();
     infer_integer(samples, &golden);
     cpu_us = platform_microseconds(platform_ticks() - start_time);
 
     start_time = platform_ticks();
-    write_input_samples(samples);
-    Xil_Out32(CONTROL_BASE_ADDRESS + REG_CONTROL, 1);
-    if (wait_for_accelerator(start_time)) {
+    start_accelerator(samples);
+    result = wait_for_accelerator(start_time);
+    if (result) {
+        puts(result == INFERENCE_TIMEOUT ? "ERROR,PL timeout" : "ERROR,PL status");
         return -1;
     }
     match = compare_accelerator_result(&golden);
@@ -120,4 +126,25 @@ int inference_run_window(const char *source, const int16_t samples[64])
         return 0;
     }
     return -1;
+}
+
+/* 자동 감시에서는 정수 기준 계산과 진단 로그 없이 PL 결과를 사용한다. */
+int inference_run_live(const int16_t samples[64], uint32_t *class_id)
+{
+    uint64_t start_time = platform_ticks();
+    int result;
+
+    if (Xil_In32(CONTROL_BASE_ADDRESS + REG_STATUS) & STATUS_BUSY) {
+        return INFERENCE_STATUS_ERROR;
+    }
+    start_accelerator(samples);
+    result = wait_for_accelerator(start_time);
+    if (result) {
+        return result;
+    }
+    *class_id = Xil_In32(SAMPLE_RAM_BASE_ADDRESS + 4 * 266);
+    if (*class_id > 1U) {
+        return INFERENCE_STATUS_ERROR;
+    }
+    return 0;
 }

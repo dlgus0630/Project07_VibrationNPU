@@ -18,7 +18,7 @@ FIRMWARE = ROOT / 'fourier/firmware'
 TEST = ROOT / 'fourier/tb_host'
 BEFORE = ROOT / 'docs/evidence/readability_complete_2026-11-15/before'
 APPLICATION = ['main.c', 'app_platform.c', 'app_telemetry.c', 'sensor_spi.c',
-               'app_inference.c', 'motor_commands.c', 'golden.c']
+               'app_inference.c', 'app_monitor.c', 'motor_commands.c', 'golden.c']
 ARM_GCC = Path('/tools/Xilinx/Vitis/2024.2/gnu/aarch32/lin/gcc-arm-none-eabi/bin/arm-none-eabi-gcc')
 DEFAULT_BSP = Path('/home/dlgus0630/workspace/Project07_VibrationNPU_vitis/fourier_plat/'
                    'ps7_cortexa9_0/standalone_ps7_cortexa9_0/bsp/include')
@@ -44,6 +44,19 @@ SCENARIOS = {
     'result_mismatch': 'rb',
     'uninitialized_sensor': 'sd?',
 }
+MONITOR_SCENARIOS = {
+    'monitor_uninitialized': 'a',
+    'monitor_normal': 'iafAf',
+    'monitor_sensor_lost': 'iaAxrA',
+    'monitor_sample_timing': 'iaf',
+    'monitor_pl_timeout': 'iaf',
+    'monitor_pl_busy': 'iaf',
+    'monitor_frame_timeout': 'iaf',
+    'monitor_telemetry': 'itaTA',
+}
+MONITOR_HELP = 'Monitor commands: a=start continuous monitoring, A=stop monitoring\n'
+HEARTBEAT_WRITE = 'MOCK,WRITE,43c00048,00000001'
+ACCELERATOR_START = 'MOCK,WRITE,43c00000,00000001'
 
 
 def sha256(path):
@@ -157,6 +170,53 @@ def compile_arm(folder):
             'tool': execute([ARM_GCC, '--version'], folder).stdout.splitlines()[0]}
 
 
+def check_monitor(program, folder):
+    traces = {case: execute([program, case, commands], folder).stdout
+              for case, commands in MONITOR_SCENARIOS.items()}
+
+    uninitialized = traces['monitor_uninitialized']
+    assert 'MONITOR,REJECT,run i first' in uninitialized and ACCELERATOR_START not in uninitialized
+
+    normal = traces['monitor_normal'].split('MONITOR,START\n')[1].split('MONITOR,STOP\n')[0]
+    frames = [line.split(',')[2:] for line in normal.splitlines() if line.startswith('MONITOR,FRAME,')]
+    assert len(frames) >= 3
+    assert all(int(number) == index and class_id in ('0', '1')
+               for index, (number, class_id) in enumerate(frames, start=1))
+    assert normal.count(ACCELERATOR_START) == normal.count(HEARTBEAT_WRITE) == len(frames)
+    assert normal.count('MOCK,READ,40000428,') == len(frames)
+    assert 'RESULT,' not in normal and 'MOCK,READ,40000400,' not in normal
+    assert 'SAFETY,' in normal and 'MONITOR,FAULT,' not in normal
+
+    sensor_lost = traces['monitor_sensor_lost'].split('MONITOR,START\n')[1]
+    valid, interrupted = sensor_lost.split('MONITOR,FAULT,SENSOR_IO\n')
+    assert valid.count(ACCELERATOR_START) == valid.count(HEARTBEAT_WRITE) == 1
+    assert 'MONITOR,FRAME,1,' in valid
+    latched = interrupted.split('MONITOR,STOP\n')[0]
+    assert HEARTBEAT_WRITE not in latched and ACCELERATOR_START not in latched
+    assert 'MONITOR,REJECT,disarm with SW0 first' in latched
+    assert latched.count('MONITOR,REJECT,stop monitoring with A') == 2
+
+    for case, reason, starts in [('monitor_sample_timing', 'SAMPLE_TIMING', 0),
+                                 ('monitor_pl_timeout', 'PL_TIMEOUT', 1),
+                                 ('monitor_pl_busy', 'PL_STATUS', 0),
+                                 ('monitor_frame_timeout', 'FRAME_TIMEOUT', 1)]:
+        running = traces[case].split('MONITOR,START\n')[1]
+        assert running.count('MONITOR,FAULT,' + reason) == 1, case
+        assert running.count(ACCELERATOR_START) == starts, case
+        assert HEARTBEAT_WRITE not in running and 'MONITOR,FRAME,' not in running, case
+
+    telemetry = traces['monitor_telemetry'].split('MONITOR,START\n')[1]
+    streaming, text = telemetry.split('TELEMETRY,0\n')
+    assert 'MOCK,UART,' in streaming and ACCELERATOR_START in streaming
+    assert 'MONITOR,FRAME,' not in streaming and 'MONITOR,FRAME,' in text
+    assert 'MONITOR,FAULT,' not in telemetry
+    for case in traces:
+        print(f'PASS continuous monitoring: {case}', flush=True)
+    return {case: {'commands': MONITOR_SCENARIOS[case], 'status': 'PASS',
+                   'trace_sha256': hashlib.sha256(trace.encode()).hexdigest()}
+            for case, trace in traces.items()}
+
+
 def main():
     gcc = shutil.which('gcc')
     if not gcc:
@@ -194,7 +254,7 @@ def main():
         for scenario, commands in SCENARIOS.items():
             before = execute([programs[0], scenario, commands], folder)
             after = execute([programs[1], scenario, commands], folder)
-            if (before.stdout, before.stderr) != (after.stdout, after.stderr):
+            if (before.stdout, before.stderr) != (after.stdout.replace(MONITOR_HELP, '', 1), after.stderr):
                 output = ROOT / 'build/firmware_mismatch'
                 output.mkdir(parents=True, exist_ok=True)
                 (output / 'before.txt').write_text(before.stdout)
@@ -203,19 +263,22 @@ def main():
             results[scenario] = {'commands': commands, 'trace_lines': len(after.stdout.splitlines()),
                                   'trace_sha256': hashlib.sha256(after.stdout.encode()).hexdigest()}
             print(f'PASS firmware protocol: {scenario}', flush=True)
+        monitor = check_monitor(programs[1], folder)
         host_checker = compare_host_checker(folder, gcc)
         result_layout = compare_result_layout(folder, gcc)
         arm = compile_arm(folder)
     for path in inputs:
         assert sha256(path) == hashes[path.relative_to(ROOT).as_posix()], path
     report = dict(status='PASS', timestamp_utc=datetime.now(timezone.utc).isoformat(),
-                  scenarios=results, host_checker=host_checker, result_layout=result_layout, arm_compile=arm,
+                  scenarios=results, monitor=monitor, host_checker=host_checker,
+                  result_layout=result_layout, arm_compile=arm,
                   source_sha256=hashes,
                   note='Host BSP software protocol test; timer values are not hardware measurements.')
     (ROOT / 'reports').mkdir(exist_ok=True)
     (ROOT / 'reports/firmware_equivalence.json').write_text(json.dumps(report, indent=2) + '\n')
     print(f'FIRMWARE EQUIVALENCE PASS: {len(results)} command scenarios, '
-          f'{len(host_checker)} host checker cases; ARM compile {arm["status"]}')
+          f'{len(monitor)} monitoring scenarios, {len(host_checker)} host checker cases; '
+          f'ARM compile/link {arm["status"]}')
 
 
 if __name__ == '__main__':

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 SAMPLES_PER_WINDOW = 64
-SAMPLE_RATE_HZ = 1000
+SAMPLE_INTERVALS_US = {1000: (700, 1300), 250: (2800, 5200)}
 SENSOR_IDS = {"0x70": "MPU-6500", "0x71": "MPU-9250"}
 FIELDS = ["run_id", "label", "condition", "window", "sample_index",
           "raw_x", "dt_us", "host_time_s"]
@@ -63,7 +63,14 @@ def initialize_sensor(ser, timeout):
     raise TimeoutError("MPU initialization response timed out")
 
 
-def acquire_window(ser, timeout):
+def sample_rate_for_interval(interval):
+    for rate, (minimum, maximum) in SAMPLE_INTERVALS_US.items():
+        if minimum <= interval <= maximum:
+            return rate
+    raise ValueError(f"dt_us outside supported capture intervals: {interval}")
+
+
+def acquire_window(ser, timeout, sample_rate=None):
     ser.reset_input_buffer()
     ser.write(b"d")
     deadline = time.monotonic() + timeout
@@ -83,8 +90,15 @@ def acquire_window(ser, timeout):
         if expected == 0:
             if item[2] != 0:
                 raise RuntimeError(f"first dt_us must be 0, got {item[2]}")
-        elif not 700 <= item[2] <= 1300:
-            raise RuntimeError(f"dt_us outside 700..1300: {item[2]}")
+        else:
+            try:
+                detected_rate = sample_rate_for_interval(item[2])
+            except ValueError as error:
+                raise RuntimeError(str(error)) from error
+            if sample_rate is None:
+                sample_rate = detected_rate
+            if detected_rate != sample_rate:
+                raise RuntimeError(f"dt_us {item[2]} does not match the run's {sample_rate} Hz timing")
         samples.append(item)
     return samples
 
@@ -128,18 +142,21 @@ def capture(args):
     label = {"normal": 0, "abnormal": 1}[args.condition]
     rows = []
     rejected = 0
+    sample_rate = None
     with serial.Serial(args.port, 115200, timeout=0.2) as ser:
         sensor_model = initialize_sensor(ser, args.init_timeout)
         while len(rows) // SAMPLES_PER_WINDOW < args.windows:
             window = len(rows) // SAMPLES_PER_WINDOW
             try:
-                samples = acquire_window(ser, args.window_timeout)
+                samples = acquire_window(ser, args.window_timeout, sample_rate)
             except (RuntimeError, TimeoutError) as error:
                 rejected += 1
                 print(f"REJECT,{rejected},{error}", flush=True)
                 if rejected > args.max_errors:
                     raise RuntimeError("too many rejected capture attempts") from error
                 continue
+            if sample_rate is None:
+                sample_rate = sample_rate_for_interval(samples[1][2])
             stamp = time.time()
             for index, raw, dt_us in samples:
                 rows.append({"run_id": args.run_id, "label": label,
@@ -150,7 +167,7 @@ def capture(args):
     atomic_csv(args.output, rows, args.force)
     meta = {
         "format_version": 1, "run_id": args.run_id, "condition": args.condition,
-        "label": label, "sample_rate_hz": SAMPLE_RATE_HZ, "sensor": sensor_model,
+        "label": label, "sample_rate_hz": sample_rate, "sensor": sensor_model,
         "axis": "X", "range_g": 2, "samples_per_window": SAMPLES_PER_WINDOW,
         "windows": args.windows, "supply_v": args.supply_v,
         "motor_target_rpm": args.motor_target_rpm,
@@ -186,12 +203,13 @@ def load_run(path):
         raise ValueError(f"label/condition mismatch: {path}")
     if meta.get("run_id") not in run_ids or meta.get("label") != label or meta.get("condition") != condition:
         raise ValueError(f"CSV and JSON metadata disagree: {path}")
-    if (meta.get("sample_rate_hz"), meta.get("axis"), meta.get("range_g")) != (
-            SAMPLE_RATE_HZ, "X", 2):
+    if meta.get("sample_rate_hz") not in SAMPLE_INTERVALS_US or (
+            meta.get("axis"), meta.get("range_g")) != ("X", 2):
         raise ValueError(f"unsupported acquisition contract: {sidecar}")
     if meta.get("sensor") not in SENSOR_IDS.values():
         raise ValueError(f"unsupported sensor model: {sidecar}")
     grouped = defaultdict(list)
+    minimum_dt, maximum_dt = SAMPLE_INTERVALS_US[meta["sample_rate_hz"]]
     for row in rows:
         grouped[int(row["window"])].append(row)
     windows = []
@@ -205,7 +223,7 @@ def load_run(path):
             raise ValueError(f"window {window_id} exceeds int16: {path}")
         for index, row in enumerate(block):
             dt_us = int(row["dt_us"])
-            if (index == 0 and dt_us != 0) or (index and not 700 <= dt_us <= 1300):
+            if (index == 0 and dt_us != 0) or (index and not minimum_dt <= dt_us <= maximum_dt):
                 raise ValueError(f"window {window_id} has invalid dt_us: {path}")
         windows.append(values)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -231,6 +249,9 @@ def build(args):
     sensor_models = {run["metadata"]["sensor"] for run in runs}
     if len(sensor_models) != 1:
         raise ValueError("all runs in one dataset must use the same sensor model")
+    sample_rates = {run["metadata"]["sample_rate_hz"] for run in runs}
+    if len(sample_rates) != 1:
+        raise ValueError("all runs in one dataset must use the same capture timing")
     requested = set(args.validation_run or [])
     unknown = requested - set(ids)
     if unknown:
@@ -269,7 +290,7 @@ def build(args):
     write_matrix(output / "train_labels.csv", [[value] for value in train_labels])
     write_matrix(output / "val_labels.csv", [[value] for value in val_labels])
     metadata = {
-        "type": "real", "sample_rate_hz": SAMPLE_RATE_HZ,
+        "type": "real", "sample_rate_hz": sample_rates.pop(),
         "sensor": sensor_models.pop(), "axis": "X", "range_g": 2,
         "samples_per_window": SAMPLES_PER_WINDOW, "split_by": "run_id",
         "label_map": {"normal": 0, "abnormal": 1},

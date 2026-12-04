@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include "app_inference.h"
+#include "app_monitor.h"
 #include "app_platform.h"
 #include "app_registers.h"
 #include "app_telemetry.h"
@@ -36,6 +37,7 @@ static void print_startup(void)
          "g/G=original/candidate PI gains, w/W=anti-windup on/off, "
          "o=preset quad position near overflow boundary");
     puts("RESULT columns: source,class,cpu_us,pl_cycles,npu_cycles,e2e_us,match,f0..f3,h0..h3,o0,o1");
+    puts("Monitor commands: a=start continuous monitoring, A=stop monitoring");
 }
 
 static void replay_benchmark(void)
@@ -77,7 +79,20 @@ static void acquire_and_process(unsigned char command, application_state *state)
 
 static void execute_command(unsigned char command, application_state *state)
 {
+    if (monitor_owns_heartbeat() && command != 'a' && command != 'A' &&
+        command != 'f' && command != 't' && command != 'T') {
+        if (command != '\r' && command != '\n') {
+            puts("MONITOR,REJECT,stop monitoring with A");
+        }
+        return;
+    }
     switch (command) {
+    case 'a':
+        monitor_start(state->sensor_ready);
+        break;
+    case 'A':
+        monitor_stop();
+        break;
     case 'r':
         inference_run_window("replay_normal", demo_samples[0]);
         inference_run_window("replay_fault", demo_samples[1]);
@@ -137,18 +152,22 @@ int main(void)
     heartbeat_time = platform_ticks();
 
     for (;;) {
-        unsigned char command;
+        int command_received;
 
-        if (platform_microseconds(platform_ticks() - heartbeat_time) >= HEARTBEAT_INTERVAL_US) {
+        if (!monitor_owns_heartbeat() &&
+            platform_microseconds(platform_ticks() - heartbeat_time) >= HEARTBEAT_INTERVAL_US) {
             platform_heartbeat();
             heartbeat_time = platform_ticks();
         }
         telemetry_poll();
-        if (!XUartPs_IsReceiveData(STDIN_BASEADDRESS)) {
-            usleep(1000);
-            continue;
+        command_received = XUartPs_IsReceiveData(STDIN_BASEADDRESS);
+        if (command_received) {
+            unsigned char command = XUartPs_RecvByte(STDIN_BASEADDRESS);
+
+            execute_command(command, &state);
         }
-        command = XUartPs_RecvByte(STDIN_BASEADDRESS);
-        execute_command(command, &state);
+        if (!monitor_poll() && !command_received) {
+            usleep(1000);
+        }
     }
 }

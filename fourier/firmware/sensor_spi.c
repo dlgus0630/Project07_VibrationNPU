@@ -17,6 +17,8 @@
 #define SPI_STATUS_DONE (1U << 17)
 #define SPI_TIMEOUT_US 5000U
 #define DATA_READY_TIMEOUT_US 8000U
+#define SAMPLE_INTERVAL_MIN_US 2800U
+#define SAMPLE_INTERVAL_MAX_US 5200U
 
 enum {
     SENSOR_SAMPLE_DIVIDER = 0x19,
@@ -184,52 +186,67 @@ static int wait_for_data_ready(void)
     return 0;
 }
 
+int sensor_begin_window(void)
+{
+    uint16_t status;
+
+    /* 직전 윈도우에서 남은 data-ready 상태를 먼저 읽어 지운다. */
+    return spi_transfer(1, 0, SENSOR_INTERRUPT_STATUS, 0, &status);
+}
+
+int sensor_read_window_sample(unsigned index, uint64_t *previous_time,
+                              int16_t *sample, uint32_t *interval_us)
+{
+    uint64_t now;
+    uint16_t raw;
+    int32_t signed_sample;
+
+    if (wait_for_data_ready()) {
+        return SENSOR_CAPTURE_IO_ERROR;
+    }
+    now = platform_ticks();
+    if (index == 0) {
+        *interval_us = 0;
+    } else {
+        *interval_us = platform_microseconds(now - *previous_time);
+        if (*interval_us < SAMPLE_INTERVAL_MIN_US || *interval_us > SAMPLE_INTERVAL_MAX_US) {
+            return SENSOR_CAPTURE_TIMING_ERROR;
+        }
+    }
+    *previous_time = now;
+
+    if (spi_transfer(1, 1, SENSOR_ACCEL_X_HIGH, 0, &raw)) {
+        return SENSOR_CAPTURE_IO_ERROR;
+    }
+    signed_sample = raw;
+    if (raw >= 32768U) {
+        signed_sample -= 65536;
+    }
+    *sample = (int16_t)signed_sample;
+    return 0;
+}
+
 int sensor_acquire_window(int16_t samples[64], uint32_t intervals_us[64])
 {
     uint64_t previous_time = 0;
-    uint16_t status;
     unsigned sample_index;
+    int result = sensor_begin_window();
 
-    /* 직전 윈도우에서 남은 data-ready 상태를 먼저 읽어 지운다. */
-    if (spi_transfer(1, 0, SENSOR_INTERRUPT_STATUS, 0, &status)) {
-        return -1;
+    if (result) {
+        return result;
     }
     for (sample_index = 0; sample_index < 64; sample_index++) {
-        uint64_t now;
-        uint16_t raw;
-        int32_t signed_sample;
-
         if ((sample_index & 15U) == 0) {
             platform_heartbeat();
         }
-        if (wait_for_data_ready()) {
-            return -1;
+        result = sensor_read_window_sample(sample_index, &previous_time,
+                                           &samples[sample_index], &intervals_us[sample_index]);
+        if (result == SENSOR_CAPTURE_TIMING_ERROR) {
+            printf("TIMING_ERROR,%u,%lu\r\n", sample_index, (unsigned long)intervals_us[sample_index]);
         }
-
-        now = platform_ticks();
-        if (sample_index == 0) {
-            intervals_us[sample_index] = 0;
-        } else {
-            intervals_us[sample_index] = platform_microseconds(now - previous_time);
+        if (result) {
+            return result;
         }
-        previous_time = now;
-
-        if (sample_index > 0) {
-            uint32_t interval = intervals_us[sample_index];
-
-            if (interval < 2800 || interval > 5200) {
-                printf("TIMING_ERROR,%u,%lu\r\n", sample_index, (unsigned long)interval);
-                return -2;
-            }
-        }
-        if (spi_transfer(1, 1, SENSOR_ACCEL_X_HIGH, 0, &raw)) {
-            return -1;
-        }
-        signed_sample = raw;
-        if (raw >= 32768) {
-            signed_sample -= 65536;
-        }
-        samples[sample_index] = (int16_t)signed_sample;
     }
     return 0;
 }

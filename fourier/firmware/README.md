@@ -8,6 +8,7 @@ main.c                         초기화 → heartbeat/telemetry → execute_com
 ├─ app_platform.c              BSP 타이머, us 환산, heartbeat
 ├─ app_telemetry.c             PL 상태 → little-endian 16바이트 프레임 → UART
 ├─ sensor_spi.c                명령 조립 → 완료/timeout → 센서 설정/64개 수집
+├─ app_monitor.c               연속 수집 → PL 분류 → 유효 프레임마다 heartbeat
 ├─ app_inference.c             C 계산 → BRAM 입력 → PL 실행 → 결과 비교/RESULT
 │  └─ golden.c                 FFT + INT8 NPU 정수 기준 모델
 └─ motor_commands.c            안전 상태, open-loop 계단, 게인/anti-windup/위치
@@ -17,7 +18,7 @@ main.c                         초기화 → heartbeat/telemetry → execute_com
 센서 설정표는 주소 이름과 값을 나란히 두고, 첫 쓰기 실패에서 중단합니다.
 SPI 명령 구성과 완료 대기를 분리해 각 비트와 timeout의 의미를 읽을 수 있게 했습니다.
 
-ARM 앱의 C 소스는 위 **7개**입니다. 모든 해당 `.h`와 기존 `model_data.h`를 함께 사용합니다.
+ARM 앱의 C 소스는 위 **8개**입니다. 모든 해당 `.h`와 `model_data.h`를 함께 사용합니다.
 [host_check.c](host_check.c)는 PC 검사 프로그램이며 별도 `main()`을 가집니다.
 기준 파일 열기·입력 읽기·결과 비교·종료를 별도 함수로 구성합니다.
 
@@ -79,7 +80,8 @@ python3 tools/check_vhdl_preservation.py
 센서 값 `-32768/-1/0/1/32767`의 부호 해석도 포함합니다.
 정상 수집과 잘못된 ID/설정, SPI/data-ready/PL timeout, 잘못된 샘플 간격, 결과 불일치를 포함합니다.
 PC 검사기의 8개 성공/오류 경우와 결과 구조체의 크기/필드 위치도 비교합니다.
-설치된 Cortex-A9 BSP로 7개 모듈을 컴파일하고 하나의 ELF로 링크합니다.
+연속 감시는 반복 프레임, 센서·PL 실패, 프레임 만료, 오류 해제와 telemetry를 가상 BSP의 8개 시험에서 확인합니다.
+설치된 Cortex-A9 BSP로 8개 모듈을 컴파일하고 하나의 ELF로 링크합니다.
 가상 BSP의 시간은 소프트웨어 시험용 값입니다.
 
 원본 실측 360개 윈도우와 경계값·난수 시험 입력은 보고서에서 구분합니다.

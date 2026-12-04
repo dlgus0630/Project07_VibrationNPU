@@ -85,6 +85,9 @@ static void execute_spi(uint32_t command)
         if (strcmp(scenario, "data_ready_timeout") != 0 && timer_us >= next_sample_time) {
             reply = 1;
         }
+        if (strcmp(scenario, "monitor_sensor_lost") == 0 && sensor_sample_index >= 64) {
+            reply = 0;
+        }
     } else if (address == 0x3b && two_bytes) {
         reply = (uint16_t)(16384 + (int)(sensor_sample_index % 17) - 8);
         if (strcmp(scenario, "sensor_signed_samples") == 0) {
@@ -94,7 +97,8 @@ static void execute_spi(uint32_t command)
         }
         sensor_sample_index++;
         next_sample_time = timer_us + 4000;
-        if (strcmp(scenario, "sample_interval_error") == 0) {
+        if (strcmp(scenario, "sample_interval_error") == 0 ||
+            strcmp(scenario, "monitor_sample_timing") == 0) {
             next_sample_time = timer_us + 6000;
         }
     } else {
@@ -115,17 +119,23 @@ uint32_t Xil_In32(uintptr_t address)
 
     if (address >= 0x40000000U && address < 0x40001000U) {
         value = sample_ram[(address - 0x40000000U) / 4];
+        if (address == 0x40000428U && strcmp(scenario, "monitor_frame_timeout") == 0) {
+            timer_us += 150000;
+        }
     } else if (address == 0x43c00044U) {
         value = spi_status;
     } else if (address == 0x43c00004U && accelerator_started) {
         value = 2;
-        if (strcmp(scenario, "pl_timeout") == 0) {
+        if (strcmp(scenario, "pl_timeout") == 0 || strcmp(scenario, "monitor_pl_timeout") == 0) {
             value = 1;
         } else if (strcmp(scenario, "pl_status_error") == 0) {
             value = 6;
         }
     } else {
         value = registers[(address - 0x43c00000U) / 4];
+        if (address == 0x43c00004U && strcmp(scenario, "monitor_pl_busy") == 0) {
+            value |= 1U;
+        }
     }
     printf("MOCK,READ,%08" PRIxPTR ",%08" PRIx32 "\n", address, value);
     return value;
@@ -154,6 +164,9 @@ int XUartPs_IsReceiveData(uintptr_t address)
         longjmp(finish_test, 1);
     }
     idle_polls++;
+    if (strncmp(scenario, "monitor_", 8) == 0 && command_index >= 2) {
+        return idle_polls >= 150;
+    }
     return idle_polls >= 20;
 }
 
@@ -161,6 +174,9 @@ unsigned char XUartPs_RecvByte(uintptr_t address)
 {
     (void)address;
     idle_polls = 0;
+    if (strcmp(scenario, "monitor_sensor_lost") == 0 && command_index == 5) {
+        registers[0x060 / 4] = 0; /* Mimic a physical SW0 disarm before the final A. */
+    }
     return (unsigned char)commands[command_index++];
 }
 
