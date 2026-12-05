@@ -391,7 +391,12 @@ PL 사용 경로와 코어 내부의 시간 차이는 **99.23 µs**로, PL 사�
 
 - **PWM 관측 옵션**은 class·연속 이상 횟수·듀티·출력을 포함한 12개 신호, 총 32비트를 100 MHz에서 16,384샘플(163.84 µs) 저장하도록 구성했습니다. `FOURIER_ILA_PROFILE=pwm`의 Native ILA 블록 디자인과 생성 포트를 Vivado에서 검증했습니다. [트리거와 빌드 설정](docs/ILA_PWM_EXPERIMENTS.md) · [BD·포트 검증 기록](docs/evidence/ila_pwm_2026-12-03/)
 - **모터 제어 기준선**은 엔코더 속도 추정·고정소수점 PI·UART 계측과 보드의 계단 응답을 다룹니다. [Project07_MotorControl](https://github.com/dlgus0630/Project07_MotorControl#readme)
-- **독립 ILA 시연**은 저장한 실측 프레임으로 NPU와 PWM 동작을 재생합니다. 배치배선한 bit/LTX 쌍과 실행 가이드를 제공합니다. [시연 프로젝트](https://github.com/dlgus0630/Project07_MotorControl/tree/main/artifacts/ila_demo)
+
+#### 실측 프레임 재생 ILA 시연
+
+독립 시연 회로에서 저장된 실측 진동 프레임을 재생해 **정상 50% → 경고 50% → 제한 25% → 정지 LOW**를 ILA로 확인했습니다. 아래 파형은 두 번째 연속 이상으로 `derated=1`이 되고 PWM의 HIGH가 **12.5 µs**로 줄어든 구간입니다. [10초 시연 영상](https://github.com/dlgus0630/Project07_MotorControl/blob/main/artifacts/ila_demo/captures/2026-12-05/ila_demo_50_25_low.webm) · [시연 README와 ILA 원본](https://github.com/dlgus0630/Project07_MotorControl/blob/main/artifacts/ila_demo/README.md#실제-ila-시연-영상)
+
+[![독립 ILA 시연에서 연속 이상 2회의 PWM 25% 제한을 확인한 Vivado 파형](https://raw.githubusercontent.com/dlgus0630/Project07_MotorControl/main/artifacts/ila_demo/captures/2026-12-05/vivado_derated_25pct.png)](https://github.com/dlgus0630/Project07_MotorControl/blob/main/artifacts/ila_demo/captures/2026-12-05/vivado_derated_25pct.png)
 
 <br>
 
