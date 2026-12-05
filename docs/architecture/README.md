@@ -1,7 +1,7 @@
 # 모듈·신호 아키텍처
 
 현재 VHDL의 entity/포트/`PORT MAP`, Vivado BD 연결, XDC 외부 핀 이름을 기준으로 작성한
-포트폴리오용 구조도입니다. FPGA 경계 안은 **Zynq PL**, 왼쪽 PS는 같은 Zynq SoC의 ARM 영역입니다.
+포트폴리오용 구조도입니다. FPGA 경계 안은 Zynq PL, 왼쪽 PS는 같은 Zynq SoC의 ARM 영역입니다.
 사선 배경과 인터페이스별 색상, 계층 박스로 모듈과 신호를 구분합니다.
 각 회로의 실행 순서·전이 조건은 [상태천이도와 동작도 11장](../state_diagrams/README.md)에 정리했습니다.
 

@@ -1,6 +1,6 @@
 # 2026-11-15 VHDL 전환 검증
 
-- `validation.json`: 최종 VHDL 소스의 XSim 검사 **10/10 PASS**와 입력 파일 SHA-256.
+- `validation.json`: 최종 VHDL 소스의 XSim 검사 10/10 PASS와 입력 파일 SHA-256.
 - `tb_*_console.log`: 각 테스트의 실제 XSim 출력.
 - `block_design.log`: VHDL 최상위의 AXI·BRAM 연결 검증, IP 출력 생성과 VHDL system wrapper 생성.
 - `synthesis_accelerator.log`, `synthesis_motor.log`: 각각 가속기·모터의 out-of-context 합성 통과.

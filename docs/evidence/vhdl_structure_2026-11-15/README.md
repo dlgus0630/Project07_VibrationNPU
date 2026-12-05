@@ -5,7 +5,7 @@
 
 | 파일 | 내용 |
 |---|---|
-| `validation.json` | XSim **13/13 PASS**, 실행 시각, 소스·기준 입력 SHA-256 |
+| `validation.json` | XSim 13/13 PASS, 실행 시각, 소스·기준 입력 SHA-256 |
 | `tb_*_console.log` | 각 시험의 실제 XSim 출력 |
 | `xvhdl.log`, `xvlog.log` | VHDL 설계/TB와 비교용 Verilog 컴파일 |
 | `block_design.log` | AXI·BRAM 연결 검증, IP 출력과 VHDL wrapper 생성 |

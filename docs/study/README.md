@@ -28,7 +28,7 @@
 7. [fourier/rtl/npu_2pe.v](fourier/rtl/npu_2pe.v) — 2개 MAC PE로 돌리는 작은 신경망(MLP)
 8. [fourier/rtl/vibration_core.v](fourier/rtl/vibration_core.v) — FFT와 NPU를 순서대로 묶는 상위 제어기
 9. [fourier/firmware/golden.h](fourier/firmware/golden.h),
-   [fourier/firmware/golden.c](fourier/firmware/golden.c) — 위 FFT+NPU와 **완전히 같은 계산**을
+   [fourier/firmware/golden.c](fourier/firmware/golden.c) — 위 FFT+NPU와 완전히 같은 계산을
    ARM과 PC에서 실행할 수 있는 순수 C 기반 독립 검증 코드
 10. [fourier/firmware/host_check.c](fourier/firmware/host_check.c) — golden.c를 PC에서 자동
     테스트하는 프로그램
@@ -53,22 +53,22 @@
 
 ## 배경지식이 필요한 용어 먼저 짚고 가기
 
-- **Verilog-2001 / RTL**: 하드웨어(회로)를 텍스트로 설계하는 언어. `always @(posedge clk)`는
+- Verilog-2001 / RTL: 하드웨어(회로)를 텍스트로 설계하는 언어. `always @(posedge clk)`는
   "클럭이 0→1로 바뀌는 순간마다 아래를 실행"이라는 뜻이고, 이게 바로 "레지스터(플립플롭)"를
   만듭니다. `wire`는 그냥 배선(조합 논리 결과), `reg`는 값을 저장하는 레지스터입니다 —
   소프트웨어의 변수와 달리, `reg`라고 항상 진짜 하드웨어 저장소가 생기는 건 아니고(때로는 배선으로
   최적화됨), 문법적으로 "always 블록 안에서 대입 가능한 것"이라는 뜻에 가깝습니다.
-- **상태 기계(FSM)**: `localparam IDLE=0, ...; case(state) ... endcase` 패턴이 반복해서
+- 상태 기계(FSM): `localparam IDLE=0, ...; case(state) ... endcase` 패턴이 반복해서
   나오는데, 이게 "지금 몇 번째 단계인지"를 기억하면서 한 클럭에 한 단계씩 진행하는 표준적인
   하드웨어 설계 방식입니다. 소프트웨어의 함수 호출과 달리, 하드웨어는 "한 클럭 안에 너무 많은
   계산을 한 번에 하면 신호가 제때 도착하지 못한다"는 물리적 제약이 있어서, 복잡한 계산을 여러
   클럭(여러 상태)으로 쪼갭니다. 이게 오늘 이 프로젝트에서 반복해서 나온 "타이밍 클로저를 위해
   한 상태를 두 상태로 쪼갰다"는 이야기의 배경입니다.
-- **고정소수점(Fixed-point) / Q-format**: FPGA는 부동소수점(float) 연산이 비싸서, 정수 연산으로
+- 고정소수점(Fixed-point) / Q-format: FPGA는 부동소수점(float) 연산이 비싸서, 정수 연산으로
   소수를 흉내 냅니다. "Q16"이면 정수값을 2^16으로 나눈 게 실제 값이라는 뜻입니다(예:
   `58982`(Q16) = `58982/65536` ≈ `0.9`). 곱셈 후에는 `>>>` 산술 시프트로 다시 스케일을
   맞춥니다.
-- **AXI4-Lite**: ARM(소프트웨어)과 FPGA 회로(하드웨어)가 대화하는 표준 버스 프로토콜. 주소를 주고
+- AXI4-Lite: ARM(소프트웨어)과 FPGA 회로(하드웨어)가 대화하는 표준 버스 프로토콜. 주소를 주고
   받는 채널(AW/AR), 데이터를 주고받는 채널(W/R), 완료를 알리는 채널(B)이 분리되어 있어서 이
   프로젝트의 `axi_vibration_top.v`처럼 "여러 레지스터가 있는 주변장치"를 만들 때 반복되는
   핸드셰이크 패턴이 있습니다.

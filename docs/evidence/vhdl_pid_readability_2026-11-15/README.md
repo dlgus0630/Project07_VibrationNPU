@@ -7,7 +7,7 @@
 
 | 파일 | 확인 내용 |
 |---|---|
-| `validation.json` | 현재 소스의 SHA-256과 XSim **13/13 PASS** |
+| `validation.json` | 현재 소스의 SHA-256과 XSim 13/13 PASS |
 | `tb_*_console.log` | 각 시험의 실제 출력 |
 | `xvhdl.log`, `xvlog.log` | 설계·TB·비교용 원본의 컴파일 결과 |
 | `synthesis_motor.log` | 변경된 PI를 포함한 모터 out-of-context 합성 통과 |

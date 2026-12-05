@@ -18,7 +18,7 @@ main.c                         초기화 → heartbeat/telemetry → execute_com
 센서 설정표는 주소 이름과 값을 나란히 두고, 첫 쓰기 실패에서 중단합니다.
 SPI 명령 구성과 완료 대기를 분리해 각 비트와 timeout의 의미를 읽을 수 있게 했습니다.
 
-ARM 앱의 C 소스는 위 **8개**입니다. 모든 해당 `.h`와 `model_data.h`를 함께 사용합니다.
+ARM 앱의 C 소스는 위 8개입니다. 모든 해당 `.h`와 `model_data.h`를 함께 사용합니다.
 [host_check.c](host_check.c)는 PC 검사 프로그램이며 별도 `main()`을 가집니다.
 기준 파일 열기·입력 읽기·결과 비교·종료를 별도 함수로 구성합니다.
 

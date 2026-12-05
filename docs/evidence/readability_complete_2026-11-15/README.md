@@ -14,9 +14,9 @@ VHDL은 패키지 2개, entity 20개와 이름 있는 프로세스 88개입니�
 
 | 검증 자료 | 내용 |
 |---|---|
-| `validation.json`, `tb_*_console.log` | 현재 HDL 소스의 XSim **13/13 PASS**와 소스 지문 |
-| `firmware_equivalence.json` | 원본/수정 C 앱의 **20개** 명령 시나리오, PC 검사기의 **8개** 성공/오류 경우, 결과 구조체 배치 비교, Cortex-A9 **7개 파일 컴파일 및 링크** |
-| `golden_equivalence.json` | 실측 360개를 포함한 **10,651개** 시험 입력에서 각 **139개** 중간값/결과 비교 |
+| `validation.json`, `tb_*_console.log` | 현재 HDL 소스의 XSim 13/13 PASS와 소스 지문 |
+| `firmware_equivalence.json` | 원본/수정 C 앱의 20개 명령 시나리오, PC 검사기의 8개 성공/오류 경우, 결과 구조체 배치 비교, Cortex-A9 7개 파일 컴파일 및 링크 |
+| `golden_equivalence.json` | 실측 360개를 포함한 10,651개 시험 입력에서 각 139개 중간값/결과 비교 |
 | `preservation.json` | 원본 파일 111개, 기존 증거 42개, 실측 CSV/JSON 12개 보존과 변경한 C 파일 4개의 별도 검증 |
 | `synthesis_motor.log`, `synthesis_accelerator.log` | 모터/가속기 out-of-context 합성 |
 | `*_ooc_utilization.rpt` | 위 단위 합성의 자원 보고서 |
