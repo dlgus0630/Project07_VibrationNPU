@@ -21,8 +21,6 @@
 <br><br>
 
 <img src="./docs/images/npu_hardware_main.png" alt="Zybo Z7-20, 모터 드라이버, 엔코더 모터와 오실로스코프 구성" width="820" />
-<br>
-출처 : Zybo 하드웨어 구성 사진 (촬영 : ____)
 
 </div>
 
@@ -318,6 +316,8 @@ MATLAB·C 정수 기준값 → XSim 자동 판정 → Vivado 단위 합성·BD �
 출처 : XSim, VHDL (2026-11) · C 기준 모델 비교와 가상 BSP 시험, C 펌웨어 (2026-11-15)
 
 연속 감시의 가상 BSP 시험 8개에서 반복 추론, 센서 입력 중단, 샘플 간격 오류, PL 응답 지연, 유효 프레임 만료를 확인했습니다. 센서 입력을 중단했을 때 새 추론과 heartbeat가 발생하지 않았습니다. PC 수집 시험에서는 3,993 µs 입력이 250 Hz run에 기록되고 서로 다른 간격의 프레임은 거부됐습니다. XSim에서는 heartbeat 단절 후 PL의 watchdog 정지와 재arm을 검증했습니다. [펌웨어 시험](tools/check_firmware_equivalence.py) · [PC 수집 시험](tools/test_capture_dataset.py) · [모터 안전 TB](fourier/tb_vhdl/tb_motor_equivalence.sv)
+
+출처 : 가상 BSP 시험, C 펌웨어 (2026-12-07) · PC 수집 시험, Python 수집 코드 (2026-12-07) · XSim, VHDL (2026-12-07) · [실행 기록](docs/evidence/host_tests_2026-12-07/README.md)
 
 #### NPU 처리 파형
 

@@ -1,0 +1,19 @@
+WHO_AM_I,0x70
+SENSOR_MODEL,MPU-6500
+SENSOR_READY,1
+WINDOW,1/2,PASS
+REJECT,1,dt_us 1000 does not match the run's 250 Hz timing
+WINDOW,2/2,PASS
+CAPTURE PASS: /tmp/tmp2_h_plya/250.csv (2 windows, 1 rejected)
+WHO_AM_I,0x70
+SENSOR_MODEL,MPU-6500
+SENSOR_READY,1
+WINDOW,1/2,PASS
+REJECT,1,dt_us 3993 does not match the run's 1000 Hz timing
+WINDOW,2/2,PASS
+CAPTURE PASS: /tmp/tmp2_h_plya/1000.csv (2 windows, 1 rejected)
+DATASET PASS: train=16, validation=16
+/tmp/tmp2_h_plya/dataset
+DATASET PASS: train=16, validation=16
+/tmp/tmp2_h_plya/dataset_250
+CAPTURE DATASET TEST PASS

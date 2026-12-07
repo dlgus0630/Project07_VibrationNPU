@@ -28,3 +28,10 @@ Verilog 참조 ↔ VHDL : `python3 tools/run_vhdl_validation.py`. Verilog 참조
 - `verilog/tb_*.log` : Verilog 참조 단독 시험 로그
 - `verilog/verilog_regression.json` : PASS 줄 비교와 소스·`.mem` SHA-256
 - `equivalence/*_console.log`, `equivalence/validation.json` : 13개 회귀 로그와 소스 SHA-256
+
+## 커밋 뒤 보존 검사
+
+이동 커밋 `c095ceb` 뒤에 `python3 tools/check_vhdl_preservation.py`를 실행했다. 이 검사는 HEAD와 비교하므로 이동을 커밋한 뒤에만 의미가 있다.
+
+- 결과 : PASS. 원본 138개 파일, 과거 증거 해시 42개, 수집 해시 12개가 바뀌지 않았다. golden.c 동등성은 10,651개 프레임(프레임당 139값) PASS.
+- 파일 : `preservation/preservation_console.txt`, `preservation/vhdl_preservation.json`, `preservation/golden_equivalence.json`

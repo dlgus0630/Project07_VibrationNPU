@@ -1,0 +1,6 @@
+PASS existing_fixtures: 20 frames
+PASS recorded_windows: 360 frames
+PASS directed_test_vectors: 271 frames
+PASS random_test_vectors: 10000 frames
+GOLDEN EQUIVALENCE PASS: 10651 frames, 139 values per frame
+PASS: 138 original files, 42 historical evidence hashes, 12 original capture hashes unchanged; 1 readable C sources verified against original numerical/protocol behavior.
