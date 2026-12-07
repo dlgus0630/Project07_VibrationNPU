@@ -7,8 +7,8 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | `fourier/tb_vhdl/tb_reset_sync_vhdl.vhd` | `ip/reset_sync/tb/tb_reset_sync.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_mac_pe_vhdl.vhd` | `fourier/tb/unit/tb_mac.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_mac.sv` | `fourier/tb/unit/tb_mac.sv` | 완료, 미대응 0 |
-| `fourier/tb_vhdl/tb_fft_npu_vhdl.sv` | NPU 검사 → `fourier/tb/unit/tb_npu_2pe.sv`, FFT 검사 → FFT 차례 | NPU 검사 완료, FFT 검사 시작 전 |
-| `fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd` | NPU 검사(TC2·TC3) → `tb_npu_2pe.sv`, FFT 검사(TC1) → `tb_fft_npu_vhdl.sv`를 옮긴 TB에 빠진 검사만 합침 | NPU 검사 완료, FFT 검사 시작 전 |
+| `fourier/tb_vhdl/tb_fft_npu_vhdl.sv` | NPU 검사 → `fourier/tb/unit/tb_npu_2pe.sv`, FFT 검사 → `fourier/tb/unit/tb_fft64_features.sv` | 완료, 미대응 0 (FFT → NPU 연결은 가속기 코어 차례) |
+| `fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd` | NPU 검사(TC2·TC3) → `tb_npu_2pe.sv`, FFT 검사(TC1) → `tb_fft64_features.sv` | 완료, 미대응 0 (FFT → NPU 연결은 가속기 코어 차례) |
 | `fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd` | 새로 작성 (PWM HIGH 클럭 수 SVA) | 시작 전 |
 
 ## tb_reset_sync_vhdl.vhd → ip/reset_sync/tb/tb_reset_sync.sv
@@ -65,3 +65,23 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | (추가) | — | Verilog 참조·VHDL과 리셋 전 1회와 매 클럭 비교 | `fourier/tb/equivalence/tb_npu_2pe_equivalence.sv` |
 
 클럭은 원래 TB와 같습니다(10 ns, 리셋 4클럭, 확인은 하강 에지). NPU 검사의 미대응 항목 : 없음. FFT 검사는 FFT 차례에 옮깁니다.
+
+## FFT·NPU 묶음 TB의 FFT 검사 → fourier/tb/unit/tb_fft64_features.sv
+
+| 원래 검사 (실패 문구) | 원래 TB | 내용 | 새 위치 |
+|---|---|---|---|
+| FFT case … bin … got … | `reference/verilog_2026-09/tb/tb_fft_npu.v` | 64개 bin 전체 = `fft_re.mem`, `fft_im.mem` | TC2 bin 비교 |
+| missing/unknown FFT vector | `tb_fft_npu.v` | 읽은 샘플·bin 자료에 X 없음 | TC2 앞 Golden 자료 검사 |
+| features case … channel … | `tb_fft_npu_vhdl.sv` | 특징 4바이트 = `features.mem` | TC2 특징 비교 |
+| missing input frame | `tb_fft_npu_vhdl.sv` | 샘플 자료에 X 없음 | TC2 앞 Golden 자료 검사 |
+| TC1 FAIL: FFT timeout | `tb_fft_npu_native_vhdl.vhd` | start 뒤 20 µs 안에 done | `run_once` (정확히 800클럭째 done, 이르거나 늦으면 실패) |
+| TC1 FAIL: features case … channel … | `tb_fft_npu_native_vhdl.vhd` | 위와 같은 특징 비교 | TC2 |
+| timeout | `tb_fft_npu_vhdl.sv` | 전체 시간 제한 | timeout_proc |
+| (추가) | — | BRAM 읽기 주소 0 .. 63 순서, 한 번 처리에 64번 | `bram_model_proc` |
+| (추가) | — | 처리 중 start 무시, 연속 처리, 처리 중 리셋 | TC3, TC4, TC5 |
+| (추가) | — | TB 정수 모델과 극단·무작위 프레임 비교 | TC6 |
+| (추가) | — | 정상 입력으로 닿지 않는 포화 분기와 특징 양자화 경계값 | TC7 |
+| (추가) | — | done 한 클럭, done 때 busy 0, busy 800클럭, sample_en은 busy 중에만 | SVA A1 ~ A4 |
+| (추가) | — | Verilog 참조·VHDL과 매 클럭 비교, Verilog 참조와 내부 bin·함수 비교 | `fourier/tb/equivalence/tb_fft64_features_equivalence.sv` |
+
+BRAM 모델과 클럭은 원래 TB와 같습니다(sample_en 다음 클럭에 sample_data, 10 ns, 리셋 4클럭). FFT 검사의 미대응 항목 : 없음. 묶음 TB가 함께 보던 FFT → NPU 연결은 두 모듈을 잇는 가속기 코어(vibration_core) 차례에 확인합니다.

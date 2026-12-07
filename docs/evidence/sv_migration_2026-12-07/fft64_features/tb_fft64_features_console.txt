@@ -1,0 +1,17 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 05:35:15 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_fft64_features_sv/xsim_script.tcl
+# xsim {tb_fft64_features_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+TEST PASS tb_fft64_features reset, 20 Golden frames (all bins and features), BRAM read order, 800 cycles, start during busy, back-to-back, reset during busy, 409 model frames; butterfly high 0 low 0 pass 329472, feature 127 1608 pass 108; saturation functions 10 + 8 boundary values; SVA done 431 busy runs 433
+$finish called at time : 3474370 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/unit/tb_fft64_features.sv" Line 392
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 05:35:19 2026...

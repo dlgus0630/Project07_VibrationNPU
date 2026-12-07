@@ -1,0 +1,18 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 05:35:24 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_fft64_features_equivalence_sv/xsim_script.tcl
+# xsim {tb_fft64_features_equivalence_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+tb_fft64_features_equivalence before first reset: sv=xxxxxxxxxxx ref=xxxxxxxxxxx vhd=0xxxxxxxxxx (VHDL sample_en=0, integer state starts at IDLE)
+TEST PASS tb_fft64_features_equivalence: SV, Verilog reference and VHDL equal at 400002 checks (before reset, every clock of 400000 cycles), SV and Verilog reference bins equal at 29120 bin checks, functions equal at 100000 inputs (72006 saturated) and 64 bit-reverse addresses; 551 starts (modes 132/120/141/158), 455 done, 434 back-to-back, 378498 ignored starts, 95 resets (95 during busy), bins at 32767 0 / -32768 0, features 127 804
+$finish called at time : 4000020 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/equivalence/tb_fft64_features_equivalence.sv" Line 243
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 05:35:31 2026...

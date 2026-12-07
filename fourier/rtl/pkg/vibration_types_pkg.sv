@@ -12,6 +12,8 @@ package vibration_types_pkg;
 
     localparam int INT8_MAX = 2 ** (INT8_W - 1) - 1;
     localparam int INT8_MIN = -(2 ** (INT8_W - 1));
+    localparam int INT16_MAX = 2 ** (INT16_W - 1) - 1;
+    localparam int INT16_MIN = -(2 ** (INT16_W - 1));
 
     typedef logic signed [INT8_W-1:0]  int8_t;
     typedef logic signed [INT16_W-1:0] int16_t;

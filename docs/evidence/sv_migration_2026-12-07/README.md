@@ -7,6 +7,7 @@
 | `reset_sync` | PASS (TC1~TC4, SVA 해제 검사 3회) | PASS (1 ns마다 200,030회 : 전원 투입 구간 30회와 무작위 구간 200,000회, 인가·해제 12,537번, 1 ps 펄스 2,983번) | 동기화 단수 3, 전원 투입 값 0 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
 | `mac_pe` | PASS (TC1~TC7, 65,536쌍 전수, SVA 검사 rst 2·clear 65,538·누산 65,538·유지 4회) | PASS (리셋 전 1회와 매 클럭 200,000회, rst+clear 383번, clear+enable 18,387번, bias 끝값 적재 3,102번, INT32 wrap 1,494번) | 곱 0 확장, clear를 rst보다 우선 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
 | `npu_2pe` | PASS (Golden 20개, 18클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 2,005개, SVA done 2,027·busy 2,029회) | PASS (리셋 전 1회와 매 클럭 200,000회, 처리 9,748번, 연속 처리 5,152번, 처리 중 리셋 336번, 은닉 127·0과 logit 127·-128 모두 발생) | class 부호 없는 비교, 은닉층 ReLU 제거, start 때 cycles 유지 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
+| `fft64_features` | PASS (Golden 20개 프레임의 bin 64개 전체와 특징, BRAM 읽기 순서, 800클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 409개 프레임, 포화 함수 경계값 18개) | PASS (리셋 전 1회와 매 클럭 400,000회, done 455번마다 내부 bin 64개, 함수 100,000개 입력, 처리 551번, 처리 중 리셋 95번) | 회전값 허수부 부호, 대역 경계 12 → 13, 포화 하한 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
 
 ## reset_sync
 
@@ -57,3 +58,23 @@
   | start 수락 때 cycles를 0으로 되돌리지 않음 | "TC2 case 1 start not accepted" (240 ns, cycles가 0이 아님) | cycle 20 |
 
   확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+
+## fft64_features
+
+- 실행일 : 2026-12-08 KST (`validation.json`의 UTC 시각은 2026-12-07T20:35). 이전 모듈 회귀와 이어지는 작업이라 같은 폴더에 둔다.
+- 파일 : `fft64_features/validation.json`(이 실행은 앞 모듈 시험 6개도 함께 돌렸다), `fft64_features/*_console.txt`
+- 구조 상수(64점, 6단, 대역 경계 6·12·20, 특징 >> 5, 처리 800클럭)와 상태 형은 `fourier/rtl/pkg/fft_pkg.sv`에, INT16 범위 상수는 `vibration_types_pkg.sv`에 두었다. twiddle은 기존과 같이 `data/tw_re.mem`, `tw_im.mem`을 `$readmemh`로 읽는다.
+- 폭과 부호가 결과에 영향을 주는 식(연결 연산 부호 확장, `>>>`, 6비트에서 wrap하는 주소, 32비트로 비교하는 `half - 1`)은 Verilog 참조와 같은 모양으로 썼다.
+- 리셋 전 구간 : SystemVerilog와 Verilog 참조는 모든 출력이 X로 같았다. VHDL은 상태가 integer라 리셋 전에도 IDLE이어서 조합 출력 `sample_en`이 0이다(나머지 출력은 X로 같음). 그래서 리셋 전에는 VHDL의 `sample_en`만 빼고 비교하고 그 값을 기록했다. 리셋 뒤에는 세 판의 모든 출력을 매 클럭 비교한다.
+- 내부 bin : done마다 SystemVerilog와 Verilog 참조의 64개 bin(실수·허수)을 계층 이름으로 비교했다(29,120회). VHDL 내부는 언어가 달라 계층 접근을 하지 않았다.
+- butterfly 포화는 정상 입력으로 닿지 않는다. 각 단이 /2이고 |twiddle| < 1이라 중간값 크기가 입력 최대값을 넘지 않는다. TB 모델에서도 극단·무작위 409개 프레임 동안 포화가 0번이었다(통과 329,472번). 그래서 이 방어 분기는 함수를 직접 불러 확인한다. 단위 시험 TC7은 경계값 18개를 기대값과 비교하고, 동등성 시험은 SystemVerilog와 Verilog 참조의 포화·특징 양자화 함수를 입력 100,000개로 비교한다(그중 72,006개가 포화). bit-reverse 함수는 64개 주소 전부를 비교한다.
+- 단위 시험 : 기존 FFT 검사는 NPU와 묶인 TB 안에만 있어 FFT만 따로 보는 시험을 새로 만들었다. bin 64개 전체 비교는 Verilog 참조 TB(`tb_fft_npu.v`)에 있던 검사다. TB 정수 모델은 단·group·쌍을 정수 반복문으로 계산하며, Golden 20개에서 모델이 Golden과 같은 것을 먼저 확인한 뒤 극단 프레임 8종(상수 최대·최소, ±교대 두 가지, 주기 4 사각파, 임펄스, 홀수 자리 최소, 무작위 ±최대), 무작위 200개, 무작위 ±최대 200개에 썼다.
+- 오류 주입 :
+
+  | 바꾼 곳 | 단위 시험 | 동등성 시험 |
+  |---|---|---|
+  | 회전값 허수부의 더하기를 빼기로 | "TC2 case 0 bin 1" (8.05 µs) | done 때 내부 bin 비교, cycle 801 |
+  | 대역 경계 `BAND1_LAST_BIN` 12 → 13 (package) | "TC2 case 0 features" | cycle 5,607 출력 |
+  | 포화 하한 -32768 → -32767 | "TC7 saturate_half(-65537) = -32767 expected -32768" | 함수 비교 (sv -32767, ref -32768) |
+
+  세 번째 오류는 프레임 기반 검사(단위 시험 TC1~TC6, 동등성 시험 400,000클럭)를 모두 통과했고, 함수를 직접 부른 검사에서만 드러났다. 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.

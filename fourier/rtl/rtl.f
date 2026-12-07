@@ -3,6 +3,8 @@
 // 모듈은 Verilog 참조와 클럭 단위 동등성을 통과한 뒤에 하나씩 추가한다.
 fourier/rtl/pkg/vibration_types_pkg.sv
 fourier/rtl/pkg/npu_pkg.sv
+fourier/rtl/pkg/fft_pkg.sv
 ip/reset_sync/rtl/reset_sync.sv
 fourier/rtl/accel/mac_pe.sv
 fourier/rtl/accel/npu_2pe.sv
+fourier/rtl/accel/fft64_features.sv

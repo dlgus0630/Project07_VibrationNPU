@@ -33,6 +33,8 @@ TESTS = {
     'tb_mac_pe_equivalence': 'fourier/tb/equivalence/tb_mac_pe_equivalence.sv',
     'tb_npu_2pe': 'fourier/tb/unit/tb_npu_2pe.sv',
     'tb_npu_2pe_equivalence': 'fourier/tb/equivalence/tb_npu_2pe_equivalence.sv',
+    'tb_fft64_features': 'fourier/tb/unit/tb_fft64_features.sv',
+    'tb_fft64_features_equivalence': 'fourier/tb/equivalence/tb_fft64_features_equivalence.sv',
 }
 FAILURE = re.compile(r'TEST FAIL|FATAL|^ERROR:|^Error:', re.M)
 
