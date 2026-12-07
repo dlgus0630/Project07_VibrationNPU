@@ -1,0 +1,95 @@
+# 현재 상태
+
+- 기준일 : 2026-12-07
+- 기준 커밋 : `4a7254f`
+- 언어 상태 : Verilog 참조 = Zybo 보드 검증(2026-09) / VHDL = 현재 설계(`fourier/vhdl`) / SystemVerilog = 이전 예정([원칙 9번](docs/PROJECT_RULES.md))
+- Verilog 참조 위치 : 현재 `fourier/rtl/*.v`, `common/reset_sync.v`(TB는 `fourier/tb/*.v`) → SystemVerilog 이전 첫 단계에서 `reference/verilog_2026-09/rtl/`(TB는 `reference/verilog_2026-09/tb/`)로 옮길 예정. 아직 옮기지 않았다.
+
+## 마일스톤
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(문서·원칙 정리) |
+| M1 | NPU 확장 | 시작 전 |
+| M2 | RISC-V CPU(별도 지시서) | 시작 전 |
+| M3 | 스트리밍 FFT | 시작 전 |
+| M4 | SoC 통합·보드 확인 | 시작 전 |
+| M5 | 측정된 병목에 따른 선택 고도화 | 시작 전 |
+
+## 폴더 구조 (2026-12-07 사용자 결정)
+
+상태 : 확정, 미적용(SystemVerilog 이전 첫 단계에서 적용)
+
+```text
+fourier/rtl/                  SystemVerilog 설계
+  pkg/                        패키지 (생성 상수는 pkg/generated/)
+  accel/                      데이터 영역
+  motor/                      보호·제어 영역
+  io/                         AXI·SPI·입력 동기화
+  top/                        최상위, 스크립트로 생성한 BD 래퍼
+fourier/tb/                   SystemVerilog 시험 (unit/, equivalence/, system/, sva/)
+reference/verilog_2026-09/    보드 검증 Verilog (합성 안 함)
+ip/<이름>/                    다른 설계에서 그대로 쓸 수 있는 모듈만
+config/constants.json         상수 원본
+```
+
+현재 `fourier/rtl/`과 `fourier/tb/`에는 2026-09 Verilog 참조 코드가 그대로 있다.
+
+## 빌드
+
+| 구성 | build_id | 설계 ID | 커밋 | 비트스트림 SHA-256 | 상태 |
+|---|---|---|---|---|---|
+| S0 (SystemVerilog 기준선) | — | — | — | — | 미실행 |
+| 2026-09 Verilog 참조 구현 (참고) | 기록 없음 | 기록 없음 | `6e0d1fb` (비트스트림을 기록한 커밋) | `96ab94c7ae845546146a015df6eda44db279baa734a3c3b6011eb45e0768d017` | Zybo 보드, Verilog 참조 (2026-09) |
+
+참고 행의 증거 : [타이밍](docs/evidence/2026-09-17_timing.rpt) · [자원](docs/evidence/2026-09-17_utilization.rpt) · [DRC](docs/evidence/2026-09-17_drc.rpt) · [산출물 해시와 보드 확인 기록](HANDOFF.md#gate와-artifact의-정확한-현재-상태)
+
+## 보드 확인
+
+보드 확인 계획서 작성 전. 보드 확인은 보드 재사용 시점에 일괄 진행한다.
+
+## 출처 꼬리표
+
+README의 수치·그림마다 출처를 붙인다. 형식은 `<검증 수단>, <설계 판> (<날짜>)`이다. 표에는 "출처" 열을 두고, 그림·문단에는 아래에 "출처 :" 줄을 둔다.
+
+| 꼬리표 | 뜻 |
+|---|---|
+| Zybo 보드, Verilog 참조 (2026-09) | 2026-09 Verilog 구현을 Zybo에 올려 측정·관측한 값 |
+| Vivado 배치배선, Verilog 참조 (2026-09) | 2026-09 Verilog 전체 시스템의 XC7Z020 배치배선 보고서 값 |
+| Vivado 블록 디자인, Verilog 참조 (2026-09) | 2026-09 빌드 프로젝트의 BD 화면 |
+| XSim, Verilog 참조 (2026-09) | 2026-09 Verilog의 XSim 파형 |
+| XSim, VHDL (2026-11) | 2026-11-15 VHDL 회귀 13개와 그 기준 입력 결과 |
+| XSim, VHDL (2026-12-03) | 2026-12-03 VHDL XSim 파형 캡처 |
+| Vivado 단위 합성, VHDL (2026-12-03) | VHDL 가속기·모터 out-of-context 합성 |
+| Vivado 블록 디자인, VHDL (2026-12-04) | VHDL BD 복사본을 계층화한 화면 |
+| Basys 3 ILA, VHDL (2026-12-05) | Project07_MotorControl의 Basys 3 ILA 시연 |
+| C 기준 모델 비교와 가상 BSP 시험, C 펌웨어 (2026-11-15) | C 정수 모델 10,651개 입력 비교와 ARM 앱 가상 BSP 시험 |
+| PC 평가, INT8 모델 (2026-09) | Zybo로 수집한 데이터를 PC에서 평가한 정확도 |
+| MATLAB·Simulink, 정수 기준 모델 (2026-09-17) | 저장된 Simulink 모델 |
+| MATLAB 기준 배열, 정수 기준 모델 (2026-09-17) | 저장된 MATLAB 기준 배열을 그린 그래프 |
+| Python 실측 재생 검사, 실측 데이터 (2026-09) | 실측 데이터의 Python 미리보기 |
+| Zybo 하드웨어 구성 사진 (촬영 : ____) | 시험 결과가 아닌 구성 사진. 촬영일을 채워야 한다 |
+
+SystemVerilog 결과도 같은 형식으로 쓴다. 보드 확인 전에는 `XSim, SystemVerilog (<날짜>)`, `Vivado 배치배선, SystemVerilog (<날짜>)`처럼 XC7Z020 구현·시뮬레이션임을 밝히고, 보드 확인이 끝난 항목만 `Zybo 보드, SystemVerilog (<날짜>)`로 바꾼다.
+
+출처 미확인 : README 14-1의 연속 감시 가상 BSP 시험 8개와 PC 수집 시험(3,993 µs)은 저장된 실행 기록이 없어 꼬리표를 붙이지 않았다.
+
+## 사용자 결정
+
+결정됨
+
+| 번호 | 항목 | 결정 |
+|---|---|---|
+| D-P0 | VHDL 이전 이유 | 안전 분야 FPGA에서 많이 쓰는 VHDL 설계 경험을 쌓으려고 같은 설계를 VHDL로 다시 구현했고, 클럭 단위 동등성 시험으로 동작이 같음을 확인했다. |
+| D-P0 | VHDL판 태그 이름 | `vhdl-2026-11-15` (2026-12-07 결정). VHDL판을 작업 폴더에서 내리기 직전 커밋에 사용자가 직접 붙일 예정이며, 아직 붙이지 않았다. |
+| — | 새 설계·시험 폴더 구조 | 위 "폴더 구조" 절 (2026-12-07 결정) |
+
+대기
+
+| 번호 | 항목 |
+|---|---|
+| D-P1 | 타이밍 여유 목표 |
+| D-P2 | 스트리밍 FFT 시나리오 |
+| D-P3 | 스트리밍 FFT의 정수 계약 방식 |
+| D-P4 | 모델 고정 규칙 변경([원칙](docs/PROJECT_RULES.md) 5번) |
+| D-P5 | DMA 규칙 변경([원칙](docs/PROJECT_RULES.md) 8번) |

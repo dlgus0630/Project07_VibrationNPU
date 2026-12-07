@@ -1,5 +1,7 @@
 # 작업 인수인계
 
+이후 변경 : VHDL 이전(2026-11), SystemVerilog 통일(진행 중), 현재 상태는 [STATUS.md](STATUS.md)
+
 기준 시각은 2026-09-15이며, 다음 작업 세션은 이 문서와 `docs/PROJECT_RULES.md`, `DESIGN.md`를
 먼저 읽는다. 기록된 결과와 실제 파일을 대조하고 실행하지 않은 항목을 PASS로 쓰지 않는다.
 
@@ -8,7 +10,9 @@
 1. PC 학습 → MATLAB Golden/Simulink → XSim → synthesis/implementation → 보드 검증 순서를 지킨다.
 2. FPGA에서는 학습하지 않고 `4 -> 4 ReLU -> 2` INT8 모델의 추론만 수행한다.
 3. ARM은 센서 설정·데이터 이동·정책·로그, PL은 FFT/NPU와 모터 차단 latch를 담당한다.
-4. 직접 작성하는 HDL은 Verilog-2001이며 HDL Coder와 SystemVerilog를 사용하지 않는다.
+4. 합성되는 설계와 모든 시험 코드는 SystemVerilog로 작성하고 HDL Coder는 사용하지 않는다(2026-12-07 변경).
+   남이 만든 IP만 원래 언어로 연결한다. 보드 검증된 Verilog 코드는 `reference/verilog_2026-09/`로 옮겨
+   비교 기준으로만 남긴다. 합성하지 않는다. 세부 규칙은 `docs/PROJECT_RULES.md` 9번을 따른다.
 5. bit width, signedness, saturation, truncation, shift 변경 전 `DESIGN.md`를 갱신한다.
 6. 실측 데이터는 acquisition run 단위로 train/validation을 분리한다.
 7. 통제된 토크 리플을 자연 발생 베어링 고장으로 표현하지 않는다.
@@ -21,6 +25,8 @@
 11. 최종 목표가 2026-09-15에 바뀌었다: `Project07_MotorControl`(Basys3)의 PI/encoder hybrid
     estimator를 이 저장소의 Zybo PL로 이식해 **한 보드로 완전 통합**한다. Basys3 저장소는
     삭제하지 않고 "개발·검증 기준선"으로 유지한다. 아래 "다음 작업 순서"를 따른다.
+
+2026-12-07 이전 4번 : 직접 작성하는 HDL은 Verilog-2001이며 HDL Coder와 SystemVerilog를 사용하지 않는다.
 
 ## 프로젝트 범위
 
