@@ -6,9 +6,9 @@
 `timescale 1ns/1ps
 package fft_pkg;
     import vibration_types_pkg::*;
+    import constants_pkg::*;
 
-    // FFT 구조
-    localparam int unsigned FFT_POINTS    = 64;
+    // FFT 구조 (FFT_POINTS는 constants_pkg)
     localparam int unsigned FFT_ADDR_W    = $clog2(FFT_POINTS);
     localparam int unsigned FFT_STAGES    = FFT_ADDR_W;
     localparam int unsigned FFT_FIRST_STAGE = 1;
@@ -26,22 +26,13 @@ package fft_pkg;
     localparam int unsigned FFT_MAG_W     = FFT_ABS_W + 1;
 
     // 특징 : bin 1 .. 31의 |re| + |im|를 네 대역으로 더한 뒤 >> 5, 127에서 포화
-    localparam int unsigned FEATURE_BANDS     = 4;
+    // 대역 수·경계·시프트(FEATURE_BANDS, FEATURE_FIRST_BIN, BAND0..2_LAST_BIN, FEATURE_SHIFT)는 constants_pkg
     localparam int unsigned FEATURE_BAND_W    = $clog2(FEATURE_BANDS);
-    localparam int unsigned FEATURE_FIRST_BIN = 1;
     localparam int unsigned FEATURE_LAST_BIN  = FFT_POINTS / 2 - 1;
-    localparam int unsigned BAND0_LAST_BIN    = 6;
-    localparam int unsigned BAND1_LAST_BIN    = 12;
-    localparam int unsigned BAND2_LAST_BIN    = 20;
-    localparam int unsigned FEATURE_SHIFT     = 5;
     localparam int unsigned FEATURE_W         = FEATURE_BANDS * INT8_W;
 
-    // 처리 시간 : 입력 3클럭 × 64, butterfly 3클럭 × 32 × 6단, 특징 31클럭, 마무리 1클럭 (현재 800클럭)
-    localparam int unsigned FFT_LOAD_CLOCKS      = 3;
-    localparam int unsigned FFT_BUTTERFLY_CLOCKS = 3;
-    localparam int unsigned FFT_LATENCY = FFT_LOAD_CLOCKS * FFT_POINTS
-                                        + FFT_BUTTERFLY_CLOCKS * (FFT_POINTS / 2) * FFT_STAGES
-                                        + (FEATURE_LAST_BIN - FEATURE_FIRST_BIN + 1) + 1;
+    // 처리 시간 계약 FFT_LATENCY(constants_pkg) = 입력 3클럭 × 64 + butterfly 3클럭 × 32 × 6단
+    //                                            + 특징 31클럭 + 마무리 1클럭 = 800클럭
 
     // twiddle 파일 (실행 폴더 기준 이름)
     localparam string FFT_TW_RE_FILE = "tw_re.mem";

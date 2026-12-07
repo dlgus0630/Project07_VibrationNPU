@@ -14,6 +14,7 @@
 `timescale 1ns/1ps
 module tb_fft64_features_equivalence;
     import vibration_types_pkg::*;
+    import constants_pkg::*;
     import fft_pkg::*;
 
     localparam int unsigned CYCLES       = 400_000;

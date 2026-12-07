@@ -9,6 +9,7 @@
 `timescale 1ns/1ps
 module npu_2pe
     import vibration_types_pkg::*;
+    import constants_pkg::*;
     import npu_pkg::*;
 (
     input  logic                     clk,

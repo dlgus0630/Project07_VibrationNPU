@@ -16,6 +16,7 @@
 `timescale 1ns/1ps
 module tb_fft64_features;
     import vibration_types_pkg::*;
+    import constants_pkg::*;
     import fft_pkg::*;
 
     localparam realtime     CLK_HALF      = 5ns;

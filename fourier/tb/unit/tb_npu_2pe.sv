@@ -14,6 +14,7 @@
 `timescale 1ns/1ps
 module tb_npu_2pe;
     import vibration_types_pkg::*;
+    import constants_pkg::*;
     import npu_pkg::*;
 
     localparam realtime     CLK_HALF      = 5ns;

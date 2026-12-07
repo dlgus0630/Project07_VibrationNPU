@@ -10,6 +10,7 @@
 `timescale 1ns/1ps
 module tb_npu_2pe_equivalence;
     import vibration_types_pkg::*;
+    import constants_pkg::*;
     import npu_pkg::*;
 
     localparam int unsigned CYCLES       = 200_000;

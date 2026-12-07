@@ -46,9 +46,22 @@ config/constants.json         상수 원본
 | 3 | npu_2pe | `fourier/rtl/accel/npu_2pe.sv` (상수 : `fourier/rtl/pkg/npu_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-07)) |
 | 4 | fft64_features | `fourier/rtl/accel/fft64_features.sv` (상수 : `fourier/rtl/pkg/fft_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-08)) |
 | 5 | vibration_core | `fourier/rtl/accel/vibration_core.sv` (상수 : `fourier/rtl/pkg/core_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-08)) |
-| 6 | AXI 레지스터 | `fourier/rtl/io/` | — | — | 다음 (W1-7 상수 생성 먼저) |
+| 6 | SPI (mpu_reg_spi) | `fourier/rtl/io/` | — | — | 다음 |
 
-남은 순서 : SPI → 엔코더 → PI → PWM → 안전 감시 → 최상위.
+남은 순서 : AXI 레지스터 → 엔코더 → PI → PWM → 안전 감시 → 최상위. Verilog 참조의 AXI 레지스터 모듈(`axi_vibration_top`)이 SPI 모듈을 담고 있어 SPI를 먼저 옮긴다.
+
+## 공통 상수 (W1-7)
+
+`config/constants.json`이 원본이고 `python3 tools/generate_constants.py`가 SystemVerilog package(`fourier/rtl/pkg/generated/`), 펌웨어 C 헤더(`fourier/firmware/generated/`), Python 모듈(`tools/generated/`)을 만든다. [기록](docs/evidence/constants_2026-12-08/README.md)
+
+| 항목 | 상태 |
+|---|---|
+| 원본과 생성기, 생성 파일 3개 | 완료 |
+| 기존 값 대조 (펌웨어 42, Verilog 참조 17, VHDL 32, Vivado 4) | 95개 모두 같음 (generate_constants.py --compare-existing, config/constants.json (2026-12-08)) |
+| SystemVerilog 설계·시험이 생성 package 사용 | 완료, 회귀 10개 PASS (XSim, SystemVerilog (2026-12-08)) |
+| SystemVerilog 회귀 실행기가 생성 파일 확인 | 완료 |
+| `tools/gates.py`에서 생성 파일·펌웨어 값 검사 | 남음 |
+| 펌웨어·Python 도구가 생성 파일 사용 | 남음 (그때까지 `--check`가 손으로 적은 펌웨어 값을 대조) |
 
 ## 빌드
 

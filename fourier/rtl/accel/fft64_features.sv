@@ -11,6 +11,7 @@
 `timescale 1ns/1ps
 module fft64_features
     import vibration_types_pkg::*;
+    import constants_pkg::*;
     import fft_pkg::*;
 (
     input  logic                  clk,

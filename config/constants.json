@@ -1,0 +1,152 @@
+{
+  "about": [
+    "설계(SystemVerilog), 시험 코드, 펌웨어(C), Python이 함께 쓰는 상수의 원본이다.",
+    "python3 tools/generate_constants.py 가 fourier/rtl/pkg/generated/constants_pkg.sv, fourier/firmware/generated/constants.h, tools/generated/constants.py 를 만든다.",
+    "value는 정수 또는 앞에서 정의한 이름을 쓰는 정수식(+ - * // 괄호)이다. 생성 파일에는 계산한 값이 들어간다.",
+    "kind : value(기본), bit(value가 비트 번호), field(lsb와 width), register(AXI 주소 offset과 access)",
+    "targets : 그룹을 내보낼 대상. sv, c, python"
+  ],
+  "groups": [
+    {
+      "name": "system",
+      "doc": "PL 클럭, AXI4-Lite 버스, PS 주소 공간",
+      "targets": ["sv", "c", "python"],
+      "constants": [
+        {"name": "CLK_HZ", "value": 100000000, "doc": "PL 클럭 FCLK_CLK0 (Hz)"},
+        {"name": "AXI_ADDR_W", "value": 12, "doc": "AXI4-Lite 주소 폭"},
+        {"name": "AXI_DATA_W", "value": 32, "doc": "AXI4-Lite 데이터 폭"},
+        {"name": "AXI_STRB_W", "value": "AXI_DATA_W // 8", "doc": "AXI4-Lite write strobe 폭"},
+        {"name": "AXI_RESP_W", "value": 2, "doc": "AXI 응답 폭"},
+        {"name": "AXI_RESP_OKAY", "value": 0, "doc": "AXI 응답 OKAY"},
+        {"name": "AXI_RESP_SLVERR", "value": 2, "doc": "AXI 응답 SLVERR"},
+        {"name": "CONTROL_BASE_ADDRESS", "value": "0x43C00000", "format": "hex", "doc": "제어 레지스터(axi_vibration_top) 기준 주소"},
+        {"name": "SAMPLE_RAM_BASE_ADDRESS", "value": "0x40000000", "format": "hex", "doc": "입력·결과 BRAM 기준 주소 (PS 포트 A)"},
+        {"name": "SAMPLE_RAM_BYTES", "value": "0x1000", "format": "hex", "doc": "BRAM 크기 (byte)"}
+      ]
+    },
+    {
+      "name": "accel",
+      "doc": "FFT 특징 추출과 NPU의 구조, 클럭 수 계약",
+      "targets": ["sv", "python"],
+      "constants": [
+        {"name": "FFT_POINTS", "value": 64, "doc": "한 창의 샘플 수"},
+        {"name": "FEATURE_BANDS", "value": 4, "doc": "특징 대역 수"},
+        {"name": "FEATURE_FIRST_BIN", "value": 1, "doc": "특징에 쓰는 첫 bin (DC 제외)"},
+        {"name": "BAND0_LAST_BIN", "value": 6, "doc": "대역 0 : bin 1 .. 6"},
+        {"name": "BAND1_LAST_BIN", "value": 12, "doc": "대역 1 : bin 7 .. 12"},
+        {"name": "BAND2_LAST_BIN", "value": 20, "doc": "대역 2 : bin 13 .. 20, 대역 3 : bin 21 .. 31"},
+        {"name": "FEATURE_SHIFT", "value": 5, "doc": "대역 합을 특징으로 줄이는 오른쪽 시프트"},
+        {"name": "NPU_INPUTS", "value": "FEATURE_BANDS", "doc": "NPU 입력 수 = 특징 대역 수"},
+        {"name": "NPU_HIDDEN", "value": 4, "doc": "은닉 뉴런 수 (ReLU)"},
+        {"name": "NPU_OUTPUTS", "value": 2, "doc": "출력 logit 수"},
+        {"name": "NPU_PE_COUNT", "value": 2, "doc": "한 group에서 함께 계산하는 뉴런 수 (PE 수)"},
+        {"name": "FFT_LATENCY", "value": 800, "doc": "FFT start 수락부터 done까지 클럭 : 입력 3 × 64 + butterfly 3 × 32 × 6단 + 특징 누적 31 + 마무리 1"},
+        {"name": "NPU_LATENCY", "value": "(NPU_HIDDEN + NPU_OUTPUTS) // NPU_PE_COUNT * (NPU_INPUTS + 2)", "doc": "NPU start 수락부터 done까지 클럭 : group 3개 × (초기화 1 + MAC 4 + 정리 1)"},
+        {"name": "CORE_LATENCY", "value": "1 + FFT_LATENCY + 1 + 1 + NPU_LATENCY + 1 + BRAM_RESULT_WORDS", "doc": "가속기 코어 start 수락부터 done까지 클럭 : FFT 시작 1 + FFT + 특징 저장 1 + NPU 시작 1 + NPU + 결과 저장 1 + 결과 기록"}
+      ]
+    },
+    {
+      "name": "bram",
+      "doc": "입력·결과 BRAM 배치 (word 주소, DESIGN.md BRAM 절)",
+      "targets": ["sv", "c", "python"],
+      "constants": [
+        {"name": "BRAM_DATA_W", "value": 32, "doc": "BRAM word 폭"},
+        {"name": "BRAM_WE_W", "value": "BRAM_DATA_W // 8", "doc": "BRAM byte write enable 폭"},
+        {"name": "BRAM_ADDR_W", "value": 10, "doc": "BRAM word 주소 폭 (가속기 포트 B)"},
+        {"name": "BRAM_INPUT_WORD", "value": 0, "doc": "입력 샘플 첫 word (하위 16비트 signed)"},
+        {"name": "BRAM_INPUT_WORDS", "value": "FFT_POINTS", "doc": "입력 샘플 word 수"},
+        {"name": "BRAM_RESULT_WORD", "value": 256, "doc": "결과 영역 첫 word"},
+        {"name": "BRAM_FEATURE_WORD", "value": "BRAM_RESULT_WORD", "doc": "특징 word 256 .. 259 (0 확장)"},
+        {"name": "BRAM_HIDDEN_WORD", "value": "BRAM_FEATURE_WORD + FEATURE_BANDS", "doc": "은닉층 word 260 .. 263 (0 확장)"},
+        {"name": "BRAM_LOGIT_WORD", "value": "BRAM_HIDDEN_WORD + NPU_HIDDEN", "doc": "logit word 264 .. 265 (부호 확장)"},
+        {"name": "BRAM_CLASS_WORD", "value": "BRAM_LOGIT_WORD + NPU_OUTPUTS", "doc": "class word 266 (bit 0)"},
+        {"name": "BRAM_RESULT_WORDS", "value": "BRAM_CLASS_WORD + 1 - BRAM_RESULT_WORD", "doc": "결과 word 수"}
+      ]
+    },
+    {
+      "name": "registers",
+      "doc": "AXI4-Lite 레지스터 주소 (offset, byte 주소). access : r 읽기, w 쓰기, rw 둘 다. 표에 없는 주소는 SLVERR",
+      "targets": ["sv", "c", "python"],
+      "constants": [
+        {"name": "REG_CONTROL", "kind": "register", "offset": 0, "access": "rw", "doc": "bit 0 start, bit 1 done·error 지움. 읽으면 0"},
+        {"name": "REG_STATUS", "kind": "register", "offset": 4, "access": "r", "doc": "STATUS_* 비트"},
+        {"name": "REG_CLASS", "kind": "register", "offset": 8, "access": "r", "doc": "마지막 class (bit 0)"},
+        {"name": "REG_TOTAL_CYCLES", "kind": "register", "offset": 12, "access": "r", "doc": "가속기 코어 처리 클럭 수"},
+        {"name": "REG_NPU_CYCLES", "kind": "register", "offset": 16, "access": "r", "doc": "NPU 처리 클럭 수"},
+        {"name": "REG_FEATURE_0", "kind": "register", "offset": 32, "access": "r", "doc": "특징 0 (0 확장)"},
+        {"name": "REG_FEATURE_1", "kind": "register", "offset": 36, "access": "r", "doc": "특징 1 (0 확장)"},
+        {"name": "REG_FEATURE_2", "kind": "register", "offset": 40, "access": "r", "doc": "특징 2 (0 확장)"},
+        {"name": "REG_FEATURE_3", "kind": "register", "offset": 44, "access": "r", "doc": "특징 3 (0 확장)"},
+        {"name": "REG_LOGIT_0", "kind": "register", "offset": 48, "access": "r", "doc": "logit 0 (부호 확장)"},
+        {"name": "REG_LOGIT_1", "kind": "register", "offset": 52, "access": "r", "doc": "logit 1 (부호 확장)"},
+        {"name": "REG_SPI_COMMAND", "kind": "register", "offset": 64, "access": "w", "doc": "SPI_COMMAND_* 비트. 4바이트 쓰기만"},
+        {"name": "REG_SPI_STATUS", "kind": "register", "offset": 68, "access": "r", "doc": "SPI_STATUS_* 비트"},
+        {"name": "REG_HEARTBEAT", "kind": "register", "offset": 72, "access": "rw", "doc": "bit 0을 쓰면 heartbeat 한 클럭. 읽으면 0"},
+        {"name": "REG_SAFETY_DETAIL", "kind": "register", "offset": 76, "access": "r", "doc": "SAFETY_* 필드"},
+        {"name": "REG_SPEED_REFERENCE", "kind": "register", "offset": 80, "access": "r", "doc": "목표 속도 (DUTY_VALUE 폭)"},
+        {"name": "REG_SPEED_MEASURED", "kind": "register", "offset": 84, "access": "r", "doc": "측정 속도 (DUTY_VALUE 폭)"},
+        {"name": "REG_MOTOR_DUTY", "kind": "register", "offset": 88, "access": "r", "doc": "PI가 요청한 duty (DUTY_VALUE 폭)"},
+        {"name": "REG_PID_INTEGRAL", "kind": "register", "offset": 92, "access": "r", "doc": "PI 적분값 (signed 32비트)"},
+        {"name": "REG_MOTOR_ARMED", "kind": "register", "offset": 96, "access": "r", "doc": "모터 arm 상태 (bit 0)"},
+        {"name": "REG_WATCHDOG_COUNT", "kind": "register", "offset": 100, "access": "r", "doc": "watchdog 카운터"},
+        {"name": "REG_CONTROL_2", "kind": "register", "offset": 104, "access": "rw", "doc": "CONTROL_2_* 비트"},
+        {"name": "REG_OPEN_LOOP_DUTY", "kind": "register", "offset": 108, "access": "rw", "doc": "개루프 duty (DUTY_VALUE 폭)"},
+        {"name": "REG_KP_GAIN", "kind": "register", "offset": 112, "access": "rw", "doc": "PI 비례 이득 (signed GAIN 폭). 4바이트 쓰기만"},
+        {"name": "REG_KI_GAIN", "kind": "register", "offset": 116, "access": "rw", "doc": "PI 적분 이득 (signed GAIN 폭). 4바이트 쓰기만"},
+        {"name": "REG_QUAD_STATUS", "kind": "register", "offset": 120, "access": "r", "doc": "QUAD_* 비트"},
+        {"name": "REG_QUAD_POSITION", "kind": "register", "offset": 124, "access": "rw", "doc": "엔코더 위치 (signed 32비트). 4바이트 쓰기는 위치를 새로 정함"},
+        {"name": "REG_QUAD_ILLEGAL", "kind": "register", "offset": 128, "access": "r", "doc": "엔코더 잘못된 전이 수 (QUAD_ILLEGAL_COUNT 필드)"}
+      ]
+    },
+    {
+      "name": "register_bits",
+      "doc": "레지스터 안의 비트와 필드",
+      "targets": ["sv", "c", "python"],
+      "constants": [
+        {"name": "CONTROL_START", "kind": "bit", "value": 0, "doc": "REG_CONTROL : 처리 시작"},
+        {"name": "CONTROL_CLEAR", "kind": "bit", "value": 1, "doc": "REG_CONTROL : done·error 지움"},
+        {"name": "STATUS_BUSY", "kind": "bit", "value": 0, "doc": "REG_STATUS : 처리 중 (start 접수 포함)"},
+        {"name": "STATUS_DONE", "kind": "bit", "value": 1, "doc": "REG_STATUS : 처리 끝 (지울 때까지 유지, irq)"},
+        {"name": "STATUS_ERROR", "kind": "bit", "value": 2, "doc": "REG_STATUS : 처리 중 start"},
+        {"name": "STATUS_LATCHED", "kind": "bit", "value": 3, "doc": "REG_STATUS : 모터 차단 래치"},
+        {"name": "STATUS_WARNING", "kind": "bit", "value": 4, "doc": "REG_STATUS : 모터 경고"},
+        {"name": "STATUS_DERATED", "kind": "bit", "value": 5, "doc": "REG_STATUS : 모터 출력 제한"},
+        {"name": "STATUS_WATCHDOG", "kind": "bit", "value": 6, "doc": "REG_STATUS : watchdog 차단"},
+        {"name": "SPI_COMMAND_START", "kind": "bit", "value": 31, "doc": "REG_SPI_COMMAND : 전송 시작"},
+        {"name": "SPI_COMMAND_READ", "kind": "bit", "value": 7, "doc": "REG_SPI_COMMAND : 읽기"},
+        {"name": "SPI_COMMAND_TWO_BYTES", "kind": "bit", "value": 8, "doc": "REG_SPI_COMMAND : 2바이트 읽기"},
+        {"name": "SPI_COMMAND_ADDR", "kind": "field", "lsb": 0, "width": 7, "doc": "REG_SPI_COMMAND : 센서 레지스터 주소"},
+        {"name": "SPI_COMMAND_DATA", "kind": "field", "lsb": 16, "width": 8, "doc": "REG_SPI_COMMAND : 쓰기 데이터"},
+        {"name": "SPI_STATUS_DATA", "kind": "field", "lsb": 0, "width": 16, "doc": "REG_SPI_STATUS : 읽은 값 (1바이트면 하위 8비트)"},
+        {"name": "SPI_STATUS_BUSY", "kind": "bit", "value": 16, "doc": "REG_SPI_STATUS : 전송 중"},
+        {"name": "SPI_STATUS_DONE", "kind": "bit", "value": 17, "doc": "REG_SPI_STATUS : 전송 끝 (다음 명령까지 유지)"},
+        {"name": "HEARTBEAT_KICK", "kind": "bit", "value": 0, "doc": "REG_HEARTBEAT : PS heartbeat"},
+        {"name": "SAFETY_CONSEC", "kind": "field", "lsb": 0, "width": 8, "doc": "REG_SAFETY_DETAIL : 연속 이상 판정 수"},
+        {"name": "SAFETY_WARNING", "kind": "bit", "value": 8, "doc": "REG_SAFETY_DETAIL : 경고"},
+        {"name": "SAFETY_DERATED", "kind": "bit", "value": 9, "doc": "REG_SAFETY_DETAIL : 출력 제한"},
+        {"name": "SAFETY_CAUSE", "kind": "field", "lsb": 10, "width": 2, "doc": "REG_SAFETY_DETAIL : 차단 원인"},
+        {"name": "SAFETY_ABNORMAL_COUNT", "kind": "field", "lsb": 16, "width": 16, "doc": "REG_SAFETY_DETAIL : 이상 판정 누적 수"},
+        {"name": "CONTROL_2_OPEN_LOOP", "kind": "bit", "value": 0, "doc": "REG_CONTROL_2 : 개루프 duty 사용 (리셋 값 0)"},
+        {"name": "CONTROL_2_ANTI_WINDUP", "kind": "bit", "value": 1, "doc": "REG_CONTROL_2 : 적분 제한 사용 (리셋 값 1)"},
+        {"name": "DUTY_VALUE", "kind": "field", "lsb": 0, "width": 13, "doc": "속도·duty 값 필드"},
+        {"name": "GAIN", "kind": "field", "lsb": 0, "width": 18, "doc": "PI 이득 필드 (signed)"},
+        {"name": "DEFAULT_KP", "value": 58982, "doc": "REG_KP_GAIN 리셋 값"},
+        {"name": "DEFAULT_KI", "value": 3932, "doc": "REG_KI_GAIN 리셋 값"},
+        {"name": "QUAD_DIRECTION", "kind": "bit", "value": 0, "doc": "REG_QUAD_STATUS : 회전 방향"},
+        {"name": "QUAD_ILLEGAL_FAULT", "kind": "bit", "value": 1, "doc": "REG_QUAD_STATUS : 잘못된 전이"},
+        {"name": "QUAD_TIMEOUT_FAULT", "kind": "bit", "value": 2, "doc": "REG_QUAD_STATUS : 채널 B 시간 초과"},
+        {"name": "QUAD_OVERFLOW_FAULT", "kind": "bit", "value": 3, "doc": "REG_QUAD_STATUS : 위치 넘침"},
+        {"name": "QUAD_ILLEGAL_COUNT", "kind": "field", "lsb": 0, "width": 16, "doc": "REG_QUAD_ILLEGAL : 잘못된 전이 수"}
+      ]
+    },
+    {
+      "name": "firmware",
+      "doc": "펌웨어 주기",
+      "targets": ["c", "python"],
+      "constants": [
+        {"name": "HEARTBEAT_INTERVAL_US", "value": 100000, "doc": "PS heartbeat 주기 (µs)"},
+        {"name": "TELEMETRY_INTERVAL_US", "value": 10000, "doc": "텔레메트리 주기 (µs)"}
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@
 // XSim 회귀(tools/run_sv_regression.py)가 이 목록을 읽는다. Vivado 빌드도 SystemVerilog 이전 중에 같은 목록을 읽게 한다.
 // 모듈은 Verilog 참조와 클럭 단위 동등성을 통과한 뒤에 하나씩 추가한다.
 fourier/rtl/pkg/vibration_types_pkg.sv
+fourier/rtl/pkg/generated/constants_pkg.sv
 fourier/rtl/pkg/npu_pkg.sv
 fourier/rtl/pkg/fft_pkg.sv
 fourier/rtl/pkg/core_pkg.sv

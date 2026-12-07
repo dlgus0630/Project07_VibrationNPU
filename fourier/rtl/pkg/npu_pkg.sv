@@ -6,12 +6,10 @@
 `timescale 1ns/1ps
 package npu_pkg;
     import vibration_types_pkg::*;
+    import constants_pkg::*;
 
-    // 신경망 구조
-    localparam int unsigned NPU_INPUTS       = 4;   // 입력 특징 수
-    localparam int unsigned NPU_HIDDEN       = 4;   // 은닉 뉴런 수 (ReLU)
-    localparam int unsigned NPU_OUTPUTS      = 2;   // 출력 logit 수
-    localparam int unsigned NPU_PE_COUNT     = 2;   // 한 group에서 함께 계산하는 뉴런 수
+    // 신경망 구조(NPU_INPUTS, NPU_HIDDEN, NPU_OUTPUTS, NPU_PE_COUNT)와 처리 시간 NPU_LATENCY는
+    // 펌웨어·Python과 같은 계약이라 constants_pkg(config/constants.json에서 생성)에 있다.
 
     // 계산 순서 : group 0·1은 은닉층 두 뉴런씩, 마지막 group은 출력층
     localparam int unsigned NPU_GROUPS       = (NPU_HIDDEN + NPU_OUTPUTS) / NPU_PE_COUNT;
@@ -20,8 +18,7 @@ package npu_pkg;
     localparam int unsigned NPU_GROUP_W      = $clog2(NPU_GROUPS);
     localparam int unsigned NPU_INDEX_W      = $clog2(NPU_INPUTS);
 
-    // 처리 시간 계약 : group마다 INIT 1 + MAC NPU_INPUTS + PACK 1 클럭 (현재 18클럭)
-    localparam int unsigned NPU_LATENCY      = NPU_GROUPS * (NPU_INPUTS + 2);
+    // 처리 시간 계약 NPU_LATENCY(constants_pkg) = NPU_GROUPS × (INIT 1 + MAC NPU_INPUTS + PACK 1) = 18클럭
 
     // 가중치 ROM 크기와 shift 선택
     localparam int unsigned NPU_WEIGHT_DEPTH = NPU_GROUPS * NPU_INPUTS;     // PE마다

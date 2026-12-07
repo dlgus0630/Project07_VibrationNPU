@@ -21,6 +21,7 @@ import sys
 import tempfile
 
 from run_vhdl_validation import VHDL_ORDER, VIVADO_BIN
+import generate_constants
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL_LIST = ROOT / 'fourier/rtl/rtl.f'
@@ -98,12 +99,19 @@ def main():
         if not (VIVADO_BIN / executable).is_file():
             raise SystemExit(f'Missing Vivado tool: {VIVADO_BIN / executable}')
 
+    # The generated SystemVerilog constants must match config/constants.json before anything compiles.
+    # Agreement with the hand-written firmware values is the gate's check, not the simulation's.
+    problems = generate_constants.check(firmware=False)
+    if problems:
+        raise RuntimeError('generated constants are stale:\n' + '\n'.join(problems))
+
     design = design_files()
     reference = sorted(REFERENCE_RTL.glob('*.v'))
     vhdl = [ROOT / p for p in VHDL_ORDER]
     tests = [ROOT / p for p in TESTS.values()]
     data = sorted((ROOT / 'data').glob('*.mem'))
-    inputs = [Path(__file__).resolve(), RTL_LIST, *design, *reference, *vhdl, *tests, *data]
+    constants = [generate_constants.SOURCE, Path(generate_constants.__file__).resolve()]
+    inputs = [Path(__file__).resolve(), RTL_LIST, *constants, *design, *reference, *vhdl, *tests, *data]
     before = {p.relative_to(ROOT).as_posix(): sha256(p) for p in inputs}
 
     sv_modules = declared_names(design, r'^\s*module\s+(\w+)')

@@ -13,6 +13,7 @@
 `timescale 1ns/1ps
 module tb_vibration_core;
     import vibration_types_pkg::*;
+    import constants_pkg::*;
     import fft_pkg::*;
     import npu_pkg::*;
     import core_pkg::*;
