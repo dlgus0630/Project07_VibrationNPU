@@ -9,7 +9,7 @@
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(SystemVerilog 이전 : reset_sync 완료) |
+| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(SystemVerilog 이전 : reset_sync, mac_pe 완료) |
 | M1 | NPU 확장 | 시작 전 |
 | M2 | RISC-V CPU(별도 지시서) | 시작 전 |
 | M3 | 스트리밍 FFT | 시작 전 |
@@ -42,9 +42,10 @@ config/constants.json         상수 원본
 | 순서 | 모듈 | SystemVerilog 위치 | 단위 시험 | Verilog 참조·VHDL 동등성 | 상태 |
 |---:|---|---|---|---|---|
 | 1 | reset_sync | `ip/reset_sync/rtl/reset_sync.sv` | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-07)) |
-| 2 | mac_pe | `fourier/rtl/accel/mac_pe.sv` | — | — | 다음 |
+| 2 | mac_pe | `fourier/rtl/accel/mac_pe.sv` (형 : `fourier/rtl/pkg/vibration_types_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-07)) |
+| 3 | npu_2pe | `fourier/rtl/accel/` | — | — | 다음 |
 
-남은 순서 : NPU → FFT·특징 → 가속기 코어 → AXI 레지스터 → SPI → 엔코더 → PI → PWM → 안전 감시 → 최상위.
+남은 순서 : FFT·특징 → 가속기 코어 → AXI 레지스터 → SPI → 엔코더 → PI → PWM → 안전 감시 → 최상위.
 
 ## 빌드
 

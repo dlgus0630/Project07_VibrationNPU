@@ -5,8 +5,8 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | 원래 TB | 새 위치 | 상태 |
 |---|---|---|
 | `fourier/tb_vhdl/tb_reset_sync_vhdl.vhd` | `ip/reset_sync/tb/tb_reset_sync.sv` | 완료, 미대응 0 |
-| `fourier/tb_vhdl/tb_mac_pe_vhdl.vhd` | `fourier/tb/unit/tb_mac.sv` | 다음 모듈(mac_pe)에서 |
-| `fourier/tb_vhdl/tb_mac.sv` | `fourier/tb/unit/tb_mac.sv` | 다음 모듈(mac_pe)에서 |
+| `fourier/tb_vhdl/tb_mac_pe_vhdl.vhd` | `fourier/tb/unit/tb_mac.sv` | 완료, 미대응 0 |
+| `fourier/tb_vhdl/tb_mac.sv` | `fourier/tb/unit/tb_mac.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd` | `tb_fft_npu_vhdl.sv`를 옮긴 TB에 빠진 검사만 합침 | 시작 전 |
 | `fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd` | 새로 작성 (PWM HIGH 클럭 수 SVA) | 시작 전 |
 
@@ -27,3 +27,20 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | (추가) | Verilog 참조·VHDL과 1 ns마다 비교 | `fourier/tb/equivalence/tb_reset_sync_equivalence.sv` |
 
 검사 시각은 원래 TB와 같습니다(클럭 10 ns, 첫 상승 에지 5 ns, 확인은 에지 1 ps 뒤). 미대응 항목 : 없음.
+
+## tb_mac_pe_vhdl.vhd, tb_mac.sv → fourier/tb/unit/tb_mac.sv
+
+| 원래 검사 (실패 문구) | 원래 TB | 내용 | 새 위치 |
+|---|---|---|---|
+| TC1 FAIL: reset | `tb_mac_pe_vhdl.vhd` | 첫 하강 에지에서 acc = 0 | TC1, SVA A1 |
+| TC2 FAIL: clear priority | `tb_mac_pe_vhdl.vhd` | clear와 enable이 함께 1이면 bias 123456 | TC2, SVA A2 |
+| TC3 FAIL: signed product | `tb_mac_pe_vhdl.vhd` | 123456 + (-128 × 127) = 107200 | TC3, SVA A3 |
+| TC4 FAIL: hold | `tb_mac_pe_vhdl.vhd` | enable = 0이면 유지 | TC4, SVA A4 |
+| TC5 FAIL: INT32 wrap | `tb_mac_pe_vhdl.vhd` | 0x7FFFFFFF + 1 × 1 = 0x80000000 | TC5, SVA A3 |
+| TEST FAIL signed MAC | `tb_mac.sv` | signed INT8 65,536쌍 × bias 123456 | TC6 |
+| TEST FAIL MAC hold | `tb_mac.sv` | 전수 뒤 3클럭 유지 | TC6 hold |
+| TEST FAIL timeout | `tb_mac.sv` | 5 ms 시간 제한 | timeout_proc (같은 값) |
+| (추가) | — | rst, clear, enable이 함께 1이면 rst 우선 | TC7, SVA A1 |
+| (추가) | — | Verilog 참조·VHDL과 리셋 전 1회와 매 클럭 비교 | `fourier/tb/equivalence/tb_mac_pe_equivalence.sv` |
+
+검사 시각은 원래 TB와 같습니다(클럭 10 ns, 첫 상승 에지 5 ns, 확인은 하강 에지). 미대응 항목 : 없음.
