@@ -7,7 +7,8 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | `fourier/tb_vhdl/tb_reset_sync_vhdl.vhd` | `ip/reset_sync/tb/tb_reset_sync.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_mac_pe_vhdl.vhd` | `fourier/tb/unit/tb_mac.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_mac.sv` | `fourier/tb/unit/tb_mac.sv` | 완료, 미대응 0 |
-| `fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd` | `tb_fft_npu_vhdl.sv`를 옮긴 TB에 빠진 검사만 합침 | 시작 전 |
+| `fourier/tb_vhdl/tb_fft_npu_vhdl.sv` | NPU 검사 → `fourier/tb/unit/tb_npu_2pe.sv`, FFT 검사 → FFT 차례 | NPU 검사 완료, FFT 검사 시작 전 |
+| `fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd` | NPU 검사(TC2·TC3) → `tb_npu_2pe.sv`, FFT 검사(TC1) → `tb_fft_npu_vhdl.sv`를 옮긴 TB에 빠진 검사만 합침 | NPU 검사 완료, FFT 검사 시작 전 |
 | `fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd` | 새로 작성 (PWM HIGH 클럭 수 SVA) | 시작 전 |
 
 ## tb_reset_sync_vhdl.vhd → ip/reset_sync/tb/tb_reset_sync.sv
@@ -44,3 +45,23 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | (추가) | — | Verilog 참조·VHDL과 리셋 전 1회와 매 클럭 비교 | `fourier/tb/equivalence/tb_mac_pe_equivalence.sv` |
 
 검사 시각은 원래 TB와 같습니다(클럭 10 ns, 첫 상승 에지 5 ns, 확인은 하강 에지). 미대응 항목 : 없음.
+
+## FFT·NPU 묶음 TB의 NPU 검사 → fourier/tb/unit/tb_npu_2pe.sv
+
+묶음 TB는 FFT가 만든 특징을 먼저 `features.mem`과 대조한 뒤 NPU에 넣으므로, NPU가 받는 입력은 `features.mem`과 같습니다. 새 단위 시험은 `features.mem`을 NPU에 바로 넣습니다.
+
+| 원래 검사 (실패 문구) | 원래 TB | 내용 | 새 위치 |
+|---|---|---|---|
+| hidden case … channel … | `tb_fft_npu_vhdl.sv` | 은닉층 4바이트 = `hidden.mem` | TC2 hidden |
+| output case … logits … class … cycles … | `tb_fft_npu_vhdl.sv` | logit = `logits.mem`, class = `class.mem`, cycles = 18 | TC2 logits·class, `run_once`의 cycles, SVA A2 |
+| TC2 FAIL: NPU timeout | `tb_fft_npu_native_vhdl.vhd` | start 뒤 1 µs 안에 done | `run_once` (정확히 18클럭째 done, 이르거나 늦으면 실패) |
+| TC2 FAIL: hidden / logits / class case … | `tb_fft_npu_native_vhdl.vhd` | 위와 같은 Golden 비교 | TC2 |
+| TC3 FAIL: NPU cycle/busy contract | `tb_fft_npu_native_vhdl.vhd` | cycles = 18, done 때 busy = 0 | `run_once`, SVA A2 |
+| missing input frame / Golden 자료 누락 | 두 TB | 읽은 자료에 X 없음 | TC2 앞 Golden 자료 검사 |
+| (추가) | — | 수락 뒤 features가 바뀌어도 결과 같음 | `run_once` |
+| (추가) | — | 처리 중 start 무시, 연속 처리, 처리 중 리셋 | TC3, TC4, TC5 |
+| (추가) | — | TB 정수 모델과 무작위·극단 입력 비교, 양자화 분기 실행 횟수 | TC6 |
+| (추가) | — | done 한 클럭, busy 18클럭 유지 | SVA A1, A3 |
+| (추가) | — | Verilog 참조·VHDL과 리셋 전 1회와 매 클럭 비교 | `fourier/tb/equivalence/tb_npu_2pe_equivalence.sv` |
+
+클럭은 원래 TB와 같습니다(10 ns, 리셋 4클럭, 확인은 하강 에지). NPU 검사의 미대응 항목 : 없음. FFT 검사는 FFT 차례에 옮깁니다.
