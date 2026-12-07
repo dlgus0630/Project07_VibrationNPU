@@ -3,13 +3,13 @@
 - 기준일 : 2026-12-07
 - 기준 커밋 : `4a7254f`
 - 언어 상태 : Verilog 참조 = Zybo 보드 검증(2026-09) / VHDL = 현재 설계(`fourier/vhdl`) / SystemVerilog = 이전 예정([원칙 9번](docs/PROJECT_RULES.md))
-- Verilog 참조 위치 : 현재 `fourier/rtl/*.v`, `common/reset_sync.v`(TB는 `fourier/tb/*.v`) → SystemVerilog 이전 첫 단계에서 `reference/verilog_2026-09/rtl/`(TB는 `reference/verilog_2026-09/tb/`)로 옮길 예정. 아직 옮기지 않았다.
+- Verilog 참조 위치 : `reference/verilog_2026-09/rtl/`(TB는 `reference/verilog_2026-09/tb/`). 2026-12-07 `fourier/rtl/*.v`, `common/reset_sync.v`, `fourier/tb/*.v`에서 내용 변경 없이 옮겼다. 옮긴 뒤 XSim 회귀 22개(Verilog 참조 단독 9개, Verilog↔VHDL 13개)가 이전 기록과 같은 결과로 통과했다([기록](docs/evidence/reference_move_2026-12-07/README.md)).
 
 ## 마일스톤
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(문서·원칙 정리) |
+| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(Verilog 참조 이동) |
 | M1 | NPU 확장 | 시작 전 |
 | M2 | RISC-V CPU(별도 지시서) | 시작 전 |
 | M3 | 스트리밍 FFT | 시작 전 |
@@ -18,7 +18,7 @@
 
 ## 폴더 구조 (2026-12-07 사용자 결정)
 
-상태 : 확정, 미적용(SystemVerilog 이전 첫 단계에서 적용)
+상태 : 확정. `reference/verilog_2026-09/` 이동을 적용했고, 나머지 폴더는 SystemVerilog 설계·시험을 시작할 때 만든다.
 
 ```text
 fourier/rtl/                  SystemVerilog 설계
@@ -33,7 +33,7 @@ ip/<이름>/                    다른 설계에서 그대로 쓸 수 있는 모
 config/constants.json         상수 원본
 ```
 
-현재 `fourier/rtl/`과 `fourier/tb/`에는 2026-09 Verilog 참조 코드가 그대로 있다.
+`fourier/rtl/`과 `fourier/tb/`는 Verilog를 옮겨 지금은 없다. SystemVerilog 설계·시험을 시작할 때 다시 만든다.
 
 ## 빌드
 

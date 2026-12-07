@@ -1,7 +1,7 @@
 # 현재 HDL 검증 코드
 
 현재 회귀 검사는 이 폴더의 VHDL/SV TB를 사용합니다.
-동등성 비교에 사용하는 Verilog 참조 회로와 TB는 `fourier/rtl`, `fourier/tb`에 보관합니다.
+동등성 비교에 사용하는 Verilog 참조 회로와 TB는 [`reference/verilog_2026-09/rtl`, `reference/verilog_2026-09/tb`](../../reference/verilog_2026-09/README.md)에 보관합니다.
 
 TB는 확인 항목 → 입력/출력 신호 → 이름 기반 DUT 포트 연결 → 클럭/주변장치 모델 →
 자극과 자동 판정 → timeout 순서로 읽습니다.

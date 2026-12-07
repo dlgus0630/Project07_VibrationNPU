@@ -9,6 +9,8 @@ __pycache__/
 !/docs/evidence/vhdl_structure_2026-11-15/*.log
 !/docs/evidence/vhdl_pid_readability_2026-11-15/*.log
 !/docs/evidence/readability_complete_2026-11-15/*.log
+!/docs/evidence/reference_move_2026-12-07/verilog/*.log
+!/docs/evidence/reference_move_2026-12-07/equivalence/*.log
 *.str
 *.wdb
 .Xil/

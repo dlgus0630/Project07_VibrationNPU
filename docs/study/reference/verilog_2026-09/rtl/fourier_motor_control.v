@@ -1,5 +1,5 @@
 // ============================================================================
-// [공부용 주석 사본] fourier/rtl/fourier_motor_control.v
+// [공부용 주석 사본] reference/verilog_2026-09/rtl/fourier_motor_control.v
 // 실제 커밋되는 원본에는 이런 상세 주석이 없습니다. 이 파일은 학습 전용입니다.
 // ============================================================================
 //
@@ -8,7 +8,7 @@
 // 이상을 감지하면 즉시 모터를 멈추는 — 진동 실험용 독립 모터 구동 시스템의
 // 모든 하위 부품(엔코더 2종, PID, PWM, 안전 감독자)을 하나로 묶는 최상위 모듈"
 //
-// 이 모듈은 fourier/rtl/vibration_core.v와 성격이 같습니다: 자기가 직접
+// 이 모듈은 reference/verilog_2026-09/rtl/vibration_core.v와 성격이 같습니다: 자기가 직접
 // 계산을 하는 게 아니라, 이미 만들어진 부품들(encoder_speed_hybrid,
 // encoder_quadrature, pid_fixed, pwm_period, safety_supervisor)을
 // 인스턴스화해서 "누구를 언제 실행시키고, 누구의 출력을 누구의 입력으로

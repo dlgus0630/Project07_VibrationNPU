@@ -1,0 +1,92 @@
+{
+  "timestamp_utc": "2026-12-07T11:46:51+00:00",
+  "tool": "Vivado/XSim 2024.2 (xvlog, xelab --relax, xsim -runall)",
+  "status": "PASS",
+  "note": "Simulation only, run outside the gate. No synthesis, implementation or hardware measurement.",
+  "tests": {
+    "tb_mac": {
+      "result_2026_12_07": "TEST PASS tb_mac 65536 signed INT8 products plus bias and hold",
+      "result_2026_09_17": "TEST PASS tb_mac 65536 signed INT8 products plus bias and hold",
+      "same_pass_line": true
+    },
+    "tb_fft_npu": {
+      "result_2026_12_07": "TEST PASS tb_fft_npu 20 cases all complex bins and layer tensors",
+      "result_2026_09_17": "TEST PASS tb_fft_npu 20 cases all complex bins and layer tensors",
+      "same_pass_line": true
+    },
+    "tb_core": {
+      "result_2026_12_07": "TEST PASS tb_core 20 windows, BRAM ownership, continuous busy, reset abort",
+      "result_2026_09_17": "TEST PASS tb_core 20 windows, BRAM ownership, continuous busy, reset abort",
+      "same_pass_line": true
+    },
+    "tb_axi": {
+      "result_2026_12_07": "TEST PASS tb_axi AW/W skew, backpressure, byte strobes, busy reject, SPI status, PI tuning regs, quad status",
+      "result_2026_09_17": "TEST PASS tb_axi AW/W skew, backpressure, byte strobes, busy reject, SPI status, PI tuning regs, quad status",
+      "same_pass_line": true
+    },
+    "tb_spi": {
+      "result_2026_12_07": "TEST PASS tb_spi read/write, atomic signed sample, reset abort",
+      "result_2026_09_17": "TEST PASS tb_spi read/write, atomic signed sample, reset abort",
+      "same_pass_line": true
+    },
+    "tb_fault_latch": {
+      "result_2026_12_07": "TEST PASS tb_fault_latch",
+      "result_2026_09_17": "TEST PASS tb_fault_latch",
+      "same_pass_line": true
+    },
+    "tb_safety_supervisor": {
+      "result_2026_12_07": "TEST PASS tb_safety_supervisor",
+      "result_2026_09_17": "TEST PASS tb_safety_supervisor",
+      "same_pass_line": true
+    },
+    "tb_speed_pi_integration": {
+      "result_2026_12_07": "TEST PASS tb_speed_pi_integration",
+      "result_2026_09_17": "TEST PASS tb_speed_pi_integration",
+      "same_pass_line": true
+    },
+    "tb_fourier_motor": {
+      "result_2026_12_07": "TEST PASS tb_fourier_motor",
+      "result_2026_09_17": "TEST PASS tb_fourier_motor",
+      "same_pass_line": true
+    }
+  },
+  "source_sha256": {
+    "reference/verilog_2026-09/rtl/axi_vibration_top.v": "4fc25f95123df28b052d85f892d6ea0627d28833474f3a6225a907896b5fa87e",
+    "reference/verilog_2026-09/rtl/encoder_quadrature.v": "71e6c46cd8a3660142cc2b491b6816f50e1bdd243c298ce82da2066f67a09952",
+    "reference/verilog_2026-09/rtl/encoder_speed_hybrid.v": "9f6912fdaf94381a605fee8a6e1b85da4543189b4c633e0e14f707ffd98b115c",
+    "reference/verilog_2026-09/rtl/fault_latch.v": "1d6f0250365e6812a36f794318599e8f4ac18f5d2fd3f07f9b97829be64a7109",
+    "reference/verilog_2026-09/rtl/fft64_features.v": "13a61dada446ece710e09265b1c8cf0566d812bb9ebc5571fc5d1c81f9ea61aa",
+    "reference/verilog_2026-09/rtl/fourier_motor_control.v": "6eb8f0786a8f95d9eea5565112b25ffdc89da16fb24a05730c228489126c6ad9",
+    "reference/verilog_2026-09/rtl/mac_pe.v": "75d70bb6c0ad1b91cbd4b7394b47fa2e7a13c27cd74b4e7680fab846cbdb848b",
+    "reference/verilog_2026-09/rtl/mpu_reg_spi.v": "04990c8ae4bef7d762db17582c9a5423a0496b96004c53ebabf2919c5b4e6bf5",
+    "reference/verilog_2026-09/rtl/npu_2pe.v": "f3987e140ad113e17aec238433819855841d4169c1d88ed4102f0b17aa5230c5",
+    "reference/verilog_2026-09/rtl/pid_fixed.v": "8134a2bf0aba37b19a9c7003e5eafdb1b12e1fa574738da94228f9eebb3b34cc",
+    "reference/verilog_2026-09/rtl/pwm_period.v": "7dace2ddac10db4cace49a83f98cf8610606034c5cd66800068f394f1a52c312",
+    "reference/verilog_2026-09/rtl/reset_sync.v": "6b806bc745b62d0091c95803006cbe8c2dddfc6e599d615b591181fa2a032fd9",
+    "reference/verilog_2026-09/rtl/safety_supervisor.v": "cda3b752fff3bbf26a4a750ddab261dc79d676ffc55386b0ebe10570b3a9d17f",
+    "reference/verilog_2026-09/rtl/unsigned_divider.v": "9710f26d061e019b8669a2595f58e653a25743da14815b34ea6850321b54cc51",
+    "reference/verilog_2026-09/rtl/vibration_core.v": "c760719ea3c6f3735ec7caa94d8fb9704ddb7d55518f873bc0cd174df571623f",
+    "reference/verilog_2026-09/tb/tb_axi.v": "67e85b25ad1ecceae33e2c66a39cf4898f67383772596bce1cdc69f45b858050",
+    "reference/verilog_2026-09/tb/tb_core.v": "9cd1ada167765b9dc87ee19a60a263b2e5fa5f6b26223095ad2af2c8c18f62ac",
+    "reference/verilog_2026-09/tb/tb_fault_latch.v": "103dbbe3dc4317ebae18ae170d124bd128331f418492917a5f98c1fee33fe974",
+    "reference/verilog_2026-09/tb/tb_fft_npu.v": "bb2e434c395bcde481593131d7795d6f31fbe912a88b561421504d9c36c2b325",
+    "reference/verilog_2026-09/tb/tb_fourier_motor.v": "8fba3761f4e1bd2eefc2821926c8e7a81de9f9accfd2edb39839fa77bbbc92ca",
+    "reference/verilog_2026-09/tb/tb_mac.v": "6996c6d7cf2dd5c615791e8cdfc86b82e33f36ac33775e88d2b08a49844bca22",
+    "reference/verilog_2026-09/tb/tb_safety_supervisor.v": "fbdedd578b57dd8c848323c1aa594d2c4ad4a0accc8d790077e9793ed9821f77",
+    "reference/verilog_2026-09/tb/tb_speed_pi_integration.v": "63c87884f4353ebfc408f273680fb16b7a022ffb841fdfdfd2258623fa354825",
+    "reference/verilog_2026-09/tb/tb_spi.v": "057841eadefe3e831edcd127ee08821feed0f7a9a0abb0ccfb2e57dcb50e8766",
+    "data/bias.mem": "83cab0f6ce8038275eac453dc7f9ee744d60e6159bf4d0f41827a49003ca1bc0",
+    "data/class.mem": "c2733cfad7a103e12fcc6e9e59145120c138c1120a45b913ad4e061f3b67b430",
+    "data/features.mem": "793e79255654b731f8401bd3a46ffa1ef90b9e47952dae417e9acf5d5b6f4417",
+    "data/fft_im.mem": "0dfa23ffc26e86920d5fd939ac2f954f95cb84bbde2b29ccfb569907fef94f1e",
+    "data/fft_re.mem": "fc6734befea8353a472c7beb55cfa6c7956886cb5c40bca8e3fd134df0bdce30",
+    "data/hidden.mem": "6f788ea460d0826da803bbbf31e3af059bb54002d123c1bd1a8697ac272248d9",
+    "data/logits.mem": "95286012667c418e02a498a1483682f8a3a07363cf168cacb065a02aefb419a1",
+    "data/samples.mem": "77338e28f205dc5bf33cf7d1b9bd4cf64464e568e9cc24461a6990ef05413db8",
+    "data/shift.mem": "e3c0eb8d222a7f104323a5a0789c9fef978968b2b26f16f82da465b5701a2fe5",
+    "data/tw_im.mem": "afee13ebdc1ec0bd3f085e667098c426e6801bf3308eda80b05dbc4c3f608111",
+    "data/tw_re.mem": "b3883ca6c049e566ebc4d86fcdda8362b4b64c5e34c7e912b34db6a86e7a9e34",
+    "data/w0.mem": "751922f602aae66978205fd02b556803279668b6ad09170b385e5f5df0cee2d3",
+    "data/w1.mem": "b8aa98405132b7833d43b89ff65781940d5b431747d999a0680e361da89fb77a"
+  }
+}

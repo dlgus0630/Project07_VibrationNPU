@@ -17,16 +17,16 @@
 순서대로 읽으면 전체 그림이 잡힙니다.
 
 ### 1단계 — 아주 작은 부품부터 (재사용되는 저수준 블록)
-1. [common/reset_sync.v](common/reset_sync.v) — 비동기 리셋을 동기 리셋으로 바꾸는 표준 패턴
-2. [fourier/rtl/unsigned_divider.v](fourier/rtl/unsigned_divider.v) — 나눗셈기(1클럭에 1비트씩)
-3. [fourier/rtl/pwm_period.v](fourier/rtl/pwm_period.v) — PWM 파형 생성기
-4. [fourier/rtl/mac_pe.v](fourier/rtl/mac_pe.v) — 곱셈-누산기 1개(신경망의 최소 단위)
-5. [fourier/rtl/mpu_reg_spi.v](fourier/rtl/mpu_reg_spi.v) — SPI 센서 통신 엔진
+1. [reference/verilog_2026-09/rtl/reset_sync.v](reference/verilog_2026-09/rtl/reset_sync.v) — 비동기 리셋을 동기 리셋으로 바꾸는 표준 패턴
+2. [reference/verilog_2026-09/rtl/unsigned_divider.v](reference/verilog_2026-09/rtl/unsigned_divider.v) — 나눗셈기(1클럭에 1비트씩)
+3. [reference/verilog_2026-09/rtl/pwm_period.v](reference/verilog_2026-09/rtl/pwm_period.v) — PWM 파형 생성기
+4. [reference/verilog_2026-09/rtl/mac_pe.v](reference/verilog_2026-09/rtl/mac_pe.v) — 곱셈-누산기 1개(신경망의 최소 단위)
+5. [reference/verilog_2026-09/rtl/mpu_reg_spi.v](reference/verilog_2026-09/rtl/mpu_reg_spi.v) — SPI 센서 통신 엔진
 
 ### 2단계 — 진동 분류 파이프라인 (센서 데이터 → 정상/이상 판정)
-6. [fourier/rtl/fft64_features.v](fourier/rtl/fft64_features.v) — 64점 FFT + 주파수 대역 특징 추출
-7. [fourier/rtl/npu_2pe.v](fourier/rtl/npu_2pe.v) — 2개 MAC PE로 돌리는 작은 신경망(MLP)
-8. [fourier/rtl/vibration_core.v](fourier/rtl/vibration_core.v) — FFT와 NPU를 순서대로 묶는 상위 제어기
+6. [reference/verilog_2026-09/rtl/fft64_features.v](reference/verilog_2026-09/rtl/fft64_features.v) — 64점 FFT + 주파수 대역 특징 추출
+7. [reference/verilog_2026-09/rtl/npu_2pe.v](reference/verilog_2026-09/rtl/npu_2pe.v) — 2개 MAC PE로 돌리는 작은 신경망(MLP)
+8. [reference/verilog_2026-09/rtl/vibration_core.v](reference/verilog_2026-09/rtl/vibration_core.v) — FFT와 NPU를 순서대로 묶는 상위 제어기
 9. [fourier/firmware/golden.h](fourier/firmware/golden.h),
    [fourier/firmware/golden.c](fourier/firmware/golden.c) — 위 FFT+NPU와 완전히 같은 계산을
    ARM과 PC에서 실행할 수 있는 순수 C 기반 독립 검증 코드
@@ -34,19 +34,19 @@
     테스트하는 프로그램
 
 ### 3단계 — 모터 제어 파이프라인 (엔코더 → 속도 추정 → PI 제어 → PWM)
-11. [fourier/rtl/encoder_speed_hybrid.v](fourier/rtl/encoder_speed_hybrid.v) — 엔코더 펄스로
+11. [reference/verilog_2026-09/rtl/encoder_speed_hybrid.v](reference/verilog_2026-09/rtl/encoder_speed_hybrid.v) — 엔코더 펄스로
     속도를 추정(저속/고속 두 가지 방식을 섞음)
-12. [fourier/rtl/encoder_quadrature.v](fourier/rtl/encoder_quadrature.v) — 두 번째 채널(C2)로
+12. [reference/verilog_2026-09/rtl/encoder_quadrature.v](reference/verilog_2026-09/rtl/encoder_quadrature.v) — 두 번째 채널(C2)로
     방향과 고장(비정상 신호, 정지, 오버플로우)을 검출
-13. [fourier/rtl/pid_fixed.v](fourier/rtl/pid_fixed.v) — 고정소수점 PI 제어기(+anti-windup)
+13. [reference/verilog_2026-09/rtl/pid_fixed.v](reference/verilog_2026-09/rtl/pid_fixed.v) — 고정소수점 PI 제어기(+anti-windup)
 
 ### 4단계 — 안전 계층과 전체 통합
-14. [fourier/rtl/fault_latch.v](fourier/rtl/fault_latch.v) — (초기 버전) 연속 이상 판정 latch
-15. [fourier/rtl/safety_supervisor.v](fourier/rtl/safety_supervisor.v) — 최종 버전 안전 감독자
+14. [reference/verilog_2026-09/rtl/fault_latch.v](reference/verilog_2026-09/rtl/fault_latch.v) — (초기 버전) 연속 이상 판정 latch
+15. [reference/verilog_2026-09/rtl/safety_supervisor.v](reference/verilog_2026-09/rtl/safety_supervisor.v) — 최종 버전 안전 감독자
     (경고 → 제한 → 정지 + PS heartbeat watchdog)
-16. [fourier/rtl/fourier_motor_control.v](fourier/rtl/fourier_motor_control.v) — 위 11~15번을
+16. [reference/verilog_2026-09/rtl/fourier_motor_control.v](reference/verilog_2026-09/rtl/fourier_motor_control.v) — 위 11~15번을
     전부 하나로 묶는 모터 제어 최상위 모듈
-17. [fourier/rtl/axi_vibration_top.v](fourier/rtl/axi_vibration_top.v) — ARM(PS)이 AXI 버스로
+17. [reference/verilog_2026-09/rtl/axi_vibration_top.v](reference/verilog_2026-09/rtl/axi_vibration_top.v) — ARM(PS)이 AXI 버스로
     이 모든 것을 제어/관찰하는 레지스터 인터페이스
 18. [fourier/firmware/main.c](fourier/firmware/main.c) — ARM에서 돌아가는 실제 애플리케이션
     (센서 초기화, UART 명령 처리, 위 레지스터들을 읽고 쓰는 주체)

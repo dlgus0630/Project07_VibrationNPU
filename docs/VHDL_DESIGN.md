@@ -13,7 +13,7 @@ NPU의 18클럭 처리 지연과 모터 제어·안전 회로의 클럭별 출�
 - `fourier/vhdl/`: FFT·NPU·AXI·SPI·PID·encoder·PWM·안전 회로.
 - `common/reset_sync.vhd`: 비동기 assertion·동기 해제 리셋.
 - `fourier/vhdl/vibration_types.vhd`: 정수 배열과 `.mem` 테이블 읽기.
-- `fourier/rtl/*.v`, `common/reset_sync.v`: 동등성 검증용 참조 RTL.
+- `reference/verilog_2026-09/rtl/*.v`: 동등성 검증용 참조 RTL(2026-09 Zybo 보드 검증).
 - `fourier/tb_vhdl/`: 기준값 및 Verilog/VHDL 동시 실행 비교 테스트.
 
 모듈·신호 연결은 [구조도](architecture/README.md), 실행 조건은 [상태천이도](state_diagrams/README.md)에서 확인한다.

@@ -68,7 +68,8 @@ def main():
     for executable in ('xvhdl', 'xvlog', 'xelab', 'xsim'):
         if not (VIVADO_BIN / executable).is_file():
             raise SystemExit(f'Missing Vivado tool: {VIVADO_BIN / executable}')
-    verilog = [ROOT / 'common/reset_sync.v', *sorted((ROOT / 'fourier/rtl').glob('*.v'))]
+    # Board-verified Verilog (2026-09), kept only as the clock-level reference.
+    verilog = sorted((ROOT / 'reference/verilog_2026-09/rtl').glob('*.v'))
     inputs = [Path(__file__).resolve()] + [ROOT / p for p in VHDL_ORDER] + verilog + [ROOT / p for p in TESTS.values()]
     inputs += sorted((ROOT / 'data').glob('*.mem'))
     before = {p.relative_to(ROOT).as_posix(): sha256(p) for p in inputs}

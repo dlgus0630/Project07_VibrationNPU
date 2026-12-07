@@ -16,7 +16,7 @@ def sha256(path):
 
 
 def main():
-    scopes = ['common/reset_sync.v', 'fourier/rtl', 'fourier/firmware',
+    scopes = ['reference/verilog_2026-09', 'fourier/firmware',
               'data', 'measurements', 'artifacts/experiments']
     changed = subprocess.check_output(
         ['git', 'diff', '--name-only', 'HEAD', '--', *scopes],

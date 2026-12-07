@@ -1,5 +1,5 @@
 // ============================================================================
-// [공부용 주석 사본] fourier/rtl/encoder_speed_hybrid.v
+// [공부용 주석 사본] reference/verilog_2026-09/rtl/encoder_speed_hybrid.v
 // 실제 커밋되는 원본에는 이런 상세 주석이 없습니다. 이 파일은 학습 전용입니다.
 // ============================================================================
 //
@@ -52,7 +52,7 @@
 // 여기서는 나누는 값(`period_divisor`, 즉 펄스 사이 시간)이 매번 달라지기
 // 때문에 위 트릭을 못 쓰고, 진짜 나눗셈이 필요합니다. 그래서
 // `unsigned_divider`(1클럭에 1비트씩 계산하는 반복 나눗셈기, 자세한 설명은
-// docs/study/fourier/rtl/unsigned_divider.v 참고)를 그대로 재사용합니다.
+// docs/study/reference/verilog_2026-09/rtl/unsigned_divider.v 참고)를 그대로 재사용합니다.
 // `SPEED_NUMERATOR / measured_period`를 계산하는데, 이건 "속도 = 상수/시간"
 // 이라는 물리식 그대로입니다(시간이 짧을수록 = 빨리 돌수록 속도가 큼).
 // `SPEED_NUMERATOR`는 "A방식과 B방식이 정확히 같은 스케일(4096=최대)을

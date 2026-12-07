@@ -5,9 +5,8 @@
 현재 동작하는 FPGA RTL은 `fourier/vhdl/`와 `common/reset_sync.vhd`의 VHDL이다.
 목표 언어는 SystemVerilog이며([프로젝트 원칙](docs/PROJECT_RULES.md) 9번), 이전은 진행 중이다.
 SystemVerilog 설계가 동등성 시험을 통과하기 전까지는 VHDL 설계가 동작 기준이다.
-Zybo 보드 검증 기준은 2026-09의 Verilog 구현이다. 현재 위치는 `fourier/rtl/*.v`, `common/reset_sync.v`이며,
-SystemVerilog 이전 첫 단계에서 `reference/verilog_2026-09/rtl/`(TB는 `reference/verilog_2026-09/tb/`)로 옮길 예정이다.
-옮긴 뒤에는 비교 기준으로만 쓰고 합성하지 않는다.
+Zybo 보드 검증 기준은 2026-09의 Verilog 구현이며 [`reference/verilog_2026-09/`](reference/verilog_2026-09/README.md)에 둔다
+(설계 `rtl/`, 시험 `tb/`). 비교 기준으로만 쓰고 합성하지 않는다.
 FFT·INT8 NPU·AXI·SPI·인코더·PI·PWM·안전 회로가 이 문서의 수치·주소·타이밍 계약을 따른다.
 C 기준 모델은 [역할별 함수](fourier/firmware/README.md)로 구성하고 RTL의 정수 중간값·결과와 비교한다.
 Vivado 최상위 연결과 검증 자료는 [VHDL RTL 설계·검증](docs/VHDL_DESIGN.md)을 따른다.
