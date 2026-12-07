@@ -9,7 +9,7 @@
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(Verilog 참조 이동) |
+| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(SystemVerilog 이전 : reset_sync 완료) |
 | M1 | NPU 확장 | 시작 전 |
 | M2 | RISC-V CPU(별도 지시서) | 시작 전 |
 | M3 | 스트리밍 FFT | 시작 전 |
@@ -33,7 +33,18 @@ ip/<이름>/                    다른 설계에서 그대로 쓸 수 있는 모
 config/constants.json         상수 원본
 ```
 
-`fourier/rtl/`과 `fourier/tb/`는 Verilog를 옮겨 지금은 없다. SystemVerilog 설계·시험을 시작할 때 다시 만든다.
+`fourier/rtl/`, `fourier/tb/`, `ip/`는 모듈을 하나씩 SystemVerilog로 옮기면서 채운다. 진행은 아래 "SystemVerilog 이전" 표에 적는다.
+
+## SystemVerilog 이전
+
+모듈을 하나씩 옮기고, Verilog 참조·VHDL과 클럭 단위 동등성을 통과하면 `fourier/rtl/rtl.f`에 넣는다. 실행 : `python3 tools/run_sv_regression.py` (gate 밖 XSim). [회귀 기록](docs/evidence/sv_migration_2026-12-07/README.md) · [시험 대응표](docs/tb_migration_map.md)
+
+| 순서 | 모듈 | SystemVerilog 위치 | 단위 시험 | Verilog 참조·VHDL 동등성 | 상태 |
+|---:|---|---|---|---|---|
+| 1 | reset_sync | `ip/reset_sync/rtl/reset_sync.sv` | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-07)) |
+| 2 | mac_pe | `fourier/rtl/accel/mac_pe.sv` | — | — | 다음 |
+
+남은 순서 : NPU → FFT·특징 → 가속기 코어 → AXI 레지스터 → SPI → 엔코더 → PI → PWM → 안전 감시 → 최상위.
 
 ## 빌드
 
