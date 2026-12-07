@@ -1,0 +1,19 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 05:49:13 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_vibration_core_equivalence_sv/xsim_script.tcl
+# xsim {tb_vibration_core_equivalence_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+tb_vibration_core_equivalence before first reset: bram_wdata sv=0000000X ref=xxxxxxxx (always_comb evaluates at time 0, always @(*) does not); BRAM port sv=xxxx0000000X ref=xxxxxxxxxxxx vhd=00Xx000000xx (VHDL integer state starts at IDLE); other outputs all equal
+TEST PASS tb_vibration_core_equivalence: SV, Verilog reference and VHDL equal at 400002 checks (before reset, every clock of 400000 cycles); 510 starts (modes 122/136/127/125), 255 done, 3145 result writes, 240 back-to-back, 376358 ignored starts, 254 resets (during FFT 48, NPU 148, store 58), class 1 183
+$finish called at time : 4000020 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/equivalence/tb_vibration_core_equivalence.sv" Line 216
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:06 . Memory (MB): peak = 1333.617 ; gain = 0.000 ; free physical = 418 ; free virtual = 29915
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 05:49:23 2026...

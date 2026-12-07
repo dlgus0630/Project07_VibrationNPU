@@ -7,8 +7,10 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | `fourier/tb_vhdl/tb_reset_sync_vhdl.vhd` | `ip/reset_sync/tb/tb_reset_sync.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_mac_pe_vhdl.vhd` | `fourier/tb/unit/tb_mac.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_mac.sv` | `fourier/tb/unit/tb_mac.sv` | 완료, 미대응 0 |
-| `fourier/tb_vhdl/tb_fft_npu_vhdl.sv` | NPU 검사 → `fourier/tb/unit/tb_npu_2pe.sv`, FFT 검사 → `fourier/tb/unit/tb_fft64_features.sv` | 완료, 미대응 0 (FFT → NPU 연결은 가속기 코어 차례) |
-| `fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd` | NPU 검사(TC2·TC3) → `tb_npu_2pe.sv`, FFT 검사(TC1) → `tb_fft64_features.sv` | 완료, 미대응 0 (FFT → NPU 연결은 가속기 코어 차례) |
+| `fourier/tb_vhdl/tb_fft_npu_vhdl.sv` | NPU 검사 → `fourier/tb/unit/tb_npu_2pe.sv`, FFT 검사 → `fourier/tb/unit/tb_fft64_features.sv` | 완료, 미대응 0 (FFT → NPU 연결 → `tb_vibration_core.sv`) |
+| `fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd` | NPU 검사(TC2·TC3) → `tb_npu_2pe.sv`, FFT 검사(TC1) → `tb_fft64_features.sv` | 완료, 미대응 0 (FFT → NPU 연결 → `tb_vibration_core.sv`) |
+| `fourier/tb_vhdl/tb_core.sv` | `fourier/tb/unit/tb_vibration_core.sv` | 완료, 미대응 0 |
+| `fourier/tb_vhdl/tb_core_equivalence.sv` | `fourier/tb/equivalence/tb_vibration_core_equivalence.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd` | 새로 작성 (PWM HIGH 클럭 수 SVA) | 시작 전 |
 
 ## tb_reset_sync_vhdl.vhd → ip/reset_sync/tb/tb_reset_sync.sv
@@ -84,4 +86,38 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | (추가) | — | done 한 클럭, done 때 busy 0, busy 800클럭, sample_en은 busy 중에만 | SVA A1 ~ A4 |
 | (추가) | — | Verilog 참조·VHDL과 매 클럭 비교, Verilog 참조와 내부 bin·함수 비교 | `fourier/tb/equivalence/tb_fft64_features_equivalence.sv` |
 
-BRAM 모델과 클럭은 원래 TB와 같습니다(sample_en 다음 클럭에 sample_data, 10 ns, 리셋 4클럭). FFT 검사의 미대응 항목 : 없음. 묶음 TB가 함께 보던 FFT → NPU 연결은 두 모듈을 잇는 가속기 코어(vibration_core) 차례에 확인합니다.
+BRAM 모델과 클럭은 원래 TB와 같습니다(sample_en 다음 클럭에 sample_data, 10 ns, 리셋 4클럭). FFT 검사의 미대응 항목 : 없음. 묶음 TB가 함께 보던 FFT → NPU 연결은 가속기 코어 시험(`tb_vibration_core.sv`)이 Golden 20개 창의 특징·은닉층·logit·class로 확인합니다.
+
+## tb_core.sv → fourier/tb/unit/tb_vibration_core.sv
+
+`fourier/tb_vhdl/tb_core.sv`는 Verilog 참조 TB `reference/verilog_2026-09/tb/tb_core.v`를 옮긴 것이라 두 TB의 검사가 같습니다.
+
+| 원래 검사 (실패 문구) | 내용 | 새 위치 |
+|---|---|---|
+| TEST FAIL illegal write | 쓰기 주소가 256 .. 266 밖 | `bram_model_proc` (같은 문구) |
+| TEST FAIL byte enable | `bram_we`가 0도 F도 아님 | `bram_model_proc` (같은 문구), SVA A4 |
+| TEST FAIL busy gap | 처리 시작 뒤 done 전에 busy 0 | SVA A5 |
+| TEST FAIL missing input / tensor / logit / class | Golden 자료에 X 없음 | TC2 앞 Golden 자료 검사 (같은 문구) |
+| TEST FAIL completion contract | 쓰기 11번, done 뒤 busy 0, npu_cycles 18 | `run_once` (쓰기 수, 읽기 64번, cycles 833, npu_cycles 18), SVA A2 |
+| TEST FAIL BRAM tensor | word 256 .. 263 = 특징·은닉층 0 확장 | `check_window` BRAM feature·hidden |
+| TEST FAIL BRAM results | word 264·265 = logit 부호 확장, 266 = class | `check_window` BRAM logit·class |
+| TEST FAIL input modified | 처리 뒤 입력 word 0 .. 63 그대로 | `check_window` input word |
+| TEST FAIL reset abort | start 40클럭 뒤 리셋, 2클럭 뒤 busy 0·en 0 | TC5 (40클럭 포함 리셋 4곳, 리셋 뒤 모든 출력 0과 900클럭 멈춤) |
+| TEST FAIL timeout tb_core | 1 ms 시간 제한 | timeout_proc (50 ms, 시험이 늘어 늘림) |
+| (추가) | 정확히 833클럭째 done, 읽기 0 .. 63·쓰기 256 .. 266 순서, 출력 포트 값 | `run_once`, `bram_model_proc`, `check_window` |
+| (추가) | 처리 중 start 무시, start를 계속 1로 둔 연속 처리, 리셋 뒤 재시작 | TC3, TC4, TC5 |
+| (추가) | done 한 클럭, busy 833클럭 유지 | SVA A1, A3 |
+
+결과 영역은 원래 TB와 같이 매번 `DEADBEEF`로 채웁니다. BRAM 모델과 클럭은 원래 TB와 같습니다(읽기는 다음 클럭에 데이터, 10 ns, 확인은 하강 에지). 미대응 항목 : 없음.
+
+## tb_core_equivalence.sv → fourier/tb/equivalence/tb_vibration_core_equivalence.sv
+
+| 원래 검사 | 내용 | 새 위치 |
+|---|---|---|
+| TC1 … mismatch | 20개 입력을 처리하며 VHDL과 Verilog 참조의 모든 출력을 매 클럭 비교 | 2단계 : SystemVerilog를 더한 세 판을 매 클럭 400,000클럭 비교, 입력은 무작위·±최대·작은 진폭·상수 |
+| TC2 … mismatch | 처리 중 리셋 한 번 뒤 비교 | 2단계 : 처리 중 리셋 254번(FFT·NPU·결과 기록 구간 각각 1번 이상 필수) |
+| missing input | 입력 자료에 X 없음 | 해당 없음 (무작위 입력을 TB가 만듦) |
+| core timeout | 시간 제한 | 해당 없음 (고정 클럭 수만큼 돌고 끝남) |
+| (추가) | 리셋 전 출력 비교 | 1단계 (차이 두 가지는 기록 뒤 제외, 회귀 기록 참고) |
+
+미대응 항목 : 없음.

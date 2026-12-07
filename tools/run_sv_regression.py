@@ -35,6 +35,8 @@ TESTS = {
     'tb_npu_2pe_equivalence': 'fourier/tb/equivalence/tb_npu_2pe_equivalence.sv',
     'tb_fft64_features': 'fourier/tb/unit/tb_fft64_features.sv',
     'tb_fft64_features_equivalence': 'fourier/tb/equivalence/tb_fft64_features_equivalence.sv',
+    'tb_vibration_core': 'fourier/tb/unit/tb_vibration_core.sv',
+    'tb_vibration_core_equivalence': 'fourier/tb/equivalence/tb_vibration_core_equivalence.sv',
 }
 FAILURE = re.compile(r'TEST FAIL|FATAL|^ERROR:|^Error:', re.M)
 

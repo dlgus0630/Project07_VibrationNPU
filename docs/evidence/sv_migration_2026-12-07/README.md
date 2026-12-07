@@ -8,6 +8,7 @@
 | `mac_pe` | PASS (TC1~TC7, 65,536쌍 전수, SVA 검사 rst 2·clear 65,538·누산 65,538·유지 4회) | PASS (리셋 전 1회와 매 클럭 200,000회, rst+clear 383번, clear+enable 18,387번, bias 끝값 적재 3,102번, INT32 wrap 1,494번) | 곱 0 확장, clear를 rst보다 우선 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
 | `npu_2pe` | PASS (Golden 20개, 18클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 2,005개, SVA done 2,027·busy 2,029회) | PASS (리셋 전 1회와 매 클럭 200,000회, 처리 9,748번, 연속 처리 5,152번, 처리 중 리셋 336번, 은닉 127·0과 logit 127·-128 모두 발생) | class 부호 없는 비교, 은닉층 ReLU 제거, start 때 cycles 유지 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
 | `fft64_features` | PASS (Golden 20개 프레임의 bin 64개 전체와 특징, BRAM 읽기 순서, 800클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 409개 프레임, 포화 함수 경계값 18개) | PASS (리셋 전 1회와 매 클럭 400,000회, done 455번마다 내부 bin 64개, 함수 100,000개 입력, 처리 551번, 처리 중 리셋 95번) | 회전값 허수부 부호, 대역 경계 12 → 13, 포화 하한 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
+| `vibration_core` | PASS (Golden 20개 창의 BRAM 결과 11 word·출력 포트·입력 보존, 833클럭, BRAM 읽기·쓰기 순서와 범위, 처리 중 start·연속 처리, 리셋 4곳(FFT 입력·FFT 계산·NPU·결과 기록), SVA done 26·busy 31회) | PASS (리셋 전 1회와 매 클럭 400,000회, 처리 510번·done 255번, 결과 쓰기 3,145번, 처리 중 리셋 254번 : FFT 48·NPU 148·결과 기록 58) | logit 0 확장, 결과 기록 끝 하나 앞당김, start 때 cycles 유지 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
 
 ## reset_sync
 
@@ -78,3 +79,24 @@
   | 포화 하한 -32768 → -32767 | "TC7 saturate_half(-65537) = -32767 expected -32768" | 함수 비교 (sv -32767, ref -32768) |
 
   세 번째 오류는 프레임 기반 검사(단위 시험 TC1~TC6, 동등성 시험 400,000클럭)를 모두 통과했고, 함수를 직접 부른 검사에서만 드러났다. 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+
+## vibration_core
+
+- 실행일 : 2026-12-08 KST (`validation.json`의 UTC 시각은 2026-12-07T20:49). 앞 모듈과 이어지는 작업이라 같은 폴더에 둔다.
+- 파일 : `vibration_core/validation.json`(이 실행은 앞 모듈 시험 8개도 함께 돌렸다), `vibration_core/*_console.txt`
+- BRAM 배치(입력 word 0 .. 63, 결과 256 .. 266 : 특징 4·은닉 4·logit 2·class 1), 주소·데이터 폭, 처리 시간 833클럭(1 + FFT 800 + 1 + 1 + NPU 18 + 1 + 결과 11)과 상태 형은 `fourier/rtl/pkg/core_pkg.sv`에 두었다. 근거는 DESIGN.md의 BRAM 절이며, 펌웨어와 같은 계약이라 W1-7 상수 생성에서 `config/constants.json`으로 옮길 대상이다.
+- FFT와 NPU는 이름 연결로 붙였다. NPU 입력은 Verilog 참조와 같이 FFT가 끝날 때 저장한 `features` 레지스터다. 결과 word는 특징·은닉층 0 확장, logit 부호 확장, class bit 0으로, if 연쇄 순서도 Verilog 참조와 같다.
+- 리셋 전 구간 : 두 가지 차이를 기록하고 비교에서 뺐다. 리셋 뒤에는 세 판의 모든 출력을 매 클럭 비교한다.
+  - Verilog 참조의 `bram_wdata`는 `always @(*)`라 입력이 바뀌기 전까지 계산되지 않아 32비트 모두 X다. SystemVerilog `always_comb`는 시각 0에 한 번 계산되므로(IEEE 1800-2017 9.2.2.2.2) else 갈래 값 `0000000X`가 된다. 그래서 SystemVerilog와 Verilog 참조는 `bram_wdata`만 빼고 비교했다. 첫 리셋 뒤 비교(cycle 0)부터는 같다.
+  - VHDL은 상태가 integer라 리셋 전에도 IDLE이어서 BRAM 포트 출력의 일부 비트(`bram_en` 0, `bram_we` 0, `bram_addr` 상위 4비트 0, `bram_wdata` 상위 24비트 0)가 X가 아니다. 그래서 VHDL은 BRAM 포트 출력 네 개를 빼고 비교했다. 나머지 출력은 세 판 모두 X로 같았다.
+- 단위 시험 : 원래 `tb_core.sv`·`tb_core.v`의 검사(쓰기 범위, byte enable, busy 끊김, Golden 자료 누락, 완료 계약, BRAM 결과, 입력 보존, 리셋 중단)를 모두 옮겼다. 결과 영역은 매번 `DEADBEEF`로 채워 쓰지 않은 word를 잡는다. 더한 검사는 정확히 833클럭째 done, 읽기 주소 0 .. 63 순서, 쓰기 주소 256 .. 266 순서, 처리 중 start 무시, start를 계속 1로 둔 연속 처리, 리셋 4곳(start 뒤 40·500·808·830클럭) 뒤 900클럭 동안 멈춤과 재시작이다.
+- 동등성 시험 : 원래 `tb_core_equivalence.sv`(VHDL과 Verilog만, 20개 입력과 리셋 한 번)를 세 판 비교로 바꿨다. `bram_rdata`는 처리마다 고른 방식(무작위, 하위 16비트 ±최대, 작은 진폭, 상수)으로 매 클럭 바꾸고, 상위 16비트도 무작위로 넣었다. 리셋은 NPU·결과 기록 구간에서 자주 넣어 단계마다 처리 중 리셋이 생기게 했다(FFT 48번, NPU 148번, 결과 기록 58번). 처리 510번 중 done 255번, 연속 처리 240번, 처리 중 start 376,358번, class 1은 done 255번 중 183번이다.
+- 오류 주입 :
+
+  | 바꾼 곳 | 단위 시험 | 동등성 시험 |
+  |---|---|---|
+  | logit 결과 word를 부호 확장 대신 0 확장 | "TC2 case 0 BRAM logit 0" (8.39 µs) | cycle 2,482 출력 |
+  | 결과 기록 끝 조건 `RESULT_LAST` → `RESULT_LAST - 1` (class를 쓰지 않고 한 클럭 일찍 done) | "TC2 case 0 done too early at clock 832" | cycle 2,484 출력 |
+  | start 수락 때 `cycles <= '0` 제거 | "TC2 case 1 completion contract (cycles 1666, npu_cycles 18)" | cycle 2,506 출력 |
+
+  확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
