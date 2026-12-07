@@ -6,8 +6,10 @@ fourier/rtl/pkg/generated/constants_pkg.sv
 fourier/rtl/pkg/npu_pkg.sv
 fourier/rtl/pkg/fft_pkg.sv
 fourier/rtl/pkg/core_pkg.sv
+fourier/rtl/pkg/spi_pkg.sv
 ip/reset_sync/rtl/reset_sync.sv
 fourier/rtl/accel/mac_pe.sv
 fourier/rtl/accel/npu_2pe.sv
 fourier/rtl/accel/fft64_features.sv
 fourier/rtl/accel/vibration_core.sv
+fourier/rtl/io/mpu_reg_spi.sv

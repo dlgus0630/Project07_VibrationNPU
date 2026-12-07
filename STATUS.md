@@ -9,7 +9,7 @@
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(SystemVerilog 이전 : reset_sync, mac_pe, npu_2pe, fft64_features, vibration_core 완료) |
+| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(SystemVerilog 이전 : reset_sync, mac_pe, npu_2pe, fft64_features, vibration_core, mpu_reg_spi 완료) |
 | M1 | NPU 확장 | 시작 전 |
 | M2 | RISC-V CPU(별도 지시서) | 시작 전 |
 | M3 | 스트리밍 FFT | 시작 전 |
@@ -46,9 +46,10 @@ config/constants.json         상수 원본
 | 3 | npu_2pe | `fourier/rtl/accel/npu_2pe.sv` (상수 : `fourier/rtl/pkg/npu_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-07)) |
 | 4 | fft64_features | `fourier/rtl/accel/fft64_features.sv` (상수 : `fourier/rtl/pkg/fft_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-08)) |
 | 5 | vibration_core | `fourier/rtl/accel/vibration_core.sv` (상수 : `fourier/rtl/pkg/core_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-08)) |
-| 6 | SPI (mpu_reg_spi) | `fourier/rtl/io/` | — | — | 다음 |
+| 6 | mpu_reg_spi (SPI) | `fourier/rtl/io/mpu_reg_spi.sv` (상수 : `fourier/rtl/pkg/spi_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-08)) |
+| 7 | AXI 레지스터 (axi_vibration_top) | `fourier/rtl/io/` | — | — | 다음 |
 
-남은 순서 : AXI 레지스터 → 엔코더 → PI → PWM → 안전 감시 → 최상위. Verilog 참조의 AXI 레지스터 모듈(`axi_vibration_top`)이 SPI 모듈을 담고 있어 SPI를 먼저 옮긴다.
+남은 순서 : 엔코더 → PI → PWM → 안전 감시 → 최상위. Verilog 참조의 AXI 레지스터 모듈(`axi_vibration_top`)이 SPI 모듈을 담고 있어 SPI를 먼저 옮겼다.
 
 ## 공통 상수 (W1-7)
 

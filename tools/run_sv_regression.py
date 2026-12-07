@@ -38,6 +38,8 @@ TESTS = {
     'tb_fft64_features_equivalence': 'fourier/tb/equivalence/tb_fft64_features_equivalence.sv',
     'tb_vibration_core': 'fourier/tb/unit/tb_vibration_core.sv',
     'tb_vibration_core_equivalence': 'fourier/tb/equivalence/tb_vibration_core_equivalence.sv',
+    'tb_mpu_reg_spi': 'fourier/tb/unit/tb_mpu_reg_spi.sv',
+    'tb_mpu_reg_spi_equivalence': 'fourier/tb/equivalence/tb_mpu_reg_spi_equivalence.sv',
 }
 FAILURE = re.compile(r'TEST FAIL|FATAL|^ERROR:|^Error:', re.M)
 

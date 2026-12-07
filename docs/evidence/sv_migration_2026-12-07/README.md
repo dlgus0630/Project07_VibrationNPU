@@ -9,6 +9,7 @@
 | `npu_2pe` | PASS (Golden 20개, 18클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 2,005개, SVA done 2,027·busy 2,029회) | PASS (리셋 전 1회와 매 클럭 200,000회, 처리 9,748번, 연속 처리 5,152번, 처리 중 리셋 336번, 은닉 127·0과 logit 127·-128 모두 발생) | class 부호 없는 비교, 은닉층 ReLU 제거, start 때 cycles 유지 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
 | `fft64_features` | PASS (Golden 20개 프레임의 bin 64개 전체와 특징, BRAM 읽기 순서, 800클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 409개 프레임, 포화 함수 경계값 18개) | PASS (리셋 전 1회와 매 클럭 400,000회, done 455번마다 내부 bin 64개, 함수 100,000개 입력, 처리 551번, 처리 중 리셋 95번) | 회전값 허수부 부호, 대역 경계 12 → 13, 포화 하한 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
 | `vibration_core` | PASS (Golden 20개 창의 BRAM 결과 11 word·출력 포트·입력 보존, 833클럭, BRAM 읽기·쓰기 순서와 범위, 처리 중 start·연속 처리, 리셋 4곳(FFT 입력·FFT 계산·NPU·결과 기록), SVA done 26·busy 31회) | PASS (리셋 전 1회와 매 클럭 400,000회, 처리 510번·done 255번, 결과 쓰기 3,145번, 처리 중 리셋 254번 : FFT 48·NPU 148·결과 기록 58) | logit 0 확장, 결과 기록 끝 하나 앞당김, start 때 cycles 유지 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
+| `mpu_reg_spi` | PASS (WHO_AM_I 읽기·레지스터 쓰기·2바이트 읽기, 전송 길이 320·480클럭, 처리 중 start·연속 전송, 전송 중 리셋 4곳, 무작위 300번, 분주 함수 10,009개 값, SVA done 309·SCLK 상승 6,361회) | PASS (리셋 전 1회와 매 클럭 400,000회, 분주 설정 5가지(반주기 10·17·63·2·1클럭), 설정마다 전송 중 리셋 181번 이상) | MISO 하강 에지 표본, 첫 MOSI 비트 0, 1바이트 전송에 rdata16 갱신, 분주 내림 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
 
 ## reset_sync
 
@@ -100,3 +101,24 @@
   | start 수락 때 `cycles <= '0` 제거 | "TC2 case 1 completion contract (cycles 1666, npu_cycles 18)" | cycle 2,506 출력 |
 
   확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+
+## mpu_reg_spi
+
+- 실행일 : 2026-12-08 KST (`validation.json`의 UTC 시각은 2026-12-07T21:17). 이 실행은 공통 상수 생성(`docs/evidence/constants_2026-12-08/`) 뒤라 `constants_pkg`를 쓰는 상태다.
+- 파일 : `mpu_reg_spi/validation.json`(앞 모듈 시험 10개도 함께), `mpu_reg_spi/*_console.txt`
+- 위치는 입출력 영역 `fourier/rtl/io/`다. frame 폭과 분주 함수는 `fourier/rtl/pkg/spi_pkg.sv`에 두었고, 주소 7비트·데이터 8비트·응답 16비트는 AXI 레지스터 필드(`constants_pkg`의 `SPI_COMMAND_ADDR_W`, `SPI_COMMAND_DATA_W`, `SPI_STATUS_DATA_W`)에서 가져온다.
+- parameter 기본값(125 MHz, 1 MHz)은 Verilog 참조와 같게 두었다. 최상위가 실제 클럭을 넘기므로 보드 동작에는 영향이 없지만, 기본값을 바꾸면 단독 동작이 달라지므로 언어 이전에는 넣지 않았다. 분주 카운터도 Verilog 참조와 같은 32비트다.
+- Verilog 참조의 if 연쇄(리셋 → start 수락 → 전송 중)를 그대로 두고, VHDL판처럼 시작 조건과 반주기 끝을 이름 있는 신호(`start_accepted`, `half_period_end`)로 나눴다.
+- 리셋 전 구간 : 세 판 모두 모든 출력이 X로 같았다(VHDL판도 integer 상태가 없음).
+- 단위 시험 : 원래 `tb_spi.sv`·`tb_spi.v`의 검사(frame 비트 수와 전송 끝 상태, 1바이트 frame과 읽은 값, 2바이트 순서, 전송 중 리셋, 시간 제한)를 모두 옮겼다. 센서 모델은 원래 TB와 같은 mode 0 slave다. 더한 검사는 정확한 전송 길이(start 수락부터 2 × frame 비트 × 반주기 클럭째 done), SCLK 반주기 길이와 mode 0 MOSI 유지(SVA), 1바이트 전송의 rdata16 유지, 처리 중 start와 입력 변경 무시, 연속 전송, 리셋 4곳, 무작위 300번, 분주 함수다.
+- 동등성 시험 : 분주 설정 5가지를 한 시험에서 함께 돌렸다. 반주기 10클럭(나누어떨어짐), 17클럭(100 MHz / 3 MHz, 올림 필요), 63클럭(parameter 기본값), 2클럭, 1클럭(매 클럭 SCLK 반전)이다. `rd`, `read_two`, `addr`, `wdata`, `miso`는 매 클럭 무작위로 바꿨다. 설정별 done은 908·506·78·4,703·9,084번, 전송 중 리셋은 181 ~ 190번이다.
+- 오류 주입 :
+
+  | 바꾼 곳 | 단위 시험 | 동등성 시험 |
+  |---|---|---|
+  | MISO를 SCLK 상승 대신 하강에서 받음 | "TC2 WHO_AM_I read read byte 7f expected fe" (3.26 µs) | 반주기 1클럭 설정, cycle 54 |
+  | 첫 MOSI 비트를 `rd` 대신 0 | "TC2 WHO_AM_I read frame bits 007500 expected 00f500" | 반주기 1클럭 설정, cycle 61 |
+  | 1바이트 전송에도 rdata16 갱신 | "TC2 WHO_AM_I read one-byte transfer changed rdata16" | 반주기 1클럭 설정, cycle 93 |
+  | 분주 계산 올림을 내림으로 (`spi_half_div`) | "TC7 spi_half_div(100000000, 3000000) = 16 expected 17" | 리셋 전 반주기 비교 "half period sv 16 ref 17" (반주기 17클럭 설정) |
+
+  네 번째 오류는 처음에 단위 시험을 통과했다. 단위 시험의 설정(100 MHz / 5 MHz)이 나누어떨어져 올림과 내림이 같았기 때문이다. 그래서 분주 함수를 나누어떨어지지 않는 값과 무작위 10,000개로 직접 비교하는 TC7을 더했고, 그 뒤 단위 시험도 실패했다. 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.

@@ -11,6 +11,7 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | `fourier/tb_vhdl/tb_fft_npu_native_vhdl.vhd` | NPU 검사(TC2·TC3) → `tb_npu_2pe.sv`, FFT 검사(TC1) → `tb_fft64_features.sv` | 완료, 미대응 0 (FFT → NPU 연결 → `tb_vibration_core.sv`) |
 | `fourier/tb_vhdl/tb_core.sv` | `fourier/tb/unit/tb_vibration_core.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_core_equivalence.sv` | `fourier/tb/equivalence/tb_vibration_core_equivalence.sv` | 완료, 미대응 0 |
+| `fourier/tb_vhdl/tb_spi.sv` | `fourier/tb/unit/tb_mpu_reg_spi.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd` | 새로 작성 (PWM HIGH 클럭 수 SVA) | 시작 전 |
 
 ## tb_reset_sync_vhdl.vhd → ip/reset_sync/tb/tb_reset_sync.sv
@@ -121,3 +122,23 @@ BRAM 모델과 클럭은 원래 TB와 같습니다(sample_en 다음 클럭에 sa
 | (추가) | 리셋 전 출력 비교 | 1단계 (차이 두 가지는 기록 뒤 제외, 회귀 기록 참고) |
 
 미대응 항목 : 없음.
+
+## tb_spi.sv → fourier/tb/unit/tb_mpu_reg_spi.sv
+
+`fourier/tb_vhdl/tb_spi.sv`는 Verilog 참조 TB `reference/verilog_2026-09/tb/tb_spi.v`를 옮긴 것이라 두 TB의 검사가 같습니다. 원래 TB에는 SPI 동등성 TB가 없었고, 새로 `fourier/tb/equivalence/tb_mpu_reg_spi_equivalence.sv`를 만들었습니다.
+
+| 원래 검사 (실패 문구) | 내용 | 새 위치 |
+|---|---|---|
+| TEST FAIL SPI framing | done 뒤 SCLK 상승 수 = frame 비트(16·24), cs_n 1, SCLK 0 | `check_frame` "SPI framing", SVA A2 |
+| TEST FAIL SPI single byte | 16비트 frame = {rd, addr, wdata}, rdata = 응답 하위 바이트 | `check_frame` "frame bits", "read byte" |
+| TEST FAIL SPI two-byte order | 24비트 frame = {rd, addr, 0}, rdata16 = 응답 16비트 | `check_frame` "frame bits", "two-byte order" |
+| TEST FAIL SPI abort | 전송 중 리셋, 2클럭 뒤 cs_n 1·busy 0·SCLK 0 | TC5 (리셋 4곳, 모든 출력 0, 100클럭 멈춤, 다시 전송) |
+| TEST FAIL timeout tb_spi | 100 µs 시간 제한 | timeout_proc (20 ms, 시험이 늘어 늘림) |
+| (추가) | start 수락부터 정확히 2 × frame 비트 × 반주기 클럭째 done | `transfer`, SVA A7 |
+| (추가) | SCLK 반주기 길이, 쉬는 동안 SCLK 0, SCLK high 동안 MOSI 유지(mode 0), cs_n = !busy, done 한 클럭 | SVA A1 ~ A6 |
+| (추가) | 1바이트 전송은 rdata16을 바꾸지 않음 | `check_frame` "one-byte transfer changed rdata16" |
+| (추가) | 처리 중 start와 입력 변경 무시, start를 계속 1로 둔 연속 전송 | TC3, TC4 |
+| (추가) | 무작위 전송 300번, 분주 함수(올림, 최소 1) | TC6, TC7 |
+| (추가) | Verilog 참조·VHDL과 분주 설정 5가지로 매 클럭 비교 | `fourier/tb/equivalence/tb_mpu_reg_spi_equivalence.sv` |
+
+센서 모델과 클럭은 원래 TB와 같습니다(100 MHz, SPI 5 MHz로 반주기 10클럭, 응답 0x81FE, WHO_AM_I 0x75·PWR_MGMT_1 0x6B·ACCEL_XOUT_H 0x3B). 원래 TB는 start 수락 뒤 16번째 클럭에 리셋을 넣었고(첫 SCLK high 구간), TC5의 두 번째 시점 `HALF_DIV + 5`(15번째 클럭)가 같은 구간입니다. 미대응 항목 : 없음.
