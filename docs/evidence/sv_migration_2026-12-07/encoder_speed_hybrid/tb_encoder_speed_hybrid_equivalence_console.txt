@@ -3,7 +3,7 @@
   **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
   **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
   **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
-  **** Start of session at: Tue Dec  8 22:30:25 2026
+  **** Start of session at: Wed Dec  9 04:28:48 2026
     ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
     ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
 
@@ -14,6 +14,7 @@ run -all
 tb_encoder_speed_hybrid_equivalence before first reset: speed xxxx, speed_valid x in all three; pulse sv=x ref=0 vhd=x (reference continuous assignment under default XSim elaboration)
 TEST PASS tb_encoder_speed_hybrid_equivalence: SV, Verilog reference and VHDL equal signal by signal in 4 settings (fast, timeout 34, numerator wrap, default) at 400002 checks (before reset, every clock of 400000 cycles); 25 resets; fast: pulses 16305, divisions 3514 (skipped 12766, done 3504), filter up 2501 down 315, clamps 3069, timeouts 5, picks zero 5981 high 65 low 29526 hold high 7 hold low 19, full scale 60; same-clock events: back-to-back ticks 17323, tick with pulse 1928, reset in division 9, done in timeout 0 | timeout 34: pulses 16305, divisions 3514 (skipped 12766, done 3504), filter up 1875 down 593, clamps 1028, timeouts 38, picks zero 26719 high 282 low 8533 hold high 11 hold low 53, full scale 242; same-clock events: back-to-back ticks 17323, tick with pulse 1928, reset in division 9, done in timeout 705 | numerator wrap: pulses 16305, divisions 3514 (skipped 12766, done 3504), filter up 2456 down 476, clamps 2603, timeouts 0, picks zero 1231 high 78 low 34231 hold high 16 hold low 42, full scale 61; same-clock events: back-to-back ticks 17323, tick with pulse 1928, reset in division 9, done in timeout 0
 $finish called at time : 4000020 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/equivalence/tb_encoder_speed_hybrid_equivalence.sv" Line 632
-run: Time (s): cpu = 00:00:00.01 ; elapsed = 00:00:09 . Memory (MB): peak = 1333.617 ; gain = 0.000 ; free physical = 1113 ; free virtual = 37990
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:13 . Memory (MB): peak = 1333.617 ; gain = 0.000 ; free physical = 3128 ; free virtual = 36174
 exit
-INFO: [Common 17-206] Exiting xsim at Tue Dec  8 22:30:38 2026...
+INFO: xsimkernel Simulation Memory Usage: 272684 KB (Peak: 321048 KB), Simulation CPU Usage: 14400 ms
+INFO: [Common 17-206] Exiting xsim at Wed Dec  9 04:29:05 2026...

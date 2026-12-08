@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-08T13:30:38+00:00",
+  "timestamp_utc": "2026-12-08T19:29:05+00:00",
   "tool": "Vivado/XSim 2024.2 (xvlog -sv, xvhdl --2008, xelab without --relax)",
   "status": "PASS",
   "note": "Simulation only, outside the gate; no synthesis, implementation, or hardware measurements.",
@@ -46,7 +46,7 @@
     "tb_encoder_quadrature_equivalence": "TEST PASS tb_encoder_quadrature_equivalence: SV, Verilog reference and VHDL equal signal by signal in 3 settings (timeout 100, 246 and default 20000000 clocks) at 400002 checks (before reset, every clock of 400000 cycles); forward 33720, backward 26169, illegal 80879 (4500 at count 65535), presets 2604, resets 35, timeouts 140 / 29, overflows 596; same-clock events: preset in move 550, clear in illegal 172, clear in overflow 18, clear while stalled 183, reset in move 4",
     "tb_unsigned_divider": "TEST PASS tb_unsigned_divider reset, 32-clock timing, divide by zero, boundaries, encoder numerator over 10 periods, start during busy (first, middle, last clock), start held, reset at bits 0/15/31, 8-bit and 2-bit exhaustive, 64-bit boundaries and 500 random, 3000 random 32-bit; divisions width 32 3067, width 8 65536, width 2 19, width 64 508 (divide by zero 108 / 256 / 4 / 9)",
     "tb_unsigned_divider_equivalence": "TEST PASS tb_unsigned_divider_equivalence: SV, Verilog reference and VHDL equal signal by signal in 4 widths (8, 2, 64, default 32) at 400002 checks (before reset, every clock of 400000 cycles); 376 resets; starts 46851 / 141729 / 7175 / 13730, divide by zero 6031 / 39753 / 933 / 1786, done 46549 / 141554 / 6806 / 13370, ignored starts 279527 / 184649 / 319203, back-to-back 39566 / 127772 / 5577, resets during division 302 / 175 / 368",
-    "tb_encoder_speed_hybrid": "TEST PASS tb_encoder_speed_hybrid reset and constants, pulse timing, no period value, first division at pulse + 35, steady low speed, quarter filter up 7 down 6, reciprocal clamp, high speed, hysteresis, timeout at clock 10000 and restart, back-to-back ticks, pulse on tick edge, reset during division, division end in the timeout clock (timeout 34: period 34 gives 0, period 33 gives 2344); speed checks 102 low 77 high 15 hold high 2 hold low 2 zero 6 full scale 2",
+    "tb_encoder_speed_hybrid": "TEST PASS tb_encoder_speed_hybrid TC1-TC14 (reset and constants, pulse timing, no period value, first division at pulse + 35, steady low speed, quarter filter up and down, reciprocal clamp, high speed, hysteresis, timeout at clock 10000 and restart, back-to-back ticks, pulse on tick edge, reset during division, division end in the timeout clock) and SVA A1-A7; speed checks 102, pulses 575",
     "tb_encoder_speed_hybrid_equivalence": "TEST PASS tb_encoder_speed_hybrid_equivalence: SV, Verilog reference and VHDL equal signal by signal in 4 settings (fast, timeout 34, numerator wrap, default) at 400002 checks (before reset, every clock of 400000 cycles); 25 resets; fast: pulses 16305, divisions 3514 (skipped 12766, done 3504), filter up 2501 down 315, clamps 3069, timeouts 5, picks zero 5981 high 65 low 29526 hold high 7 hold low 19, full scale 60; same-clock events: back-to-back ticks 17323, tick with pulse 1928, reset in division 9, done in timeout 0 | timeout 34: pulses 16305, divisions 3514 (skipped 12766, done 3504), filter up 1875 down 593, clamps 1028, timeouts 38, picks zero 26719 high 282 low 8533 hold high 11 hold low 53, full scale 242; same-clock events: back-to-back ticks 17323, tick with pulse 1928, reset in division 9, done in timeout 705 | numerator wrap: pulses 16305, divisions 3514 (skipped 12766, done 3504), filter up 2456 down 476, clamps 2603, timeouts 0, picks zero 1231 high 78 low 34231 hold high 16 hold low 42, full scale 61; same-clock events: back-to-back ticks 17323, tick with pulse 1928, reset in division 9, done in timeout 0"
   },
   "source_sha256": {
@@ -128,7 +128,7 @@
     "fourier/tb/equivalence/tb_encoder_quadrature_equivalence.sv": "ecd86b42de163b89f5e9b9a282b686cb708c93199dfdccce3b110a3d628ba509",
     "fourier/tb/unit/tb_unsigned_divider.sv": "788ac2a522164339276af10c6d1e131fa22ca61e99122dbcec4ef6b94492bd5e",
     "fourier/tb/equivalence/tb_unsigned_divider_equivalence.sv": "25cc2d43608c11fe0c7cb4db470d57c2a892728b6cd6dedcede26e853b4379dd",
-    "fourier/tb/unit/tb_encoder_speed_hybrid.sv": "61ef49d09935e7f3d0406fbda21b61fab5c986f577cc7404d3eb791a3b9b28f6",
+    "fourier/tb/unit/tb_encoder_speed_hybrid.sv": "2734b46c9e76a63302d8fdb7369a42302d37e3dbb71336d7657084c27e67cc14",
     "fourier/tb/equivalence/tb_encoder_speed_hybrid_equivalence.sv": "9d04fada7ab33a06b9eef8e401574bec59409c9e4e3e8d6b1a9a1b3ae077304c",
     "data/bias.mem": "83cab0f6ce8038275eac453dc7f9ee744d60e6159bf4d0f41827a49003ca1bc0",
     "data/class.mem": "c2733cfad7a103e12fcc6e9e59145120c138c1120a45b913ad4e061f3b67b430",

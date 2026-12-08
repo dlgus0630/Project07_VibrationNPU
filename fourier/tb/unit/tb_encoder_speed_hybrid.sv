@@ -1,653 +1,987 @@
 //------------------------------------------------------------
-// TB: tb_encoder_speed_hybrid (단위 시험, DUT : fourier/rtl/motor/encoder_speed_hybrid.sv)
-// TB용 parameter : CLK_HZ 100 kHz, SAMPLE_HZ 100, COUNTS_FULL_SCALE 18, 문턱 14·10, TIMEOUT_MS 100
-//   → 분자 227,555(펄스 주기 P클럭이면 저속 값 227,555 / P), 역수 932,068, 시간 초과 10,000클럭.
-// 시험마다 펄스를 받을 상승 에지와 tick을 받을 상승 에지를 먼저 정하고(add_pulse, expect_tick),
-//   run_schedule이 매 하강 에지에 입력을 넣으며 pulse, speed_valid, speed를 확인한다.
-//   A는 펄스 에지 3클럭 전 하강 에지에 한 클럭 올린다(2단 동기화 뒤 상승 에지 판정, pulse는 그 앞 한 클럭).
-//   tick은 그 에지 1클럭 전 하강 에지에 한 클럭 1이고, 다음 에지 뒤에 speed_valid가 한 클럭 1이다.
-// 기대값은 TB가 따로 계산한다 : 창 펄스 수는 정한 펄스 에지를 센다(tick 에지의 펄스 포함).
-//   창 값 = 펄스 수 × 932,068 >> 12 (18 이상이면 4096), 저속 값 = min(227,555 / P, 4096)과 1/4 필터.
-//   저속 값은 나눗셈을 시작한 펄스 에지 + 34(시작 1, 몫 32, 반영 1)에 바뀌고, 그 다음 tick 에지부터 보인다.
-// TC1 리셋 : 출력 0, 상수(TB 설정, parameter 기본값)
-// TC2 펄스 : A를 올린 뒤 둘째 에지 뒤 한 클럭, 높게 유지해도 한 번, 내릴 때는 없음
-// TC3 저속 값 없음 : 펄스 없음·펄스 하나면 speed 0 (첫 펄스는 나눗셈 안 함)
-// TC4 첫 나눗셈 반영 경계 : 둘째 펄스 + 34 에지의 tick은 0, + 35는 227,555 / 200
-// TC5 저속 안정 : 주기 200, 창 1,000클럭(펄스 5개) → 1,137
-// TC6 1/4 필터 : 주기 200 → 150(올라감) → 400(내려감), 펄스마다 tick
-// TC7 역수 4096 제한 : 주기 56 → 4,063, 55 → 4,096, 20(나눗셈 중 펄스는 건너뜀) → 4,096
-// TC8 고속 : 주기 60 창 펄스 17·15개, 주기 50 창 펄스 17·18·20개 (18 이상 4096)
-// TC9 선택 유지 : 주기 60, 창 펄스 16 → 12(고속 유지) → 8 → 12(저속 유지) → 14 → 11 → 10 → 13
-// TC10 시간 초과 : 마지막 펄스 + 9,999 에지의 tick은 값, + 10,000은 0. 그 뒤 첫 나눗셈은 필터 없이 반영
-// TC11 연속 tick : 두 클럭 연속이면 둘째의 2단계 없음(창은 둘째에서 다시 시작), 매 클럭 tick이면 한 클럭 건너 speed_valid
-// TC12 같은 클럭 : tick 에지의 펄스는 그 창에 들어가고 다음 창에는 없음
-// TC13 나눗셈 중 리셋 : 나눗셈 결과가 나오지 않음, 리셋 뒤 첫 펄스는 나눗셈 안 함
-// TC14 나눗셈 끝과 시간 초과가 같은 클럭 : 시간 초과 34클럭 설정(dut_tight, CLK_HZ 34 kHz, 분자 77,368)에
-//      같은 입력을 넣는다. 주기 34면 나눗셈이 끝나는 클럭마다 시간 초과라 시간 초과가 이겨 0,
-//      주기 33이면 시간 초과가 없어 77,368 / 33 = 2,344 (dut는 두 주기 모두 4096)
-// SVA A1 speed_valid 한 클럭, A2 speed는 speed_valid·리셋에서만 바뀜, A3 speed ≤ 4096, A4 pulse 한 클럭,
-//     A5 연속이 아닌 tick 2클럭 뒤 speed_valid, A6 speed_valid는 tick 2클럭 뒤에만, A7 리셋 값
-// 원래 시험 : 속도 엔코더 단독 시험은 없었다. 최상위 시험(fourier/tb_vhdl/tb_motor_equivalence.sv)의
-//             속도 경로 검사는 최상위를 옮길 때 대응한다(docs/tb_migration_map.md).
-// 시험하지 않은 것 : 2^32클럭이 걸리는 카운터 포화와 측정 주기 넘침(Verilog 참조와 같은 동작, RTL 머리말 참고).
+// encoder_speed_hybrid 모듈 단독 TB
 //------------------------------------------------------------
-`timescale 1ns/1ps
+// DUT  : fourier/rtl/motor/encoder_speed_hybrid.sv
+// 확인 : TC1 리셋 → 출력 0, 상수(TB 설정, parameter 기본값, 시간 초과 34클럭 설정)
+//        TC2 A 상승 → 두 클럭 뒤 pulse 한 클럭, A를 높게 유지하거나 내릴 때는 없음
+//        TC3 펄스 없음·하나 → speed 0 (첫 펄스는 나눗셈 안 함)
+//        TC4 둘째 펄스 + 34 에지 tick → 0, + 35 에지 tick → 227,555 / 200 = 1,137
+//        TC5 주기 200, tick 간격 1,000 → 1,137 유지
+//        TC6 주기 200 → 150 → 400 → 1/4 필터로 오르고 내림
+//        TC7 주기 56 → 4,063, 주기 55·20 → 4,096 (역수 4096 제한, 나눗셈 중 펄스는 건너뜀)
+//        TC8 창 펄스 14개 이상 → 창 값, 18개 이상 → 4,096
+//        TC9 창 펄스 11 ~ 13개 → 직전 선택(고속·저속) 유지
+//        TC10 마지막 펄스 + 9,999 에지 tick → 값, + 10,000 → 0, 다시 시작한 첫 값은 필터 없음
+//        TC11 tick 연속 두 클럭 → 둘째 tick은 speed_valid 없음, 매 클럭 tick → 한 클럭 건너 speed_valid
+//        TC12 tick 에지의 펄스 → 그 창에 들어가고 다음 창에는 없음
+//        TC13 나눗셈 중 리셋 → 결과 버림, 리셋 뒤 첫 펄스는 나눗셈 안 함
+//        TC14 나눗셈 끝과 시간 초과가 같은 클럭 → 시간 초과가 이겨 0 (dut_tight)
+//        A1 ~ A7 (SVA, 매 클럭) speed_valid·pulse 한 클럭, speed는 speed_valid 때만 바뀜, 4096 이하,
+//                tick 2클럭 뒤 speed_valid, speed_valid는 tick 2클럭 뒤에만, 리셋 다음 클럭 출력 0
+// 근거 : RTL 머리말의 속도 추정 동작(저속 = 분자 / 펄스 주기, 고속 = 창 펄스 수 × 4096 / 18, 문턱 14·10,
+//        1/4 필터, 시간 초과)과 reference/verilog_2026-09/rtl/encoder_speed_hybrid.v의 클럭 단위 동작
+//        시험하지 않은 것 : 2^32클럭이 걸리는 카운터 포화와 측정 주기 넘침
+//------------------------------------------------------------
+
+// TB는 실제 핀이 없으므로 포트 없이 선언
 module tb_encoder_speed_hybrid;
-    import constants_pkg::*;
-    import encoder_pkg::*;
 
-    localparam realtime     CLK_HALF      = 5ns;
-    localparam int unsigned TB_CLK_HZ     = 100_000;
-    localparam int unsigned TB_SAMPLE_HZ  = 100;
-    localparam int unsigned TB_FULL_SCALE = 18;
-    localparam int unsigned TB_HIGH_COUNT = 14;
-    localparam int unsigned TB_LOW_COUNT  = 10;
-    localparam int unsigned TB_TIMEOUT_MS = 100;
+   timeunit 1ns;
+   timeprecision 1ps;
 
-    // 설계 함수와 따로 TB에서 계산한 상수
-    localparam int unsigned NUMERATOR              = 227_555;       // 4096 × 100,000 / (18 × 100), 버림
-    localparam int unsigned RECIPROCAL             = 932_068;       // (2^24 + 18 / 2) / 18, 버림
-    localparam int unsigned TIMEOUT_CLOCKS         = 10_000;        // (100,000 / 1000) × 100
-    localparam int unsigned DEFAULT_NUMERATOR      = 227_555_555;   // 4096 × 100,000,000 / (18 × 100), 버림
-    localparam int unsigned DEFAULT_RECIPROCAL     = 932_068;
-    localparam int unsigned DEFAULT_TIMEOUT_CLOCKS = 10_000_000;    // (100,000,000 / 1000) × 100
-    localparam int unsigned TIGHT_CLK_HZ           = 34_000;        // dut_tight : 시간 초과가 나눗셈 시간과 같다
-    localparam int unsigned TIGHT_TIMEOUT_MS       = 1;
-    localparam int unsigned TIGHT_NUMERATOR        = 77_368;        // 4096 × 34,000 / (18 × 100) = 77,368.9
-    localparam int unsigned TIGHT_TIMEOUT_CLOCKS   = 34;            // (34,000 / 1000) × 1
+   import encoder_pkg::*;
 
-    localparam int unsigned FULL_SPEED    = 4096;
-    localparam int unsigned DIVIDE_CLOCKS = 34;   // 나눗셈을 시작한 펄스 에지부터 저속 값이 바뀌는 에지까지
-    localparam int unsigned PULSE_DELAY   = 3;    // A를 올린 하강 에지부터 펄스를 받는 상승 에지까지
-    localparam int unsigned RESET_CYCLES  = 3;
+   //---------------------------------------------------------
+   // 시간 상수
+   //---------------------------------------------------------
+   // CLK : 10 ns. DUT 계산은 parameter CLK_HZ를 따르고 이 주기는 시뮬레이션 시간에만 쓴다.
+   localparam realtime CLK_P = 10ns;
 
-    // TC9 창 길이 (주기 60이라 펄스 수 = 길이 / 60)
-    localparam int unsigned HOLD_WINDOWS[8] = '{960, 720, 480, 720, 840, 660, 600, 780};
+   //---------------------------------------------------------
+   // 시험 상수
+   //---------------------------------------------------------
+   // DUT parameter (TB 설정) : 100 kHz 클럭, 100 Hz tick, 창 펄스 18개 = 4096, 문턱 14·10, 시간 초과 100 ms
+   localparam int unsigned TB_CLK_HZ     = 100_000;
+   localparam int unsigned TB_SAMPLE_HZ  = 100;
+   localparam int unsigned TB_FULL_SCALE = 18;
+   localparam int unsigned TB_HIGH_COUNT = 14;
+   localparam int unsigned TB_LOW_COUNT  = 10;
+   localparam int unsigned TB_TIMEOUT_MS = 100;
 
-    logic               clk         = 1'b0;
-    logic               rst         = 1'b1;
-    logic               sample_tick = 1'b0;
-    logic               encoder_a   = 1'b0;
-    logic [SPEED_W-1:0] speed;
-    logic               pulse;
-    logic               speed_valid;
-    logic [SPEED_W-1:0] speed_tight;      // dut_tight 출력 (TC14에서 본다)
+   // dut_tight parameter (TC14) : 34 kHz 클럭, 시간 초과 1 ms = 34클럭 = 나눗셈 시간
+   localparam int unsigned TIGHT_CLK_HZ     = 34_000;
+   localparam int unsigned TIGHT_TIMEOUT_MS = 1;
 
-    // 일정과 기대값
-    int unsigned clock         = 0;      // 지난 상승 에지 번호 (하강 에지에서 읽는다)
-    bit          pulse_edges[int unsigned];      // 펄스를 받는 상승 에지
-    bit          tick_edges[int unsigned];       // tick을 받는 상승 에지
-    int unsigned tick_expect[int unsigned];      // 2단계가 있는 tick 에지 → 기대 속도
-    int unsigned tight_expect[int unsigned];     // tick 에지 → dut_tight의 기대 속도 (TC14)
-    int unsigned window_start  = 0;      // 이번 창이 시작된 에지 (이 에지 뒤의 펄스부터 센다)
-    logic        exp_high_mode = 1'b0;   // 직전 선택이 고속
+   // 설계 함수와 따로 손으로 계산한 상수 (TC1에서 DUT 값과 비교)
+   //   저속 값 = 분자 / 펄스 주기 P (4096에서 자름), 창 값 = 창 펄스 수 × 역수 >> 12 (18개 이상이면 4096)
+   localparam int unsigned NUMERATOR              = 227_555;       // 4096 × 100,000 / (18 × 100), 버림
+   localparam int unsigned RECIPROCAL             = 932_068;       // (2^24 + 18 / 2) / 18, 버림
+   localparam int unsigned TIMEOUT_CLOCKS         = 10_000;        // (100,000 / 1000) × 100
+   localparam int unsigned DEFAULT_NUMERATOR      = 227_555_555;   // 4096 × 100,000,000 / (18 × 100), 버림
+   localparam int unsigned DEFAULT_RECIPROCAL     = 932_068;
+   localparam int unsigned DEFAULT_TIMEOUT_CLOCKS = 10_000_000;    // (100,000,000 / 1000) × 100
+   localparam int unsigned TIGHT_NUMERATOR        = 77_368;        // 4096 × 34,000 / (18 × 100) = 77,368.9
+   localparam int unsigned TIGHT_TIMEOUT_CLOCKS   = 34;            // (34,000 / 1000) × 1
 
-    // SVA 보조 신호와 실행 횟수
-    logic        out_of_reset       = 1'b0;
-    int unsigned speed_checks       = 0;
-    int unsigned low_picks          = 0;
-    int unsigned high_picks         = 0;
-    int unsigned hold_high          = 0;
-    int unsigned hold_low           = 0;
-    int unsigned zero_picks         = 0;
-    int unsigned full_scale_windows = 0;
-    int unsigned filter_up          = 0;
-    int unsigned filter_down        = 0;
+   // 타이밍 기준 : TC 주석의 에지 번호는 리셋을 푼 하강 에지를 0으로 센 상승 에지 번호다.
+   //   하강 에지 k = 상승 에지 k 바로 뒤의 하강 에지. 입력은 하강 에지에서 바꾸고 출력도 하강 에지에서 읽는다.
+   //   펄스 : 하강 에지 k에 A를 올려 한 클럭 유지 → 하강 에지 k + 2에 pulse '1', 창에 세는 펄스 에지는 k + 3
+   //          리셋 뒤 첫 A는 하강 에지 7에 올린다 (첫 펄스 에지 10)
+   //   tick : 하강 에지 n에 올려 한 클럭 유지 → 에지 n + 1에 받음 → 하강 에지 n + 2에 speed_valid '1'과 새 speed
+   //   기다림 계산 : 리셋을 푼 뒤 T − 1클럭 기다려 send_tick → tick 에지 T
+   //                 send_pulse 뒤 N클럭 기다려 send_tick → tick 에지 = 펄스 에지 + N
+   //                 tick 확인(tick 에지 + 1) 뒤 G − 2클럭 기다려 send_tick → 다음 tick 에지 = 앞 tick 에지 + G
+   //   저속 값 : 나눗셈을 시작한 펄스 에지 + 34에 바뀌고, 펄스 에지 + 35 이후 tick부터 보인다
+   //   창 : 앞 tick 에지 뒤 ~ 이번 tick 에지까지의 펄스 에지 수 (tick 에지의 펄스 포함)
+   //   시간 초과 : 마지막 펄스 에지 + 10,000 이후 tick의 저속 값은 0
 
-    encoder_speed_hybrid #(
-        .CLK_HZ               (TB_CLK_HZ),
-        .SAMPLE_HZ            (TB_SAMPLE_HZ),
-        .COUNTS_FULL_SCALE    (TB_FULL_SCALE),
-        .HIGH_COUNT_THRESHOLD (TB_HIGH_COUNT),
-        .LOW_COUNT_THRESHOLD  (TB_LOW_COUNT),
-        .TIMEOUT_MS           (TB_TIMEOUT_MS)
-    ) dut (
-        .clk         (clk),
-        .rst         (rst),
-        .sample_tick (sample_tick),
-        .encoder_a   (encoder_a),
-        .speed       (speed),
-        .pulse       (pulse),
-        .speed_valid (speed_valid)
-    );
+   //---------------------------------------------------------
+   // DUT 연결용 신호
+   //---------------------------------------------------------
+   // 넣는 선 (TB → DUT 입력)
+   logic               clk         = 1'b0;   // 클럭
+   logic               rst         = 1'b1;   // 동기 리셋 (active high : '1' = 리셋)
+   logic               sample_tick = 1'b0;   // 속도 갱신 tick (한 클럭 '1')
+   logic               encoder_a   = 1'b0;   // 엔코더 A 채널
 
-    // parameter 기본값 확인용 (출력은 보지 않는다)
-    encoder_speed_hybrid dut_default (
-        .clk         (clk),
-        .rst         (rst),
-        .sample_tick (sample_tick),
-        .encoder_a   (encoder_a),
-        .speed       (),
-        .pulse       (),
-        .speed_valid ()
-    );
+   // 읽는 선 (DUT 출력 → TB), 값은 DUT가 정함
+   logic [SPEED_W-1:0] speed;                // 속도 (0 ~ 4096)
+   logic               pulse;                // A 상승 펄스 (한 클럭)
+   logic               speed_valid;          // speed를 바꾼 클럭 (한 클럭)
+   logic [SPEED_W-1:0] speed_tight;          // dut_tight의 속도 (TC14)
 
-    // 시간 초과 34클럭 설정 (TC14에서 speed만 본다)
-    encoder_speed_hybrid #(
-        .CLK_HZ               (TIGHT_CLK_HZ),
-        .SAMPLE_HZ            (TB_SAMPLE_HZ),
-        .COUNTS_FULL_SCALE    (TB_FULL_SCALE),
-        .HIGH_COUNT_THRESHOLD (TB_HIGH_COUNT),
-        .LOW_COUNT_THRESHOLD  (TB_LOW_COUNT),
-        .TIMEOUT_MS           (TIGHT_TIMEOUT_MS)
-    ) dut_tight (
-        .clk         (clk),
-        .rst         (rst),
-        .sample_tick (sample_tick),
-        .encoder_a   (encoder_a),
-        .speed       (speed_tight),
-        .pulse       (),
-        .speed_valid ()
-    );
+   //---------------------------------------------------------
+   // 판정·감시용 변수
+   //---------------------------------------------------------
+   int unsigned error_count  = 0;            // FAIL 수 (TC와 SVA 모두)
+   int unsigned pulse_count  = 0;            // 이번 TC의 pulse 수 (reset_dut에서 0)
+   int unsigned valid_count  = 0;            // 이번 TC의 speed_valid 수 (reset_dut에서 0)
+   int unsigned pulse_total  = 0;            // 전체 pulse 수 (결과 출력)
+   int unsigned valid_total  = 0;            // 전체 speed_valid 수 = 확인한 speed 수 (결과 출력)
+   logic        out_of_reset = 1'b0;         // SVA 시작 (TC1 첫 리셋 뒤 '1')
 
-    always begin : clock_gen_proc
-        #CLK_HALF clk = ~clk;
-    end
 
-    always @(posedge clk) begin : clock_count_proc
-        clock <= clock + 1;
-    end
+   //---------------------------------------------------------
+   // DUT 인스턴스
+   // 왼쪽 = encoder_speed_hybrid 포트, 오른쪽 = TB 신호
+   //---------------------------------------------------------
+   // dut : TB 설정. TC1 ~ TC14에서 출력을 모두 본다.
+   encoder_speed_hybrid #(
+      .CLK_HZ               (TB_CLK_HZ),
+      .SAMPLE_HZ            (TB_SAMPLE_HZ),
+      .COUNTS_FULL_SCALE    (TB_FULL_SCALE),
+      .HIGH_COUNT_THRESHOLD (TB_HIGH_COUNT),
+      .LOW_COUNT_THRESHOLD  (TB_LOW_COUNT),
+      .TIMEOUT_MS           (TB_TIMEOUT_MS)
+   ) dut (
+      .clk         (clk),
+      .rst         (rst),
+      .sample_tick (sample_tick),
+      .encoder_a   (encoder_a),
+      .speed       (speed),
+      .pulse       (pulse),
+      .speed_valid (speed_valid)
+   );
 
-    task automatic fail(input string message);
-        $display("TEST FAIL tb_encoder_speed_hybrid %s at %0t ps", message, $realtime);
-        $finish;
-    endtask
+   // dut_default : parameter 기본값. TC1에서 상수만 본다.
+   encoder_speed_hybrid dut_default (
+      .clk         (clk),
+      .rst         (rst),
+      .sample_tick (sample_tick),
+      .encoder_a   (encoder_a),
+      .speed       (),
+      .pulse       (),
+      .speed_valid ()
+   );
 
-    task automatic wait_clocks(input int unsigned clocks);
-        repeat (clocks) @(negedge clk);
-    endtask
+   // dut_tight : 시간 초과 34클럭 설정. TC14에서 speed만 본다.
+   encoder_speed_hybrid #(
+      .CLK_HZ               (TIGHT_CLK_HZ),
+      .SAMPLE_HZ            (TB_SAMPLE_HZ),
+      .COUNTS_FULL_SCALE    (TB_FULL_SCALE),
+      .HIGH_COUNT_THRESHOLD (TB_HIGH_COUNT),
+      .LOW_COUNT_THRESHOLD  (TB_LOW_COUNT),
+      .TIMEOUT_MS           (TIGHT_TIMEOUT_MS)
+   ) dut_tight (
+      .clk         (clk),
+      .rst         (rst),
+      .sample_tick (sample_tick),
+      .encoder_a   (encoder_a),
+      .speed       (speed_tight),
+      .pulse       (),
+      .speed_valid ()
+   );
 
-    // 창 값 : 펄스 수 × 4096 / 18 (역수 곱, 버림), 18 이상이면 4096
-    function automatic int unsigned window_speed(input int unsigned count);
-        if (count >= TB_FULL_SCALE) return FULL_SPEED;
-        return (count * RECIPROCAL) >> 12;
-    endfunction
 
-    // 저속 경로 나눗셈 값 : 분자 / 주기, 4096에서 자름
-    function automatic int unsigned reciprocal_speed(input int unsigned period);
-        if (NUMERATOR / period >= FULL_SPEED) return FULL_SPEED;
-        return NUMERATOR / period;
-    endfunction
+   //---------------------------------------------------------
+   // 클럭 생성 : 지금 '0', 반 주기 뒤 '1', 반 주기 대기 후 반복
+   //---------------------------------------------------------
+   always begin : clock_gen_proc
+      clk = 1'b0;
+      #(CLK_P/2);
+      clk = 1'b1;
+      #(CLK_P/2);
+   end
 
-    // 1/4 필터 : 지난 값에서 차이의 1/4(반올림)만큼 새 값 쪽으로
-    function automatic int unsigned filtered(input int unsigned previous, input int unsigned target);
-        if (target >= previous) return previous + ((target - previous + 2) >> 2);
-        return previous - ((previous - target + 2) >> 2);
-    endfunction
 
-    // 창 (from, to]에 받는 펄스 수
-    function automatic int unsigned count_pulses(input int unsigned from_edge, input int unsigned to_edge);
-        int unsigned count;
-        count = 0;
-        foreach (pulse_edges[edge_index]) begin
-            if (edge_index > from_edge && edge_index <= to_edge) count++;
-        end
-        return count;
-    endfunction
+   //---------------------------------------------------------
+   // 공통 task
+   //---------------------------------------------------------
+   // 리셋 : 입력을 '0'으로 두고 rst를 3클럭 '1'로 한 뒤 하강 에지에서 푼다 (이 하강 에지가 에지 번호 0).
+   //        이번 TC의 감시 카운터도 0으로 한다.
+   task automatic reset_dut();
+      encoder_a   = 1'b0;
+      sample_tick = 1'b0;
+      rst         = 1'b1;
+      repeat (3) @(negedge clk);
+      rst         = 1'b0;
+      pulse_count = 0;
+      valid_count = 0;
+   endtask
 
-    // 선택 : 저속 값이 없거나 시간 초과면 0, 펄스 수로 고속·저속, 그 사이는 직전 선택 유지
-    task automatic select_speed(input  int unsigned count,
-                                input  logic        period_ok,
-                                input  int unsigned period_value,
-                                output int unsigned value);
-        if (!period_ok) begin
-            value         = 0;
-            exp_high_mode = 1'b0;
-            zero_picks++;
-        end else if (count >= TB_HIGH_COUNT) begin
-            value         = window_speed(count);
-            exp_high_mode = 1'b1;
-            high_picks++;
-            if (count >= TB_FULL_SCALE) full_scale_windows++;
-        end else if (count <= TB_LOW_COUNT) begin
-            value         = period_value;
-            exp_high_mode = 1'b0;
-            low_picks++;
-        end else if (exp_high_mode) begin
-            value = window_speed(count);
-            hold_high++;
-        end else begin
-            value = period_value;
-            hold_low++;
-        end
-    endtask
+   // 펄스 하나 : 지금 하강 에지에 A를 올려 한 클럭 유지하고, 두 클럭 뒤 하강 에지에 pulse '1'인지 확인한다.
+   //             두 클럭을 쓰고 펄스 에지 바로 앞 하강 에지에 돌아온다.
+   task automatic send_pulse(input string tc);
+      encoder_a = 1'b1;
+      @(negedge clk);
+      encoder_a = 1'b0;
+      @(negedge clk);
+      assert (pulse === 1'b1) else begin $error("%s FAIL : no pulse two clocks after A rose", tc); error_count++; end
+   endtask
 
-    task automatic add_pulse(input int unsigned edge_index);
-        pulse_edges[edge_index] = 1'b1;
-    endtask
+   // 펄스 열 : 앞 펄스의 A 상승에서 period 클럭마다 펄스 하나씩 count번 (send_pulse 바로 뒤에 부른다)
+   task automatic send_pulses(input string tc, input int unsigned period, input int unsigned count);
+      repeat (count) begin
+         repeat (period - 2) @(negedge clk);
+         send_pulse(tc);
+      end
+   endtask
 
-    task automatic add_pulse_train(input int unsigned first_edge, input int unsigned gap, input int unsigned count);
-        for (int unsigned i = 0; i < count; i++) add_pulse(first_edge + i * gap);
-    endtask
+   // tick 하나 : 지금 하강 에지에 tick을 올려 한 클럭 유지한다. tick 에지 바로 뒤 하강 에지에 돌아온다.
+   task automatic send_tick();
+      sample_tick = 1'b1;
+      @(negedge clk);
+      sample_tick = 1'b0;
+   endtask
 
-    // 2단계가 있는 tick. period_ok는 tick 에지 직전에 저속 값이 있고 시간 초과가 아닌지, period_value는 그 저속 값.
-    task automatic expect_tick(input int unsigned edge_index, input logic period_ok, input int unsigned period_value);
-        int unsigned count;
-        int unsigned value;
-        count = count_pulses(window_start, edge_index);
-        select_speed(count, period_ok, period_value, value);
-        tick_edges[edge_index]  = 1'b1;
-        tick_expect[edge_index] = value;
-        window_start            = edge_index;
-    endtask
 
-    // 2단계가 없는 tick (바로 앞 클럭에도 tick). 창만 다시 시작한다.
-    task automatic add_skipped_tick(input int unsigned edge_index);
-        tick_edges[edge_index] = 1'b1;
-        window_start           = edge_index;
-    endtask
+   //---------------------------------------------------------
+   // 연속 감시 : 개수 세기와 SVA
+   // 입력은 하강 에지에서 바꾸고 감시는 상승 에지에서 한다. 상승 에지에서 읽는 출력은 그 에지 전 값이고
+   // (DUT 레지스터는 NBA 영역에서 바뀜) 카운터는 TC 끝 하강 에지에서 읽으므로 경합이 없다.
+   // 그래서 마지막 speed_valid는 다음 상승 에지에 세어지고, TC 끝에서 한 클럭 기다린 뒤 개수를 확인한다.
+   //---------------------------------------------------------
+   always @(posedge clk) begin : count_proc
+      if (!rst && pulse === 1'b1) begin
+         pulse_count++;
+         pulse_total++;
+      end
+      if (!rst && speed_valid === 1'b1) begin
+         valid_count++;
+         valid_total++;
+      end
+   end
 
-    // 리셋 뒤 출력 0
-    task automatic check_idle(input string label);
-        if (speed !== '0)          fail($sformatf("%s speed %0d expected 0", label, speed));
-        if (speed_valid !== 1'b0)  fail($sformatf("%s speed_valid %0b expected 0", label, speed_valid));
-        if (pulse !== 1'b0)        fail($sformatf("%s pulse %0b expected 0", label, pulse));
-    endtask
+   // A1 speed_valid는 한 클럭이다.
+   a1_valid_one_clock : assert property (@(posedge clk) disable iff (!out_of_reset)
+      speed_valid |=> !speed_valid)
+      else begin $error("A1 FAIL : speed_valid longer than one clock"); error_count++; end
 
-    // 일정을 비우고 리셋한다. 리셋을 푼 하강 에지 다음 에지부터 창에 센다.
-    task automatic apply_reset(input int unsigned cycles, input string label);
-        pulse_edges.delete();
-        tick_edges.delete();
-        tick_expect.delete();
-        tight_expect.delete();
-        encoder_a   = 1'b0;
-        sample_tick = 1'b0;
-        rst         = 1'b1;
-        wait_clocks(cycles);
-        rst           = 1'b0;
-        window_start  = clock;
-        exp_high_mode = 1'b0;
-        check_idle(label);
-    endtask
+   // A2 speed는 speed_valid 클럭이나 리셋 뒤에만 바뀐다.
+   a2_speed_hold : assert property (@(posedge clk) disable iff (!out_of_reset)
+      $changed(speed) |-> speed_valid || $past(rst))
+      else begin $error("A2 FAIL : speed changed without speed_valid"); error_count++; end
 
-    // 정한 펄스·tick을 넣으며 매 하강 에지에 pulse, speed_valid, speed를 확인한다. last_edge 뒤 하강 에지까지 돈다.
-    task automatic run_schedule(input string label, input int unsigned last_edge);
-        logic [SPEED_W-1:0] held_speed;
-        held_speed = speed;
-        while (clock < last_edge) begin
+   // A3 speed는 4096 이하다.
+   a3_speed_range : assert property (@(posedge clk) disable iff (!out_of_reset)
+      speed <= 4096)
+      else begin $error("A3 FAIL : speed above 4096"); error_count++; end
+
+   // A4 pulse는 한 클럭이다.
+   a4_pulse_one_clock : assert property (@(posedge clk) disable iff (!out_of_reset)
+      pulse |=> !pulse)
+      else begin $error("A4 FAIL : pulse longer than one clock"); error_count++; end
+
+   // A5 앞 클럭에 tick이 없던 tick은 2클럭 뒤 speed_valid다 (사이에 리셋이 없으면).
+   a5_valid_after_tick : assert property (@(posedge clk) disable iff (!out_of_reset)
+      !rst && sample_tick && !$past(sample_tick) ##1 !rst |-> ##1 speed_valid)
+      else begin $error("A5 FAIL : no speed_valid two clocks after tick"); error_count++; end
+
+   // A6 speed_valid는 tick 2클럭 뒤에만 '1'이다.
+   a6_valid_cause : assert property (@(posedge clk) disable iff (!out_of_reset)
+      speed_valid |-> $past(sample_tick, 2))
+      else begin $error("A6 FAIL : speed_valid without tick"); error_count++; end
+
+   // A7 리셋 다음 클럭 출력은 0이다.
+   a7_reset_values : assert property (@(posedge clk) disable iff (!out_of_reset)
+      rst |=> speed == 0 && speed_valid == 1'b0 && pulse == 1'b0)
+      else begin $error("A7 FAIL : outputs not 0 after reset"); error_count++; end
+
+
+   //---------------------------------------------------------
+   // 자극 + 자동 판정 (위에서 아래로 한 번만 실행)
+   // assert : 조건이 틀릴 때만 $error 메시지 출력과 error_count 증가, 시험은 끝까지 계속한다
+   // $error 문자열은 영어로, 주석은 한글
+   //---------------------------------------------------------
+   initial begin : stim_proc
+
+      // TC1-1 : 리셋 → speed 0, speed_valid '0', pulse '0' (리셋을 푼 직후와 5클럭 뒤)
+      reset_dut();
+      out_of_reset = 1'b1;
+      assert (speed === 0) else begin $error("TC1 FAIL : speed %0d after reset, expected 0", speed); error_count++; end
+      assert (speed_valid === 1'b0) else begin $error("TC1 FAIL : speed_valid after reset"); error_count++; end
+      assert (pulse === 1'b0) else begin $error("TC1 FAIL : pulse after reset"); error_count++; end
+      repeat (5) @(negedge clk);
+      assert (speed === 0) else begin $error("TC1 FAIL : speed %0d 5 clocks after reset, expected 0", speed); error_count++; end
+      assert (speed_valid === 1'b0) else begin $error("TC1 FAIL : speed_valid 5 clocks after reset"); error_count++; end
+      assert (pulse === 1'b0) else begin $error("TC1 FAIL : pulse 5 clocks after reset"); error_count++; end
+
+      // TC1-2 : 상수 → DUT가 계산한 값 = 위 시험 상수 (TB 설정, parameter 기본값, 시간 초과 34클럭 설정)
+      assert (dut.SPEED_NUMERATOR == NUMERATOR) else begin $error("TC1 FAIL : numerator %0d, expected %0d", dut.SPEED_NUMERATOR, NUMERATOR); error_count++; end
+      assert (dut.RECIP_Q12 == RECIPROCAL) else begin $error("TC1 FAIL : reciprocal %0d, expected %0d", dut.RECIP_Q12, RECIPROCAL); error_count++; end
+      assert (dut.TIMEOUT_CLOCKS == TIMEOUT_CLOCKS) else begin $error("TC1 FAIL : timeout clocks %0d, expected %0d", dut.TIMEOUT_CLOCKS, TIMEOUT_CLOCKS); error_count++; end
+      assert (dut_default.SPEED_NUMERATOR == DEFAULT_NUMERATOR) else begin $error("TC1 FAIL : default numerator %0d, expected %0d", dut_default.SPEED_NUMERATOR, DEFAULT_NUMERATOR); error_count++; end
+      assert (dut_default.RECIP_Q12 == DEFAULT_RECIPROCAL) else begin $error("TC1 FAIL : default reciprocal %0d, expected %0d", dut_default.RECIP_Q12, DEFAULT_RECIPROCAL); error_count++; end
+      assert (dut_default.TIMEOUT_CLOCKS == DEFAULT_TIMEOUT_CLOCKS) else begin $error("TC1 FAIL : default timeout clocks %0d, expected %0d", dut_default.TIMEOUT_CLOCKS, DEFAULT_TIMEOUT_CLOCKS); error_count++; end
+      assert (dut_tight.SPEED_NUMERATOR == TIGHT_NUMERATOR) else begin $error("TC1 FAIL : timeout 34 numerator %0d, expected %0d", dut_tight.SPEED_NUMERATOR, TIGHT_NUMERATOR); error_count++; end
+      assert (dut_tight.TIMEOUT_CLOCKS == TIGHT_TIMEOUT_CLOCKS) else begin $error("TC1 FAIL : timeout 34 timeout clocks %0d, expected %0d", dut_tight.TIMEOUT_CLOCKS, TIGHT_TIMEOUT_CLOCKS); error_count++; end
+
+      // TC2-1 : 리셋을 푼 하강 에지에 A 상승 → 하강 에지 1에 pulse '0', 2에 '1', 3에 다시 '0' (한 클럭)
+      reset_dut();
+      encoder_a = 1'b1;
+      @(negedge clk);
+      assert (pulse === 1'b0) else begin $error("TC2 FAIL : pulse one clock after A rose"); error_count++; end
+      @(negedge clk);
+      assert (pulse === 1'b1) else begin $error("TC2 FAIL : no pulse two clocks after A rose"); error_count++; end
+      @(negedge clk);
+      assert (pulse === 1'b0) else begin $error("TC2 FAIL : pulse longer than one clock"); error_count++; end
+
+      // TC2-2 : A를 20클럭 더 '1'로 유지 → pulse 없음
+      repeat (20) begin
+         @(negedge clk);
+         assert (pulse === 1'b0) else begin $error("TC2 FAIL : pulse while A held high"); error_count++; end
+      end
+
+      // TC2-3 : A 하강 → 5클럭 동안 pulse 없음. 이 TC의 pulse는 모두 1개
+      encoder_a = 1'b0;
+      repeat (5) begin
+         @(negedge clk);
+         assert (pulse === 1'b0) else begin $error("TC2 FAIL : pulse on falling A"); error_count++; end
+      end
+      assert (pulse_count == 1) else begin $error("TC2 FAIL : pulse count %0d, expected 1", pulse_count); error_count++; end
+
+      // TC3 : 펄스가 없거나 하나뿐 → 저속 값이 없어 speed 0
+      //       tick 에지 10(펄스 없음) → 펄스 에지 60 → tick 에지 160(펄스 1개) → tick 에지 410
+      reset_dut();
+      repeat (9) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC3 FAIL : no speed_valid after tick 10"); error_count++; end
+      assert (speed === 0) else begin $error("TC3 FAIL : speed %0d after tick 10, expected 0", speed); error_count++; end
+      repeat (46) @(negedge clk);
+      send_pulse("TC3");
+      repeat (100) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC3 FAIL : no speed_valid after tick 160"); error_count++; end
+      assert (speed === 0) else begin $error("TC3 FAIL : speed %0d after tick 160, expected 0", speed); error_count++; end
+      repeat (248) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC3 FAIL : no speed_valid after tick 410"); error_count++; end
+      assert (speed === 0) else begin $error("TC3 FAIL : speed %0d after tick 410, expected 0", speed); error_count++; end
+      @(negedge clk);
+      assert (pulse_count == 1) else begin $error("TC3 FAIL : pulse count %0d, expected 1", pulse_count); error_count++; end
+      assert (valid_count == 3) else begin $error("TC3 FAIL : speed_valid count %0d, expected 3", valid_count); error_count++; end
+
+      // TC4-1 : 둘째 펄스 + 34 에지의 tick → 나눗셈이 아직 반영 전이라 speed 0
+      //         펄스 에지 10, 210 (주기 200). 둘째 펄스 에지 210 + 34에 나눗셈 결과 반영, tick 에지 244
+      reset_dut();
+      repeat (7) @(negedge clk);
+      send_pulse("TC4");
+      send_pulses("TC4", 200, 1);
+      repeat (34) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC4 FAIL : no speed_valid after tick at second pulse + 34"); error_count++; end
+      assert (speed === 0) else begin $error("TC4 FAIL : speed %0d at second pulse + 34, expected 0", speed); error_count++; end
+      @(negedge clk);
+      assert (pulse_count == 2) else begin $error("TC4 FAIL : pulse count %0d, expected 2", pulse_count); error_count++; end
+      assert (valid_count == 1) else begin $error("TC4 FAIL : speed_valid count %0d, expected 1", valid_count); error_count++; end
+
+      // TC4-2 : 한 클럭 늦은 + 35 에지(245)의 tick → 저속 값 227,555 / 200 = 1,137 (첫 값은 필터 없음)
+      reset_dut();
+      repeat (7) @(negedge clk);
+      send_pulse("TC4");
+      send_pulses("TC4", 200, 1);
+      repeat (35) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC4 FAIL : no speed_valid after tick at second pulse + 35"); error_count++; end
+      assert (speed === 1137) else begin $error("TC4 FAIL : speed %0d at second pulse + 35, expected 1137", speed); error_count++; end
+      @(negedge clk);
+      assert (pulse_count == 2) else begin $error("TC4 FAIL : pulse count %0d, expected 2", pulse_count); error_count++; end
+      assert (valid_count == 1) else begin $error("TC4 FAIL : speed_valid count %0d, expected 1", valid_count); error_count++; end
+
+      // TC5 : 주기 200 펄스 27개(펄스 에지 10 ~ 5,210)와 tick 에지 310, 이후 1,000 간격 5번(1,310 ~ 5,310)
+      //       창 펄스 2개·5개(10개 이하) → 저속 값 227,555 / 200 = 1,137 유지
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC5");
+            send_pulses("TC5", 200, 26);
+         end
+         begin
+            repeat (309) @(negedge clk);
+            send_tick();
             @(negedge clk);
-            // 지난 상승 에지(clock) 뒤 출력
-            if (pulse !== logic'(pulse_edges.exists(clock + 1)))
-                fail($sformatf("%s pulse %0b at edge %0d", label, pulse, clock));
-            if (tick_expect.exists(clock - 1)) begin
-                if (speed_valid !== 1'b1)
-                    fail($sformatf("%s tick at edge %0d speed_valid 0 expected 1", label, clock - 1));
-                if (speed !== SPEED_W'(tick_expect[clock - 1]))
-                    fail($sformatf("%s tick at edge %0d speed %0d expected %0d", label, clock - 1, speed, tick_expect[clock - 1]));
-                if (tight_expect.exists(clock - 1) && speed_tight !== SPEED_W'(tight_expect[clock - 1]))
-                    fail($sformatf("%s tick at edge %0d timeout 34 speed %0d expected %0d", label, clock - 1, speed_tight, tight_expect[clock - 1]));
-                held_speed = speed;
-                speed_checks++;
-            end else begin
-                if (speed_valid !== 1'b0)
-                    fail($sformatf("%s speed_valid 1 at edge %0d without a tick two edges before", label, clock));
-                if (speed !== held_speed)
-                    fail($sformatf("%s speed changed to %0d at edge %0d without speed_valid", label, speed, clock));
+            assert (speed_valid === 1'b1) else begin $error("TC5 FAIL : no speed_valid after tick 310"); error_count++; end
+            assert (speed === 1137) else begin $error("TC5 FAIL : speed %0d after tick 310, expected 1137", speed); error_count++; end
+            repeat (5) begin
+               repeat (998) @(negedge clk);
+               send_tick();
+               @(negedge clk);
+               assert (speed_valid === 1'b1) else begin $error("TC5 FAIL : no speed_valid after a 1000-clock window"); error_count++; end
+               assert (speed === 1137) else begin $error("TC5 FAIL : speed %0d after a 1000-clock window, expected 1137", speed); error_count++; end
             end
-            // 다음 클럭 입력
-            encoder_a   = pulse_edges.exists(clock + PULSE_DELAY);
-            sample_tick = tick_edges.exists(clock + 1);
-        end
-        encoder_a   = 1'b0;
-        sample_tick = 1'b0;
-    endtask
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 27) else begin $error("TC5 FAIL : pulse count %0d, expected 27", pulse_count); error_count++; end
+      assert (valid_count == 6) else begin $error("TC5 FAIL : speed_valid count %0d, expected 6", valid_count); error_count++; end
 
-    // A1 speed_valid는 한 클럭이다.
-    a1_valid_one_clock : assert property (@(posedge clk) disable iff (!out_of_reset)
-        speed_valid |=> !speed_valid)
-        else fail("A1 speed_valid longer than one clock");
-
-    // A2 speed는 speed_valid 클럭이나 리셋 뒤에만 바뀐다.
-    a2_speed_hold : assert property (@(posedge clk) disable iff (!out_of_reset)
-        $changed(speed) |-> speed_valid || $past(rst))
-        else fail("A2 speed changed without speed_valid");
-
-    // A3 speed는 4096 이하다.
-    a3_speed_range : assert property (@(posedge clk) disable iff (!out_of_reset)
-        speed <= FULL_SPEED)
-        else fail("A3 speed above 4096");
-
-    // A4 pulse는 한 클럭이다.
-    a4_pulse_one_clock : assert property (@(posedge clk) disable iff (!out_of_reset)
-        pulse |=> !pulse)
-        else fail("A4 pulse longer than one clock");
-
-    // A5 앞 클럭에 tick이 없던 tick은 2클럭 뒤 speed_valid다(사이에 리셋이 없으면).
-    a5_valid_after_tick : assert property (@(posedge clk) disable iff (!out_of_reset)
-        !rst && sample_tick && !$past(sample_tick) ##1 !rst |-> ##1 speed_valid)
-        else fail("A5 no speed_valid two clocks after tick");
-
-    // A6 speed_valid는 tick 2클럭 뒤에만 1이다.
-    a6_valid_cause : assert property (@(posedge clk) disable iff (!out_of_reset)
-        speed_valid |-> $past(sample_tick, 2))
-        else fail("A6 speed_valid without tick");
-
-    // A7 리셋 다음 클럭 값
-    a7_reset_values : assert property (@(posedge clk) disable iff (!out_of_reset)
-        rst |=> speed == 0 && speed_valid == 1'b0 && pulse == 1'b0)
-        else fail("A7 reset values");
-
-    initial begin : stim_proc
-        int unsigned first;
-        int unsigned edge_now;
-        int unsigned tick_edge;
-        int unsigned period_value;
-        int unsigned hold_high_before;
-        int unsigned hold_low_before;
-
-        //----------------------------------------------------
-        // TC1 리셋과 상수
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC1 reset");
-        out_of_reset = 1'b1;
-        wait_clocks(5);
-        check_idle("TC1 idle after reset");
-        if (dut.SPEED_NUMERATOR != NUMERATOR)
-            fail($sformatf("TC1 numerator %0d expected %0d", dut.SPEED_NUMERATOR, NUMERATOR));
-        if (dut.RECIP_Q12 != RECIPROCAL)
-            fail($sformatf("TC1 reciprocal %0d expected %0d", dut.RECIP_Q12, RECIPROCAL));
-        if (dut.TIMEOUT_CLOCKS != TIMEOUT_CLOCKS)
-            fail($sformatf("TC1 timeout clocks %0d expected %0d", dut.TIMEOUT_CLOCKS, TIMEOUT_CLOCKS));
-        if (dut_default.SPEED_NUMERATOR != DEFAULT_NUMERATOR)
-            fail($sformatf("TC1 default numerator %0d expected %0d", dut_default.SPEED_NUMERATOR, DEFAULT_NUMERATOR));
-        if (dut_default.RECIP_Q12 != DEFAULT_RECIPROCAL)
-            fail($sformatf("TC1 default reciprocal %0d expected %0d", dut_default.RECIP_Q12, DEFAULT_RECIPROCAL));
-        if (dut_default.TIMEOUT_CLOCKS != DEFAULT_TIMEOUT_CLOCKS)
-            fail($sformatf("TC1 default timeout clocks %0d expected %0d", dut_default.TIMEOUT_CLOCKS, DEFAULT_TIMEOUT_CLOCKS));
-        if (dut_tight.SPEED_NUMERATOR != TIGHT_NUMERATOR || dut_tight.TIMEOUT_CLOCKS != TIGHT_TIMEOUT_CLOCKS)
-            fail($sformatf("TC1 timeout 34 numerator %0d timeout clocks %0d", dut_tight.SPEED_NUMERATOR, dut_tight.TIMEOUT_CLOCKS));
-
-        //----------------------------------------------------
-        // TC2 펄스 : A를 올린 하강 에지 뒤 둘째 에지 뒤에 한 클럭
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC2 reset");
-        encoder_a = 1'b1;
-        @(negedge clk);
-        if (pulse !== 1'b0) fail("TC2 pulse one edge after A rose");
-        @(negedge clk);
-        if (pulse !== 1'b1) fail("TC2 no pulse two edges after A rose");
-        @(negedge clk);
-        if (pulse !== 1'b0) fail("TC2 pulse longer than one clock");
-        repeat (20) begin
+      // TC6-1 : 펄스 에지 10, 210, 410 (주기 200), tick 에지 450 → 1,137 (첫 값 그대로, 둘째도 1,137)
+      // TC6-2 : 주기 150 펄스 6개(560 ~ 1,310), 펄스마다 40클럭 뒤 tick(600 ~ 1,350) → 목표 227,555 / 150 = 1,517 쪽으로
+      //         1/4 필터 : 앞 값 + (목표 − 앞 값 + 2) >> 2 → 1,232, 1,303, 1,357, 1,397, 1,427, 1,450
+      // TC6-3 : 주기 400 펄스 6개(1,710 ~ 3,710), tick(1,750 ~ 3,750) → 목표 227,555 / 400 = 568 쪽으로
+      //         1/4 필터 : 앞 값 − (앞 값 − 목표 + 2) >> 2 → 1,229, 1,064, 940, 847, 777, 725
+      //         창마다 펄스 1개(10개 이하)라 저속 값을 고른다
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC6");
+            send_pulses("TC6", 200, 2);
+            send_pulses("TC6", 150, 6);
+            send_pulses("TC6", 400, 6);
+         end
+         begin
+            repeat (449) @(negedge clk);
+            send_tick();
             @(negedge clk);
-            if (pulse !== 1'b0) fail("TC2 pulse while A held high");
-        end
-        encoder_a = 1'b0;
-        repeat (5) begin
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 450"); error_count++; end
+            assert (speed === 1137) else begin $error("TC6 FAIL : speed %0d after tick 450, expected 1137", speed); error_count++; end
+
+            repeat (148) @(negedge clk);
+            send_tick();
             @(negedge clk);
-            if (pulse !== 1'b0) fail("TC2 pulse on falling A");
-        end
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 600"); error_count++; end
+            assert (speed === 1232) else begin $error("TC6 FAIL : speed %0d after tick 600, expected 1232", speed); error_count++; end
+            repeat (148) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 750"); error_count++; end
+            assert (speed === 1303) else begin $error("TC6 FAIL : speed %0d after tick 750, expected 1303", speed); error_count++; end
+            repeat (148) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 900"); error_count++; end
+            assert (speed === 1357) else begin $error("TC6 FAIL : speed %0d after tick 900, expected 1357", speed); error_count++; end
+            repeat (148) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 1050"); error_count++; end
+            assert (speed === 1397) else begin $error("TC6 FAIL : speed %0d after tick 1050, expected 1397", speed); error_count++; end
+            repeat (148) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 1200"); error_count++; end
+            assert (speed === 1427) else begin $error("TC6 FAIL : speed %0d after tick 1200, expected 1427", speed); error_count++; end
+            repeat (148) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 1350"); error_count++; end
+            assert (speed === 1450) else begin $error("TC6 FAIL : speed %0d after tick 1350, expected 1450", speed); error_count++; end
 
-        //----------------------------------------------------
-        // TC3 저속 값 없음 : 펄스가 없거나 하나뿐이면 0
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC3 reset");
-        first = clock + 10;
-        expect_tick(first, 1'b0, 0);
-        add_pulse(first + 50);
-        expect_tick(first + 150, 1'b0, 0);
-        expect_tick(first + 400, 1'b0, 0);
-        run_schedule("TC3 no period value", first + 402);
+            repeat (398) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 1750"); error_count++; end
+            assert (speed === 1229) else begin $error("TC6 FAIL : speed %0d after tick 1750, expected 1229", speed); error_count++; end
+            repeat (398) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 2150"); error_count++; end
+            assert (speed === 1064) else begin $error("TC6 FAIL : speed %0d after tick 2150, expected 1064", speed); error_count++; end
+            repeat (398) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 2550"); error_count++; end
+            assert (speed === 940) else begin $error("TC6 FAIL : speed %0d after tick 2550, expected 940", speed); error_count++; end
+            repeat (398) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 2950"); error_count++; end
+            assert (speed === 847) else begin $error("TC6 FAIL : speed %0d after tick 2950, expected 847", speed); error_count++; end
+            repeat (398) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 3350"); error_count++; end
+            assert (speed === 777) else begin $error("TC6 FAIL : speed %0d after tick 3350, expected 777", speed); error_count++; end
+            repeat (398) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC6 FAIL : no speed_valid after tick 3750"); error_count++; end
+            assert (speed === 725) else begin $error("TC6 FAIL : speed %0d after tick 3750, expected 725", speed); error_count++; end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 15) else begin $error("TC6 FAIL : pulse count %0d, expected 15", pulse_count); error_count++; end
+      assert (valid_count == 13) else begin $error("TC6 FAIL : speed_valid count %0d, expected 13", valid_count); error_count++; end
 
-        //----------------------------------------------------
-        // TC4 첫 나눗셈 반영 경계 : 둘째 펄스 + 34 에지 tick은 아직 0, + 35는 값
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC4 reset");
-        first = clock + 10;
-        add_pulse(first);
-        add_pulse(first + 200);
-        expect_tick(first + 200 + DIVIDE_CLOCKS, 1'b0, 0);
-        run_schedule("TC4 tick at second pulse + 34", first + 200 + DIVIDE_CLOCKS + 2);
+      // TC7-1 : 주기 56 펄스 30개(펄스 에지 10 ~ 1,634), tick 에지 166, 이후 300 간격 5번(466 ~ 1,666)
+      //         창 펄스 3 ~ 6개(10개 이하) → 저속 값 227,555 / 56 = 4,063 (4096 아래)
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC7");
+            send_pulses("TC7", 56, 29);
+         end
+         begin
+            repeat (165) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC7 FAIL : no speed_valid after tick 166 (period 56)"); error_count++; end
+            assert (speed === 4063) else begin $error("TC7 FAIL : speed %0d after tick 166 (period 56), expected 4063", speed); error_count++; end
+            repeat (5) begin
+               repeat (298) @(negedge clk);
+               send_tick();
+               @(negedge clk);
+               assert (speed_valid === 1'b1) else begin $error("TC7 FAIL : no speed_valid (period 56)"); error_count++; end
+               assert (speed === 4063) else begin $error("TC7 FAIL : speed %0d (period 56), expected 4063", speed); error_count++; end
+            end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 30) else begin $error("TC7 FAIL : pulse count %0d (period 56), expected 30", pulse_count); error_count++; end
+      assert (valid_count == 6) else begin $error("TC7 FAIL : speed_valid count %0d (period 56), expected 6", valid_count); error_count++; end
 
-        apply_reset(RESET_CYCLES, "TC4 reset");
-        first = clock + 10;
-        add_pulse(first);
-        add_pulse(first + 200);
-        expect_tick(first + 200 + DIVIDE_CLOCKS + 1, 1'b1, reciprocal_speed(200));
-        run_schedule("TC4 tick at second pulse + 35", first + 200 + DIVIDE_CLOCKS + 3);
+      // TC7-2 : 주기 55 펄스 31개(펄스 에지 10 ~ 1,660), tick 에지 165, 이후 300 간격 5번(465 ~ 1,665)
+      //         227,555 / 55 = 4,137 → 4,096에서 자름
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC7");
+            send_pulses("TC7", 55, 30);
+         end
+         begin
+            repeat (164) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC7 FAIL : no speed_valid after tick 165 (period 55)"); error_count++; end
+            assert (speed === 4096) else begin $error("TC7 FAIL : speed %0d after tick 165 (period 55), expected 4096", speed); error_count++; end
+            repeat (5) begin
+               repeat (298) @(negedge clk);
+               send_tick();
+               @(negedge clk);
+               assert (speed_valid === 1'b1) else begin $error("TC7 FAIL : no speed_valid (period 55)"); error_count++; end
+               assert (speed === 4096) else begin $error("TC7 FAIL : speed %0d (period 55), expected 4096", speed); error_count++; end
+            end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 31) else begin $error("TC7 FAIL : pulse count %0d (period 55), expected 31", pulse_count); error_count++; end
+      assert (valid_count == 6) else begin $error("TC7 FAIL : speed_valid count %0d (period 55), expected 6", valid_count); error_count++; end
 
-        //----------------------------------------------------
-        // TC5 저속 안정 : 주기 200, 창 1,000클럭
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC5 reset");
-        first = clock + 10;
-        add_pulse_train(first, 200, 30);
-        tick_edge = first + 300;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(200));
-        for (int i = 0; i < 5; i++) begin
-            tick_edge += 1000;
-            expect_tick(tick_edge, 1'b1, reciprocal_speed(200));
-        end
-        run_schedule("TC5 steady low speed", tick_edge + 2);
+      // TC7-3 : 주기 20 펄스 97개(펄스 에지 10 ~ 1,930), tick 에지 130, 이후 200 간격 9번(330 ~ 1,930)
+      //         나눗셈(34클럭) 중에 온 펄스는 건너뛰지만 주기는 20 그대로 → 227,555 / 20 → 4,096에서 자름
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC7");
+            send_pulses("TC7", 20, 96);
+         end
+         begin
+            repeat (129) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC7 FAIL : no speed_valid after tick 130 (period 20)"); error_count++; end
+            assert (speed === 4096) else begin $error("TC7 FAIL : speed %0d after tick 130 (period 20), expected 4096", speed); error_count++; end
+            repeat (9) begin
+               repeat (198) @(negedge clk);
+               send_tick();
+               @(negedge clk);
+               assert (speed_valid === 1'b1) else begin $error("TC7 FAIL : no speed_valid (period 20)"); error_count++; end
+               assert (speed === 4096) else begin $error("TC7 FAIL : speed %0d (period 20), expected 4096", speed); error_count++; end
+            end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 97) else begin $error("TC7 FAIL : pulse count %0d (period 20), expected 97", pulse_count); error_count++; end
+      assert (valid_count == 10) else begin $error("TC7 FAIL : speed_valid count %0d (period 20), expected 10", valid_count); error_count++; end
 
-        //----------------------------------------------------
-        // TC6 1/4 필터 : 펄스 40클럭 뒤마다 tick (창에 펄스 1개라 저속 값)
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC6 reset");
-        edge_now = clock + 10;
-        add_pulse(edge_now);
-        edge_now += 200;
-        add_pulse(edge_now);
-        period_value = reciprocal_speed(200);                       // 첫 나눗셈은 그대로
-        edge_now += 200;
-        add_pulse(edge_now);
-        period_value = filtered(period_value, reciprocal_speed(200));
-        expect_tick(edge_now + 40, 1'b1, period_value);
-        for (int i = 0; i < 6; i++) begin
-            edge_now += 150;
-            add_pulse(edge_now);
-            period_value = filtered(period_value, reciprocal_speed(150));
-            filter_up++;
-            expect_tick(edge_now + 40, 1'b1, period_value);
-        end
-        for (int i = 0; i < 6; i++) begin
-            edge_now += 400;
-            add_pulse(edge_now);
-            period_value = filtered(period_value, reciprocal_speed(400));
-            filter_down++;
-            expect_tick(edge_now + 40, 1'b1, period_value);
-        end
-        run_schedule("TC6 quarter filter", edge_now + 42);
+      // TC8-1 : 주기 60 펄스 67개(펄스 에지 10 ~ 3,970), tick 에지 170, 1,190, 2,210, 3,110, 4,010
+      //         창 펄스 3개 → 저속 227,555 / 60 = 3,792
+      //         창 펄스 17개 → 고속 17 × 932,068 >> 12 = 3,868 (두 번)
+      //         창 펄스 15개 → 고속 15 × 932,068 >> 12 = 3,413 (두 번)
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC8");
+            send_pulses("TC8", 60, 66);
+         end
+         begin
+            repeat (169) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 170 (period 60)"); error_count++; end
+            assert (speed === 3792) else begin $error("TC8 FAIL : speed %0d after tick 170 (period 60), expected 3792", speed); error_count++; end
+            repeat (1018) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 1190 (period 60)"); error_count++; end
+            assert (speed === 3868) else begin $error("TC8 FAIL : speed %0d after tick 1190 (period 60), expected 3868", speed); error_count++; end
+            repeat (1018) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 2210 (period 60)"); error_count++; end
+            assert (speed === 3868) else begin $error("TC8 FAIL : speed %0d after tick 2210 (period 60), expected 3868", speed); error_count++; end
+            repeat (898) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 3110 (period 60)"); error_count++; end
+            assert (speed === 3413) else begin $error("TC8 FAIL : speed %0d after tick 3110 (period 60), expected 3413", speed); error_count++; end
+            repeat (898) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 4010 (period 60)"); error_count++; end
+            assert (speed === 3413) else begin $error("TC8 FAIL : speed %0d after tick 4010 (period 60), expected 3413", speed); error_count++; end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 67) else begin $error("TC8 FAIL : pulse count %0d (period 60), expected 67", pulse_count); error_count++; end
+      assert (valid_count == 5) else begin $error("TC8 FAIL : speed_valid count %0d (period 60), expected 5", valid_count); error_count++; end
 
-        //----------------------------------------------------
-        // TC7 역수 4096 제한 (창 펄스 10개 이하라 저속 값)
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC7 reset");
-        first = clock + 10;
-        add_pulse_train(first, 56, 40);
-        tick_edge = first + 56 + 100;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(56));
-        for (int i = 0; i < 5; i++) begin
-            tick_edge += 300;
-            expect_tick(tick_edge, 1'b1, reciprocal_speed(56));
-        end
-        run_schedule("TC7 period 56", tick_edge + 2);
+      // TC8-2 : 주기 50 펄스 76개(펄스 에지 10 ~ 3,760), tick 에지 160, 1,010, 1,910, 2,910, 3,760
+      //         창 펄스 4개 → 저속 227,555 / 50 = 4,551 → 4,096
+      //         창 펄스 17개 → 3,868, 18개·20개 → 4,096 (18개 이상), 마지막 17개 → 3,868 (3,760은 tick 에지의 펄스 포함)
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC8");
+            send_pulses("TC8", 50, 75);
+         end
+         begin
+            repeat (159) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 160 (period 50)"); error_count++; end
+            assert (speed === 4096) else begin $error("TC8 FAIL : speed %0d after tick 160 (period 50), expected 4096", speed); error_count++; end
+            repeat (848) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 1010 (period 50)"); error_count++; end
+            assert (speed === 3868) else begin $error("TC8 FAIL : speed %0d after tick 1010 (period 50), expected 3868", speed); error_count++; end
+            repeat (898) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 1910 (period 50)"); error_count++; end
+            assert (speed === 4096) else begin $error("TC8 FAIL : speed %0d after tick 1910 (period 50), expected 4096", speed); error_count++; end
+            repeat (998) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 2910 (period 50)"); error_count++; end
+            assert (speed === 4096) else begin $error("TC8 FAIL : speed %0d after tick 2910 (period 50), expected 4096", speed); error_count++; end
+            repeat (848) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC8 FAIL : no speed_valid after tick 3760 (period 50)"); error_count++; end
+            assert (speed === 3868) else begin $error("TC8 FAIL : speed %0d after tick 3760 (period 50), expected 3868", speed); error_count++; end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 76) else begin $error("TC8 FAIL : pulse count %0d (period 50), expected 76", pulse_count); error_count++; end
+      assert (valid_count == 5) else begin $error("TC8 FAIL : speed_valid count %0d (period 50), expected 5", valid_count); error_count++; end
 
-        apply_reset(RESET_CYCLES, "TC7 reset");
-        first = clock + 10;
-        add_pulse_train(first, 55, 40);
-        tick_edge = first + 55 + 100;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(55));
-        for (int i = 0; i < 5; i++) begin
-            tick_edge += 300;
-            expect_tick(tick_edge, 1'b1, reciprocal_speed(55));
-        end
-        run_schedule("TC7 period 55", tick_edge + 2);
+      // TC9 : 주기 60 펄스 99개(펄스 에지 10 ~ 5,890), tick 에지 170 → 창 길이 960, 720, 480, 720, 840, 660, 600, 780
+      //       창 펄스(= 길이 / 60) → 선택과 기대값 (저속 값은 3,792, 고속 값은 펄스 수 × 932,068 >> 12)
+      //         3 → 저속 3,792 / 16 → 고속 3,640 / 12 → 고속 유지 2,730 / 8 → 저속 3,792 / 12 → 저속 유지 3,792
+      //         14 → 고속 3,185 / 11 → 고속 유지 2,503 / 10 → 저속 3,792 / 13 → 저속 유지 3,792
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC9");
+            send_pulses("TC9", 60, 98);
+         end
+         begin
+            repeat (169) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 170"); error_count++; end
+            assert (speed === 3792) else begin $error("TC9 FAIL : speed %0d after tick 170, expected 3792", speed); error_count++; end
+            repeat (958) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 1130"); error_count++; end
+            assert (speed === 3640) else begin $error("TC9 FAIL : speed %0d after tick 1130 (16 pulses, high), expected 3640", speed); error_count++; end
+            repeat (718) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 1850"); error_count++; end
+            assert (speed === 2730) else begin $error("TC9 FAIL : speed %0d after tick 1850 (12 pulses, hold high), expected 2730", speed); error_count++; end
+            repeat (478) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 2330"); error_count++; end
+            assert (speed === 3792) else begin $error("TC9 FAIL : speed %0d after tick 2330 (8 pulses, low), expected 3792", speed); error_count++; end
+            repeat (718) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 3050"); error_count++; end
+            assert (speed === 3792) else begin $error("TC9 FAIL : speed %0d after tick 3050 (12 pulses, hold low), expected 3792", speed); error_count++; end
+            repeat (838) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 3890"); error_count++; end
+            assert (speed === 3185) else begin $error("TC9 FAIL : speed %0d after tick 3890 (14 pulses, high), expected 3185", speed); error_count++; end
+            repeat (658) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 4550"); error_count++; end
+            assert (speed === 2503) else begin $error("TC9 FAIL : speed %0d after tick 4550 (11 pulses, hold high), expected 2503", speed); error_count++; end
+            repeat (598) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 5150"); error_count++; end
+            assert (speed === 3792) else begin $error("TC9 FAIL : speed %0d after tick 5150 (10 pulses, low), expected 3792", speed); error_count++; end
+            repeat (778) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC9 FAIL : no speed_valid after tick 5930"); error_count++; end
+            assert (speed === 3792) else begin $error("TC9 FAIL : speed %0d after tick 5930 (13 pulses, hold low), expected 3792", speed); error_count++; end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 99) else begin $error("TC9 FAIL : pulse count %0d, expected 99", pulse_count); error_count++; end
+      assert (valid_count == 9) else begin $error("TC9 FAIL : speed_valid count %0d, expected 9", valid_count); error_count++; end
 
-        apply_reset(RESET_CYCLES, "TC7 reset");
-        first = clock + 10;
-        add_pulse_train(first, 20, 120);
-        tick_edge = first + 20 + 100;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(20));
-        for (int i = 0; i < 9; i++) begin
-            tick_edge += 200;
-            expect_tick(tick_edge, 1'b1, reciprocal_speed(20));
-        end
-        run_schedule("TC7 period 20", tick_edge + 2);
+      // TC10-1 : 펄스 에지 10, 210, 410 (주기 200), tick 에지 450 → 1,137
+      //          마지막 펄스 410 + 9,999 = tick 에지 10,409 → 아직 시간 초과 아님, 1,137 (창 펄스 0개라 저속)
+      reset_dut();
+      repeat (7) @(negedge clk);
+      send_pulse("TC10");
+      send_pulses("TC10", 200, 2);
+      repeat (40) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC10 FAIL : no speed_valid after tick 450"); error_count++; end
+      assert (speed === 1137) else begin $error("TC10 FAIL : speed %0d after tick 450, expected 1137", speed); error_count++; end
+      repeat (9957) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC10 FAIL : no speed_valid after tick at last pulse + 9999"); error_count++; end
+      assert (speed === 1137) else begin $error("TC10 FAIL : speed %0d at last pulse + 9999, expected 1137", speed); error_count++; end
+      @(negedge clk);
+      assert (pulse_count == 3) else begin $error("TC10 FAIL : pulse count %0d, expected 3", pulse_count); error_count++; end
+      assert (valid_count == 2) else begin $error("TC10 FAIL : speed_valid count %0d, expected 2", valid_count); error_count++; end
 
-        //----------------------------------------------------
-        // TC8 고속 경로
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC8 reset");
-        first = clock + 10;
-        add_pulse_train(first, 60, 100);
-        tick_edge = first + 160;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));
-        tick_edge += 1020;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));     // 펄스 17개
-        tick_edge += 1020;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));
-        tick_edge += 900;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));     // 펄스 15개
-        tick_edge += 900;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));
-        run_schedule("TC8 period 60", tick_edge + 2);
+      // TC10-2 : 같은 펄스, 한 클럭 늦은 tick 에지 10,410(마지막 펄스 + 10,000) → 시간 초과로 0
+      //          펄스 에지 12,410(주기 12,000)과 tick 12,450 → 227,555 / 12,000 = 18 (시간 초과 뒤 첫 값은 필터 없음)
+      //          펄스 에지 12,610(주기 200)과 tick 12,650 → 18 + (1,137 − 18 + 2) >> 2 = 298 (필터)
+      reset_dut();
+      repeat (7) @(negedge clk);
+      send_pulse("TC10");
+      send_pulses("TC10", 200, 2);
+      repeat (40) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC10 FAIL : no speed_valid after tick 450"); error_count++; end
+      assert (speed === 1137) else begin $error("TC10 FAIL : speed %0d after tick 450, expected 1137", speed); error_count++; end
+      repeat (9958) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC10 FAIL : no speed_valid after tick at last pulse + 10000"); error_count++; end
+      assert (speed === 0) else begin $error("TC10 FAIL : speed %0d at last pulse + 10000, expected 0", speed); error_count++; end
+      repeat (1996) @(negedge clk);
+      send_pulse("TC10");
+      repeat (40) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC10 FAIL : no speed_valid after tick 12450"); error_count++; end
+      assert (speed === 18) else begin $error("TC10 FAIL : speed %0d after timeout restart (period 12000), expected 18", speed); error_count++; end
+      repeat (156) @(negedge clk);
+      send_pulse("TC10");
+      repeat (40) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC10 FAIL : no speed_valid after tick 12650"); error_count++; end
+      assert (speed === 298) else begin $error("TC10 FAIL : speed %0d after restart filter (period 200), expected 298", speed); error_count++; end
+      @(negedge clk);
+      assert (pulse_count == 5) else begin $error("TC10 FAIL : pulse count %0d, expected 5", pulse_count); error_count++; end
+      assert (valid_count == 4) else begin $error("TC10 FAIL : speed_valid count %0d, expected 4", valid_count); error_count++; end
 
-        apply_reset(RESET_CYCLES, "TC8 reset");
-        first = clock + 10;
-        add_pulse_train(first, 50, 100);
-        tick_edge = first + 150;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(50));
-        tick_edge += 850;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(50));     // 펄스 17개
-        tick_edge += 900;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(50));     // 펄스 18개 : 4096
-        tick_edge += 1000;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(50));     // 펄스 20개 : 4096
-        tick_edge += 850;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(50));
-        run_schedule("TC8 period 50", tick_edge + 2);
-        if (full_scale_windows < 2) fail($sformatf("TC8 full scale windows %0d", full_scale_windows));
+      // TC11-1 : 주기 60 펄스 40개(펄스 에지 10 ~ 2,350), tick 에지 170 → 창 펄스 3개, 저속 3,792
+      // TC11-2 : tick 에지 609, 610 (연속 두 클럭) → 609는 3,792(펄스 7개), 610은 speed_valid 없음(창만 다시 시작)
+      // TC11-3 : tick 에지 1,450 → 창(610 뒤 ~ 1,450) 펄스 14개, 고속 14 × 932,068 >> 12 = 3,185
+      // TC11-4 : tick 에지 1,550 ~ 1,555 매 클럭 → 1,550·1,552·1,554만 speed_valid(창 펄스 1·0·0개, 저속 3,792)
+      // TC11-5 : tick 에지 2,395 → 창(1,555 뒤 ~ 2,395) 펄스 14개, 고속 3,185
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC11");
+            send_pulses("TC11", 60, 39);
+         end
+         begin
+            repeat (169) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC11 FAIL : no speed_valid after tick 170"); error_count++; end
+            assert (speed === 3792) else begin $error("TC11 FAIL : speed %0d after tick 170, expected 3792", speed); error_count++; end
 
-        //----------------------------------------------------
-        // TC9 문턱 사이(11 .. 13)는 직전 선택 유지
-        //----------------------------------------------------
-        hold_high_before = hold_high;
-        hold_low_before  = hold_low;
-        apply_reset(RESET_CYCLES, "TC9 reset");
-        first = clock + 10;
-        add_pulse_train(first, 60, 110);
-        tick_edge = first + 160;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));
-        foreach (HOLD_WINDOWS[i]) begin
-            tick_edge += HOLD_WINDOWS[i];
-            expect_tick(tick_edge, 1'b1, reciprocal_speed(60));
-        end
-        run_schedule("TC9 hysteresis", tick_edge + 2);
-        if (hold_high - hold_high_before < 2 || hold_low - hold_low_before < 2)
-            fail($sformatf("TC9 holds high %0d low %0d", hold_high - hold_high_before, hold_low - hold_low_before));
+            repeat (437) @(negedge clk);
+            sample_tick = 1'b1;
+            @(negedge clk);
+            @(negedge clk);
+            sample_tick = 1'b0;
+            assert (speed_valid === 1'b1) else begin $error("TC11 FAIL : no speed_valid after tick 609"); error_count++; end
+            assert (speed === 3792) else begin $error("TC11 FAIL : speed %0d after tick 609, expected 3792", speed); error_count++; end
+            @(negedge clk);
+            assert (speed_valid === 1'b0) else begin $error("TC11 FAIL : speed_valid after tick 610 (second of two ticks)"); error_count++; end
 
-        //----------------------------------------------------
-        // TC10 시간 초과
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC10 reset");
-        first = clock + 10;
-        add_pulse_train(first, 200, 3);
-        edge_now = first + 400;                                       // 마지막 펄스
-        expect_tick(edge_now + 40, 1'b1, reciprocal_speed(200));
-        expect_tick(edge_now + TIMEOUT_CLOCKS - 1, 1'b1, reciprocal_speed(200));
-        run_schedule("TC10 tick one clock before timeout", edge_now + TIMEOUT_CLOCKS + 1);
+            repeat (838) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC11 FAIL : no speed_valid after tick 1450"); error_count++; end
+            assert (speed === 3185) else begin $error("TC11 FAIL : speed %0d after tick 1450, expected 3185", speed); error_count++; end
 
-        apply_reset(RESET_CYCLES, "TC10 reset");
-        first = clock + 10;
-        add_pulse_train(first, 200, 3);
-        edge_now = first + 400;
-        expect_tick(edge_now + 40, 1'b1, reciprocal_speed(200));
-        expect_tick(edge_now + TIMEOUT_CLOCKS, 1'b0, 0);
-        // 시간 초과 뒤 첫 나눗셈 (주기 12,000)은 필터 없이 반영, 다음은 필터
-        edge_now += 12_000;
-        add_pulse(edge_now);
-        period_value = reciprocal_speed(12_000);
-        expect_tick(edge_now + 40, 1'b1, period_value);
-        edge_now += 200;
-        add_pulse(edge_now);
-        period_value = filtered(period_value, reciprocal_speed(200));
-        filter_up++;
-        expect_tick(edge_now + 40, 1'b1, period_value);
-        run_schedule("TC10 timeout and restart", edge_now + 42);
+            repeat (98) @(negedge clk);
+            sample_tick = 1'b1;
+            @(negedge clk);
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC11 FAIL : no speed_valid after tick 1550"); error_count++; end
+            assert (speed === 3792) else begin $error("TC11 FAIL : speed %0d after tick 1550, expected 3792", speed); error_count++; end
+            @(negedge clk);
+            assert (speed_valid === 1'b0) else begin $error("TC11 FAIL : speed_valid after tick 1551"); error_count++; end
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC11 FAIL : no speed_valid after tick 1552"); error_count++; end
+            assert (speed === 3792) else begin $error("TC11 FAIL : speed %0d after tick 1552, expected 3792", speed); error_count++; end
+            @(negedge clk);
+            assert (speed_valid === 1'b0) else begin $error("TC11 FAIL : speed_valid after tick 1553"); error_count++; end
+            @(negedge clk);
+            sample_tick = 1'b0;
+            assert (speed_valid === 1'b1) else begin $error("TC11 FAIL : no speed_valid after tick 1554"); error_count++; end
+            assert (speed === 3792) else begin $error("TC11 FAIL : speed %0d after tick 1554, expected 3792", speed); error_count++; end
+            @(negedge clk);
+            assert (speed_valid === 1'b0) else begin $error("TC11 FAIL : speed_valid after tick 1555"); error_count++; end
 
-        //----------------------------------------------------
-        // TC11 연속 tick
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC11 reset");
-        first = clock + 10;
-        add_pulse_train(first, 60, 60);
-        expect_tick(first + 160, 1'b1, reciprocal_speed(60));
-        // 두 클럭 연속 : 둘째 tick 에지에 펄스가 있다(버린 창에 들어간다)
-        expect_tick(first + 599, 1'b1, reciprocal_speed(60));
-        add_skipped_tick(first + 600);
-        tick_edge = first + 600 + 840;                                 // 펄스 14개 : 고속
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));
-        // 매 클럭 tick 여섯 번 : 첫째·셋째·다섯째만 2단계
-        tick_edge += 100;
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));
-        add_skipped_tick(tick_edge + 1);
-        expect_tick(tick_edge + 2, 1'b1, reciprocal_speed(60));
-        add_skipped_tick(tick_edge + 3);
-        expect_tick(tick_edge + 4, 1'b1, reciprocal_speed(60));
-        add_skipped_tick(tick_edge + 5);
-        tick_edge += 5 + 840;                                          // 펄스 14개 : 고속
-        expect_tick(tick_edge, 1'b1, reciprocal_speed(60));
-        run_schedule("TC11 back-to-back ticks", tick_edge + 2);
+            repeat (838) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC11 FAIL : no speed_valid after tick 2395"); error_count++; end
+            assert (speed === 3185) else begin $error("TC11 FAIL : speed %0d after tick 2395, expected 3185", speed); error_count++; end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 40) else begin $error("TC11 FAIL : pulse count %0d, expected 40", pulse_count); error_count++; end
+      assert (valid_count == 7) else begin $error("TC11 FAIL : speed_valid count %0d, expected 7", valid_count); error_count++; end
 
-        //----------------------------------------------------
-        // TC12 tick 에지의 펄스는 그 창에 들어간다
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC12 reset");
-        first = clock + 10;
-        add_pulse_train(first, 60, 60);
-        expect_tick(first + 160, 1'b1, reciprocal_speed(60));
-        expect_tick(first + 600, 1'b1, reciprocal_speed(60));          // 펄스 8개 (tick 에지 펄스 포함)
-        expect_tick(first + 1440, 1'b1, reciprocal_speed(60));         // 펄스 14개 (tick 에지 펄스 포함)
-        expect_tick(first + 2280, 1'b1, reciprocal_speed(60));         // 펄스 14개 (앞 tick 에지 펄스 제외)
-        expect_tick(first + 3121, 1'b1, reciprocal_speed(60));         // 펄스 에지 + 1 : 14개
-        run_schedule("TC12 pulse on tick edge", first + 3123);
+      // TC12 : 주기 60 펄스 53개(펄스 에지 10 ~ 3,130), tick 에지 170, 610, 1,450, 2,290, 3,131
+      //        610 : 창 펄스 8개(tick 에지 610의 펄스 포함) → 저속 3,792
+      //        1,450 : 펄스 14개(tick 에지 1,450의 펄스 포함) → 고속 3,185
+      //        2,290 : 펄스 14개(앞 tick 에지 1,450의 펄스 제외) → 3,185
+      //        3,131 : 펄스 에지 3,130 + 1 → 펄스 14개, 3,185
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC12");
+            send_pulses("TC12", 60, 52);
+         end
+         begin
+            repeat (169) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC12 FAIL : no speed_valid after tick 170"); error_count++; end
+            assert (speed === 3792) else begin $error("TC12 FAIL : speed %0d after tick 170, expected 3792", speed); error_count++; end
+            repeat (438) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC12 FAIL : no speed_valid after tick 610"); error_count++; end
+            assert (speed === 3792) else begin $error("TC12 FAIL : speed %0d after tick 610, expected 3792", speed); error_count++; end
+            repeat (838) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC12 FAIL : no speed_valid after tick 1450"); error_count++; end
+            assert (speed === 3185) else begin $error("TC12 FAIL : speed %0d after tick 1450, expected 3185", speed); error_count++; end
+            repeat (838) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC12 FAIL : no speed_valid after tick 2290"); error_count++; end
+            assert (speed === 3185) else begin $error("TC12 FAIL : speed %0d after tick 2290, expected 3185", speed); error_count++; end
+            repeat (839) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC12 FAIL : no speed_valid after tick 3131"); error_count++; end
+            assert (speed === 3185) else begin $error("TC12 FAIL : speed %0d after tick 3131, expected 3185", speed); error_count++; end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 53) else begin $error("TC12 FAIL : pulse count %0d, expected 53", pulse_count); error_count++; end
+      assert (valid_count == 5) else begin $error("TC12 FAIL : speed_valid count %0d, expected 5", valid_count); error_count++; end
 
-        //----------------------------------------------------
-        // TC13 나눗셈 중 리셋
-        //----------------------------------------------------
-        apply_reset(RESET_CYCLES, "TC13 reset");
-        first = clock + 10;
-        add_pulse(first);
-        add_pulse(first + 200);
-        run_schedule("TC13 before reset", first + 200 + 9);
-        if (dut.divider_busy !== 1'b1) fail("TC13 guard: divider not busy before reset");
-        apply_reset(2, "TC13 reset during division");
-        first = clock + 10;
-        add_pulse(first);
-        add_pulse(first + 300);
-        expect_tick(first + 40, 1'b0, 0);                              // 리셋 뒤 첫 펄스 : 나눗셈 없음
-        expect_tick(first + 300 + 40, 1'b1, reciprocal_speed(300));
-        run_schedule("TC13 after reset", first + 300 + 42);
+      // TC13-1 : 펄스 에지 10, 210 → 둘째 펄스 + 9 하강 에지(219)는 나눗셈 중 (DUT 내부 divider_busy로 시점 확인)
+      //          여기서 rst를 2클럭 '1'로 → 나눗셈 결과 버림
+      reset_dut();
+      repeat (7) @(negedge clk);
+      send_pulse("TC13");
+      send_pulses("TC13", 200, 1);
+      repeat (10) @(negedge clk);
+      assert (dut.divider_busy === 1'b1) else begin $error("TC13 FAIL : divider not busy before the reset (test timing)"); error_count++; end
+      rst = 1'b1;
+      repeat (2) @(negedge clk);
+      rst = 1'b0;
 
-        //----------------------------------------------------
-        // TC14 나눗셈 끝과 시간 초과가 같은 클럭 (dut_tight)
-        //----------------------------------------------------
-        // 주기 34 : 나눗셈은 펄스 에지 + 34에 끝나고, 그 에지에 시간 초과(33 이상)이며 다음 펄스도 온다.
-        apply_reset(RESET_CYCLES, "TC14 reset");
-        first = clock + 10;
-        add_pulse_train(first, 34, 12);
-        for (int k = 2; k <= 10; k++) begin
-            tick_edge = first + k * 34 + 10;
-            expect_tick(tick_edge, 1'b1, reciprocal_speed(34));
-            tight_expect[tick_edge] = 0;
-        end
-        run_schedule("TC14 period 34", tick_edge + 2);
+      // TC13-2 : 리셋을 푼 뒤 펄스 에지 10과 tick 50 → 리셋 뒤 첫 펄스라 나눗셈 안 함, 버린 결과도 없음 → 0
+      //          펄스 에지 310(주기 300)과 tick 350 → 227,555 / 300 = 758
+      //          이 TC의 pulse는 리셋 앞뒤 모두 4개, speed_valid는 2번
+      repeat (7) @(negedge clk);
+      send_pulse("TC13");
+      repeat (40) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC13 FAIL : no speed_valid after tick 50"); error_count++; end
+      assert (speed === 0) else begin $error("TC13 FAIL : speed %0d after the first pulse following reset, expected 0", speed); error_count++; end
+      repeat (256) @(negedge clk);
+      send_pulse("TC13");
+      repeat (40) @(negedge clk);
+      send_tick();
+      @(negedge clk);
+      assert (speed_valid === 1'b1) else begin $error("TC13 FAIL : no speed_valid after tick 350"); error_count++; end
+      assert (speed === 758) else begin $error("TC13 FAIL : speed %0d after tick 350, expected 758", speed); error_count++; end
+      @(negedge clk);
+      assert (pulse_count == 4) else begin $error("TC13 FAIL : pulse count %0d, expected 4", pulse_count); error_count++; end
+      assert (valid_count == 2) else begin $error("TC13 FAIL : speed_valid count %0d, expected 2", valid_count); error_count++; end
 
-        // 주기 33 : 시간 초과 없음. 나눗셈 중에 온 펄스는 건너뛰어 두 펄스마다 나눗셈.
-        apply_reset(RESET_CYCLES, "TC14 reset");
-        first = clock + 10;
-        add_pulse_train(first, 33, 12);
-        for (int k = 3; k <= 10; k++) begin
-            tick_edge = first + k * 33 + 10;
-            expect_tick(tick_edge, 1'b1, reciprocal_speed(33));
-            tight_expect[tick_edge] = TIGHT_NUMERATOR / 33;
-        end
-        run_schedule("TC14 period 33", tick_edge + 2);
+      // TC14-1 : 주기 34 펄스 11개(펄스 에지 10 ~ 350), tick 에지 88, 이후 34 간격 8번(122 ~ 360)
+      //          dut : 227,555 / 34 = 6,692 → 4,096
+      //          dut_tight : 나눗셈이 끝나는 클럭(펄스 에지 + 34)이 시간 초과(34클럭) 클럭이라 시간 초과가 이겨 0
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC14");
+            send_pulses("TC14", 34, 10);
+         end
+         begin
+            repeat (87) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC14 FAIL : no speed_valid after tick 88 (period 34)"); error_count++; end
+            assert (speed === 4096) else begin $error("TC14 FAIL : speed %0d after tick 88 (period 34), expected 4096", speed); error_count++; end
+            assert (speed_tight === 0) else begin $error("TC14 FAIL : timeout 34 speed %0d after tick 88 (period 34), expected 0", speed_tight); error_count++; end
+            repeat (8) begin
+               repeat (32) @(negedge clk);
+               send_tick();
+               @(negedge clk);
+               assert (speed_valid === 1'b1) else begin $error("TC14 FAIL : no speed_valid (period 34)"); error_count++; end
+               assert (speed === 4096) else begin $error("TC14 FAIL : speed %0d (period 34), expected 4096", speed); error_count++; end
+               assert (speed_tight === 0) else begin $error("TC14 FAIL : timeout 34 speed %0d (period 34), expected 0", speed_tight); error_count++; end
+            end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 11) else begin $error("TC14 FAIL : pulse count %0d (period 34), expected 11", pulse_count); error_count++; end
+      assert (valid_count == 9) else begin $error("TC14 FAIL : speed_valid count %0d (period 34), expected 9", valid_count); error_count++; end
 
-        $display("TEST PASS tb_encoder_speed_hybrid reset and constants, pulse timing, no period value, first division at pulse + 35, steady low speed, quarter filter up %0d down %0d, reciprocal clamp, high speed, hysteresis, timeout at clock %0d and restart, back-to-back ticks, pulse on tick edge, reset during division, division end in the timeout clock (timeout 34: period 34 gives 0, period 33 gives %0d); speed checks %0d low %0d high %0d hold high %0d hold low %0d zero %0d full scale %0d",
-                 filter_up, filter_down, TIMEOUT_CLOCKS, TIGHT_NUMERATOR / 33, speed_checks, low_picks, high_picks, hold_high, hold_low,
-                 zero_picks, full_scale_windows);
-        $finish;
-    end
+      // TC14-2 : 주기 33 펄스 11개(펄스 에지 10 ~ 340), tick 에지 119, 이후 33 간격 7번(152 ~ 350)
+      //          dut : 227,555 / 33 = 6,895 → 4,096
+      //          dut_tight : 시간 초과 없음, 77,368 / 33 = 2,344 (나눗셈 중 펄스는 건너뛰어 두 펄스마다 나눗셈)
+      reset_dut();
+      fork
+         begin
+            repeat (7) @(negedge clk);
+            send_pulse("TC14");
+            send_pulses("TC14", 33, 10);
+         end
+         begin
+            repeat (118) @(negedge clk);
+            send_tick();
+            @(negedge clk);
+            assert (speed_valid === 1'b1) else begin $error("TC14 FAIL : no speed_valid after tick 119 (period 33)"); error_count++; end
+            assert (speed === 4096) else begin $error("TC14 FAIL : speed %0d after tick 119 (period 33), expected 4096", speed); error_count++; end
+            assert (speed_tight === 2344) else begin $error("TC14 FAIL : timeout 34 speed %0d after tick 119 (period 33), expected 2344", speed_tight); error_count++; end
+            repeat (7) begin
+               repeat (31) @(negedge clk);
+               send_tick();
+               @(negedge clk);
+               assert (speed_valid === 1'b1) else begin $error("TC14 FAIL : no speed_valid (period 33)"); error_count++; end
+               assert (speed === 4096) else begin $error("TC14 FAIL : speed %0d (period 33), expected 4096", speed); error_count++; end
+               assert (speed_tight === 2344) else begin $error("TC14 FAIL : timeout 34 speed %0d (period 33), expected 2344", speed_tight); error_count++; end
+            end
+         end
+      join
+      @(negedge clk);
+      assert (pulse_count == 11) else begin $error("TC14 FAIL : pulse count %0d (period 33), expected 11", pulse_count); error_count++; end
+      assert (valid_count == 8) else begin $error("TC14 FAIL : speed_valid count %0d (period 33), expected 8", valid_count); error_count++; end
+
+      //------------------------------------------------------
+      // 결과 출력과 끝 : TC나 SVA에서 FAIL이 하나라도 있으면 TEST PASS를 찍지 않는다
+      //------------------------------------------------------
+      if (error_count == 0)
+         $display("TEST PASS tb_encoder_speed_hybrid TC1-TC14 (reset and constants, pulse timing, no period value, first division at pulse + 35, steady low speed, quarter filter up and down, reciprocal clamp, high speed, hysteresis, timeout at clock %0d and restart, back-to-back ticks, pulse on tick edge, reset during division, division end in the timeout clock) and SVA A1-A7; speed checks %0d, pulses %0d",
+                  TIMEOUT_CLOCKS, valid_total, pulse_total);
+      else
+         $display("TEST FAIL tb_encoder_speed_hybrid errors %0d", error_count);
+      $finish;
+
+   end : stim_proc
+
 endmodule : tb_encoder_speed_hybrid

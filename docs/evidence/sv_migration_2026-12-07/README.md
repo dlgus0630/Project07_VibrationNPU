@@ -13,7 +13,7 @@
 | `axi_vibration_top` | PASS (원래 tb_axi 검사 전부, 리셋, Golden 결과 레지스터, 읽기 표, strobe 규칙과 SLVERR 주소, 핸드셰이크, SPI frame, 코어 제어, 동작 중 리셋, 같은 클럭 사건(TC1~TC10), SVA A1~A11(assert 13개) : B 대기 271·R 대기 5,564클럭, 쓰기 90·읽기 1,852번) | PASS (설정 2가지(SPI 반주기 50·1클럭), 리셋 전 1회와 매 클럭 400,000회, 쓰기 13,112 OKAY·37,912 SLVERR, 읽기 54,352 OKAY·11,359 SLVERR, 처리 443번, SPI 전송 217·1,591번, 리셋 18번, 같은 클럭 사건 101번) | 이득 읽기 0 확장, duty byte 1 무시, B 대기 중 AW 받음, done을 쓰기 뒤에 적용, SPI busy에서 start 펄스 뺌, STATUS busy에서 start 펄스 뺌, SPI done을 쓰기 뒤에 적용 모두 두 시험에서 실패 |
 | `encoder_quadrature` | PASS (리셋, 동기화 지연 3클럭, 정방향·역방향 최고 속도, 네 위상에서 방향 바꾸기, 잘못된 전이 네 가지, clear 우선순위, 100번째 클럭의 시간 초과(duty 0, enabled 0, 구동 끊김, 이동, 멈춘 채 clear), 양방향 넘침, 위치 쓰기 우선, 전이 수 포화 65,535, 동작 중 리셋과 리셋 뒤 입력 위상, 무작위 2,000단계(TC1~TC13), SVA A1~A7) | PASS (설정 3가지(시간 초과 100·246·20,000,000클럭), 리셋 전 1회와 매 클럭 400,000회, 정방향 33,720·역방향 26,169·잘못된 전이 80,879번(65,535에서 4,500번), 위치 쓰기 2,604번, 시간 초과 140·29번, 넘침 596번, 같은 클럭 사건 927번) | 정방향 넘침 판정에서 부호 조건 뺌, 멈춘 채 clear가 시간 초과를 이김, 전이 수 포화 뺌, 이동 클럭의 위치 쓰기 무시, 시간 초과 한 클럭 늦음, 동기화 1단, duty 0도 구동으로 봄 모두 두 시험에서 실패 |
 | `unsigned_divider` | PASS (리셋, 32비트 타이밍(받은 뒤 32클럭째 done), 0으로 나누기, 경계값, 엔코더 속도 분자 나눗셈, 처리 중 start 무시, start를 1로 둔 연속 나눗셈, 처리 중 리셋, 8비트 65,536쌍·2비트 16쌍 전수, 64비트 508개, 32비트 무작위 3,000개(TC1~TC12), SVA A1~A6) | PASS (폭 4가지(8·2·64·기본값 32), 리셋 전 1회와 매 클럭 400,000회, 나눗셈 시작 8비트 46,851·2비트 141,729·64비트 7,175·32비트 13,730번, 처리 중 리셋 302·175·368번) | 0으로 나누기 몫 0, 빼기 조건 `>`, 마지막 비트 한 클럭 앞당김, 처리 중 start 받음, 마지막 몫 비트 빠뜨림, 리셋에서 몫 유지 모두 두 시험에서 실패 |
-| `encoder_speed_hybrid` | PASS (리셋과 상수, 펄스 시점, 저속 값 없음, 첫 나눗셈 반영 경계(둘째 펄스 + 34·35 에지), 저속 안정, 1/4 필터 오르내림, 역수 4096 제한, 고속 경로(창 펄스 18개 이상 4096), 선택 유지, 시간 초과 경계(마지막 펄스 + 9,999·10,000 에지)와 재시작, 연속 tick, tick 에지의 펄스, 나눗셈 중 리셋, 나눗셈 끝과 시간 초과가 같은 클럭(TC1~TC14), SVA A1~A7 : speed 확인 102번) | PASS (설정 4가지(시간 초과 10,000·34·1,073,766클럭(분자 넘침)·기본값), 리셋 전 1회와 매 클럭 400,000회, 펄스 16,305·나눗셈 3,514번(나눗셈 중 펄스 12,766번), 시간 초과 5·38번, 선택 유지 고속 7·11·16번·저속 19·53·42번, 같은 클럭 사건 : 연속 tick 17,323·tick 클럭의 펄스 1,928·나눗셈 중 리셋 9·나눗셈 끝과 시간 초과 705번) | tick 클럭의 펄스 뺌, 필터 반올림 뺌, 첫 값도 필터, 시간 초과 한 클럭 늦음, 연속 tick의 둘째도 2단계, 문턱 사이 선택 유지 뺌, 첫 펄스에서 나눗셈, 나눗셈 끝이 시간 초과를 이김 모두 두 시험에서 실패 |
+| `encoder_speed_hybrid` | PASS (리셋과 상수, 펄스 시점, 저속 값 없음, 첫 나눗셈 반영 경계(둘째 펄스 + 34·35 에지), 저속 안정, 1/4 필터 오르내림, 역수 4096 제한, 고속 경로(창 펄스 18개 이상 4096), 선택 유지, 시간 초과 경계(마지막 펄스 + 9,999·10,000 에지)와 재시작, 연속 tick, tick 에지의 펄스, 나눗셈 중 리셋, 나눗셈 끝과 시간 초과가 같은 클럭(TC1~TC14), SVA A1~A7 : speed 확인 102번, pulse 575개. 2026-12-09 순차 형식으로 다시 씀) | PASS (설정 4가지(시간 초과 10,000·34·1,073,766클럭(분자 넘침)·기본값), 리셋 전 1회와 매 클럭 400,000회, 펄스 16,305·나눗셈 3,514번(나눗셈 중 펄스 12,766번), 시간 초과 5·38번, 선택 유지 고속 7·11·16번·저속 19·53·42번, 같은 클럭 사건 : 연속 tick 17,323·tick 클럭의 펄스 1,928·나눗셈 중 리셋 9·나눗셈 끝과 시간 초과 705번) | tick 클럭의 펄스 뺌, 필터 반올림 뺌, 첫 값도 필터, 시간 초과 한 클럭 늦음, 연속 tick의 둘째도 2단계, 문턱 사이 선택 유지 뺌, 첫 펄스에서 나눗셈, 나눗셈 끝이 시간 초과를 이김 모두 두 시험에서 실패 |
 
 ## reset_sync
 
@@ -206,12 +206,19 @@
 
 ## encoder_speed_hybrid
 
-- 실행일 : 2026-12-08 KST. 파일 : `encoder_speed_hybrid/validation.json`(앞 모듈 시험 18개도 함께), `encoder_speed_hybrid/*_console.txt`
+- 실행일 : 이전은 2026-12-08 KST다. 단위 시험을 2026-12-09 KST에 다시 쓰고 회귀 20개를 다시 돌렸다(아래 "단위 시험 다시 쓰기").
+- 파일 :
+  - `encoder_speed_hybrid/validation.json` : 2026-12-09 회귀 20개
+  - `encoder_speed_hybrid/*_console.txt`
+  - `encoder_speed_hybrid/unit_tb_boundary_waveforms.md`
 - 위치는 모터 영역 `fourier/rtl/motor/`다. 속도 폭(13비트, `REG_SPEED_MEASURED` 필드인 `DUTY_VALUE_W`), 최대 속도 4096, 카운터·곱 폭, parameter 기본값, 역수·분자 계산 함수는 `fourier/rtl/pkg/encoder_pkg.sv`에 두었다. 시간 초과 클럭 수 함수는 직교 엔코더와 함께 쓰도록 `quad_timeout_clocks`에서 `encoder_timeout_clocks`로 이름만 바꿨다(`encoder_quadrature.sv` 한 줄, 동작 변화 없음).
 - Verilog 참조는 한 always 블록에 동기화, 펄스 주기, 창 펄스 수, 나눗셈 요청, 저속 값 필터, 두 단계 속도 계산을 모두 두었다. SystemVerilog판은 펄스·시간 초과 판정, 창 계산, 역수 제한·필터 증분을 `always_comb` 셋으로 빼고, 레지스터를 동기화, 펄스 주기, 창 펄스 수, 나눗셈 요청, 저속 값, 1단계 저장, 2단계 출력 프로세스로 나눴다. 같은 클럭에 겹치는 갱신은 Verilog 참조의 순서대로 적었다(새 펄스가 주기 증가보다, tick이 창 증가보다, 시간 초과가 나눗셈 결과보다, 2단계의 pending 지움이 1단계보다 우선).
 - 리셋 전 구간 : speed, speed_valid는 세 판, 네 설정 모두 X로 같았다. pulse는 SystemVerilog·VHDL이 X이고 Verilog 참조가 0이었다. Verilog 참조의 pulse는 연속 할당인데, 회귀가 쓰는 XSim 기본 elaboration에서는 0으로 보이고 `-debug all`로 elaboration하면 X였다(참조만 따로 돌려 확인). 그래서 리셋 전에는 Verilog 참조와 pulse만 빼고 비교하고 세 값을 기록한다(`fft64_features`의 리셋 전 예외와 같은 방식).
 - 원래 시험 : 속도 엔코더 단독 시험은 없어서 단위 시험과 동등성 시험을 새로 썼다. 최상위 시험의 속도 경로 검사는 최상위를 옮길 때 대응한다.
-- 단위 시험 : 시험마다 펄스를 받을 에지와 tick 에지를 먼저 정하고, 기대값은 TB가 따로 계산한다(창 펄스 수를 세고, 창 값 = 펄스 수 × 932,068 >> 12, 저속 값 = min(227,555 / 주기, 4096)과 1/4 필터, 선택 규칙). 저속 값은 나눗셈을 시작한 펄스 에지 + 34에 바뀌어 + 35 에지의 tick부터 보인다. 시험하지 않은 것 : 2^32클럭이 걸리는 카운터 포화와 측정 주기 넘침(Verilog 참조와 같은 동작이며 RTL 머리말에 적었다).
+- 단위 시험 : TC마다 펄스·tick을 넣고 클럭을 기다린 뒤 기대값을 확인하는 순서로 위에서 아래로 적었다.
+  - 기대값은 명세 식으로 구한 숫자를 TC 본문에 적었다(창 값 = 펄스 수 × 932,068 >> 12, 저속 값 = min(227,555 / 주기, 4096)과 1/4 필터, 선택 규칙).
+  - 저속 값은 나눗셈을 시작한 펄스 에지 + 34에 바뀌어 + 35 에지의 tick부터 보인다.
+  - 시험하지 않은 것 : 2^32클럭이 걸리는 카운터 포화와 측정 주기 넘침. Verilog 참조와 같은 동작이며 RTL 머리말에 적었다.
 - 동등성 시험 : 설정 fast·timeout 34·numerator wrap은 보조 모듈 `encoder_speed_hybrid_three_way` 하나씩이고, 기본값 설정은 parameter를 넘기지 않은 세 인스턴스를 TB에 직접 두었다. 설정마다 SystemVerilog판과 Verilog 참조의 분자·역수·시간 초과 클럭 수를 TB 계산값과 비교한다(numerator wrap은 64비트 분자 2^32 + 100,000의 아래 32비트 100,000). 엔코더 A는 고정·흔들리는·천천히 바뀌는 주기(2 .. 3,000클럭), 무작위 값, 멈춤(16,000클럭까지)으로, tick은 일정 간격(1 .. 2,000클럭)·무작위·매 클럭·없음으로 바꾼다. 400,000클럭 동안 리셋 25번.
 
   | 설정 | 나눗셈 끝 | 필터 오름·내림 | 4096 제한 | 시간 초과 | 선택 0·고속·저속 | 선택 유지 고속·저속 | 창 full scale | 나눗셈 끝과 시간 초과 |
@@ -222,18 +229,56 @@
 
 - 오류 주입 :
 
-  | 바꾼 곳 | 단위 시험 | 동등성 시험 |
+  | 바꾼 곳 | 단위 시험 (2026-12-09 다시 쓴 TB, 첫 실패와 FAIL 수) | 동등성 시험 (2026-12-08) |
   |---|---|---|
-  | 창 펄스 수에서 tick 클럭의 펄스를 뺌 | "TC8 period 50 speed 3640 expected 3868" | "timeout 34 speed cycle 2888" |
-  | 필터 증분(올라갈 때)의 반올림 +2를 뺌 | "TC6 quarter filter speed 1356 expected 1357" | "numerator wrap speed cycle 7949" |
-  | 첫 나눗셈 값도 필터를 거침 | "TC4 tick at second pulse + 35 speed 284 expected 1137" | "fast speed cycle 99" |
-  | 시간 초과 비교 `>=`를 `>`로(한 클럭 늦음) | "TC10 timeout and restart speed 1137 expected 0" | "fast speed cycle 51514" |
-  | 연속 tick의 둘째도 2단계를 함(pending 지움보다 tick 우선) | "TC11 back-to-back ticks speed_valid 1 without a tick two edges before" | "fast speed_valid cycle 3" |
-  | 문턱 사이에서 고속 선택을 유지하지 않음 | "TC9 hysteresis speed 3792 expected 2730" | "numerator wrap speed cycle 33773" |
-  | 리셋 뒤 첫 펄스에서도 나눗셈 요청 | "TC3 no period value speed 4096 expected 0" | "timeout 34 speed cycle 99" |
-  | 나눗셈 끝과 시간 초과가 같은 클럭이면 나눗셈 결과가 이김 | "TC14 period 34 timeout 34 speed 2275 expected 0" | "timeout 34 speed cycle 371698" |
+  | 창 펄스 수에서 tick 클럭의 펄스를 뺌 | "TC8 FAIL : speed 3640 after tick 1010 (period 50), expected 3868" (6) | "timeout 34 speed cycle 2888" |
+  | 필터 증분(올라갈 때)의 반올림 +2를 뺌 | "TC6 FAIL : speed 1356 after tick 900, expected 1357" (11) | "numerator wrap speed cycle 7949" |
+  | 첫 나눗셈 값도 필터를 거침 | "TC4 FAIL : speed 284 at second pulse + 35, expected 1137" (87) | "fast speed cycle 99" |
+  | 시간 초과 비교 `>=`를 `>`로(한 클럭 늦음) | "TC10 FAIL : speed 1137 at last pulse + 10000, expected 0" (10) | "fast speed cycle 51514" |
+  | 연속 tick의 둘째도 2단계를 함(pending 지움보다 tick 우선) | "TC11 FAIL : speed_valid after tick 610 (second of two ticks)" (11) | "fast speed_valid cycle 3" |
+  | 문턱 사이에서 고속 선택을 유지하지 않음 | "TC9 FAIL : speed 3792 after tick 1850 (12 pulses, hold high), expected 2730" (2) | "numerator wrap speed cycle 33773" |
+  | 리셋 뒤 첫 펄스에서도 나눗셈 요청 | "TC3 FAIL : speed 4096 after tick 160, expected 0" (55) | "timeout 34 speed cycle 99" |
+  | 나눗셈 끝과 시간 초과가 같은 클럭이면 나눗셈 결과가 이김 | "TC14 FAIL : timeout 34 speed 2275 after tick 88 (period 34), expected 0" (9) | "timeout 34 speed cycle 371698" |
 
-  처음 돌렸을 때(단위 시험 TC13까지)는 여덟째 오류가 단위 시험을 통과했다. TB 설정의 시간 초과(10,000클럭)가 나눗셈 시간(34클럭)보다 길어 두 사건이 같은 클럭에 올 수 없었기 때문이다. 동등성 시험도 timeout 34 설정에서 371,698번째 클럭에야 드러났다(주기가 정확히 34클럭일 때만 출력에 보인다). 그래서 단위 시험에 시간 초과 34클럭 설정(dut_tight)과 TC14(주기 34는 0, 주기 33은 2,344)를 더하고 여덟 개를 단위 시험으로 다시 돌렸다(위 표의 단위 시험 메시지). 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+  처음 돌렸을 때(단위 시험 TC13까지)는 여덟째 오류가 단위 시험을 통과했다. TB 설정의 시간 초과(10,000클럭)가 나눗셈 시간(34클럭)보다 길어 두 사건이 같은 클럭에 올 수 없었기 때문이다. 동등성 시험도 timeout 34 설정에서 371,698번째 클럭에야 드러났다(주기가 정확히 34클럭일 때만 출력에 보인다). 그래서 단위 시험에 시간 초과 34클럭 설정(dut_tight)과 TC14(주기 34는 0, 주기 33은 2,344)를 더하고 여덟 개를 단위 시험으로 다시 돌렸다. 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+
+### 단위 시험 다시 쓰기 (2026-12-09)
+
+- 이유 : 처음 단위 시험은 클럭 번호를 키로 한 연관 배열 일정표를 범용 task(`run_schedule`)가 돌리는 구조였다. 그래서 TC 본문에서 언제 무엇을 넣고 언제 확인하는지 보이지 않았다.
+- 형식 : 사용자가 정한 TB 형식을 따랐다.
+  - 구분선으로 나눈 영역에 시간·시험 상수, 넣는 선·읽는 선, 인스턴스, 클럭, 공통 task, 연속 감시, 자극과 판정을 둔다.
+  - TC마다 자극 → 클럭 대기 → 기대값 판정을 위에서 아래로 적는다.
+  - 남은 task는 `reset_dut`, `send_pulse`(A 한 클럭 + 두 클럭 뒤 pulse 확인), `send_pulses`, `send_tick` 넷이다.
+  - 펄스 열과 tick이 겹치는 TC는 `fork … join`의 두 흐름을 같은 하강 에지에서 시작한다.
+  - 판정은 `assert … else $error`다. 모든 TC를 끝까지 돌리고 FAIL 수(TC와 SVA)를 센다. 하나라도 있으면 TB가 TEST PASS 대신 `TEST FAIL … errors N`을 찍는다.
+- 자극 보존 : 옛 TB와 새 TB의 작업 사본에 매 상승 에지의 rst·encoder_a·sample_tick을 기록하는 줄을 넣어 비교했다. 리셋 21번을 포함한 58,915클럭 전체가 같았다.
+- 기대값 : TC 본문의 숫자는 명세 식으로 구했다. 옛 TB의 모델 함수가 계산한 102개 값과 모두 같다.
+- 검사 대응 :
+
+  | 옛 TB (`run_schedule`과 모델) | 새 TB |
+  |---|---|
+  | 매 클럭 pulse가 정한 펄스 에지와 같은지 | 시점 : `send_pulse`가 펄스마다 A 상승 + 2 하강 에지에서 확인. 개수 : TC 끝 `pulse_count`(575개). 폭 : A4와 TC2 |
+  | 2단계가 있는 tick 두 클럭 뒤 speed_valid '1'과 speed | TC 본문 assert (speed 확인 102번, 옛 TB와 같음) |
+  | 그 밖의 클럭은 speed_valid '0' | TC 끝 `valid_count`, A1·A6, TC11의 둘째 tick 뒤 '0' 확인 |
+  | speed_valid 없는 클럭에 speed 유지 | A2 |
+  | TC14 dut_tight의 speed | TC 본문 assert |
+  | 모델의 선택 횟수 확인(창 4096 두 번 이상, 선택 유지 고속·저속 두 번 이상, 필터 오름·내림) | TC 주석의 창 펄스 수와 본문 기대값으로 바뀜 : TC8 4096 두 번, TC9 유지 네 번, TC6 오름·내림 여섯 번씩 |
+
+- 경계 확인 : 작업 사본에서 TB 쪽을 한 클럭씩 바꾸면 모두 TEST FAIL이었다.
+
+  | 바꾼 곳 | 첫 실패 |
+  |---|---|
+  | TC4-1 tick 한 클럭 늦게(펄스 + 35) | "TC4 FAIL : speed 1137 at second pulse + 34, expected 0" |
+  | TC4-2 tick 한 클럭 일찍(펄스 + 34) | "TC4 FAIL : speed 0 at second pulse + 35, expected 1137" |
+  | TC10-1 tick 한 클럭 늦게(마지막 펄스 + 10,000) | "TC10 FAIL : speed 0 at last pulse + 9999, expected 1137" |
+  | TC10-2 tick 한 클럭 일찍(마지막 펄스 + 9,999) | "TC10 FAIL : speed 1137 at last pulse + 10000, expected 0" |
+  | TC4-2 확인을 한 클럭 일찍 | "TC4 FAIL : no speed_valid after tick at second pulse + 35" |
+  | TC4-2 확인을 한 클럭 늦게 | "TC4 FAIL : no speed_valid after tick at second pulse + 35" |
+  | TC4-2 첫 펄스 한 클럭 일찍(주기 201) | "TC4 FAIL : speed 1132 at second pulse + 35, expected 1137" |
+
+- 경합 : 입력은 하강 에지에서 바꾸고, 개수 감시와 SVA는 상승 에지에서 그 에지 직전 값을 읽는다. TC의 판정은 하강 에지에서 한다.
+- 경계 파형 : TC4, TC10, TC11, TC12, TC14의 클럭별 값을 `encoder_speed_hybrid/unit_tb_boundary_waveforms.md`에 두었다. 값은 모두 TC 주석의 타이밍과 같다.
+- 오류 주입 : 위 표의 여덟 개를 다시 쓴 단위 시험에 넣었다. 모두 TEST FAIL이었고, 첫 실패 TC와 값은 옛 단위 시험과 같았다. 확인한 뒤 원래대로 되돌렸다(파일 비교로 확인). 동등성 시험은 바꾸지 않았다.
 
 ## 동등성 시험을 신호별 비교로 정리
 
