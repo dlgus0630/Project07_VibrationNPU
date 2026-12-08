@@ -1,0 +1,35 @@
+# scenario w_taken_branch, core m2, condition C0 (if_req/if_resp/data_req/data_resp periods (0, 0, 0, 0))
+# cycles=20 retired=5 (golden trace and data port match)
+# cycle = clock edges since reset release; each row shows values before that edge.
+# program:
+  000: 00100093  addi x1,x0,1
+  004: 00100113  addi x2,x0,1
+  008: 00208663  beq x1,x2,+12
+  00c: 11100193  addi x3,x0,273
+  010: 22200213  addi x4,x0,546
+  014: 00500293  addi x5,x0,5
+  018: 00128313  addi x6,x5,1
+  01c: 00100073  ebreak
+
+cycle | IF port      | ID (IF/ID)        | EX (ID/EX)        | MEM (EX/MEM)      | WB (MEM/WB)       | DATA port | retire_pc | events
+------+--------------+-------------------+-------------------+-------------------+-------------------+-----------+-----------+---------
+0     | -            | -                 | -                 | -                 | -                 | -         |           |
+1     | req 000      | -                 | -                 | -                 | -                 | -         |           |
+2     | resp         | -                 | -                 | -                 | -                 | -         |           |
+3     | req 004      | 000:addi x1,x0,1  | -                 | -                 | -                 | -         |           |
+4     | resp         | -                 | 000:addi x1,x0,1  | -                 | -                 | -         |           |
+5     | req 008      | 004:addi x2,x0,1  | -                 | 000:addi x1,x0,1  | -                 | -         |           |
+6     | resp         | -                 | 004:addi x2,x0,1  | -                 | 000:addi x1,x0,1  | -         |           |
+7     | req 00c      | 008:beq x1,x2,+12 | -                 | 004:addi x2,x0,1  | -                 | -         | 000       |
+8     | resp discard | -                 | 008:beq x1,x2,+12 | -                 | 004:addi x2,x0,1  | -         |           | redirect
+9     | -            | -                 | -                 | 008:beq x1,x2,+12 | -                 | -         | 004       |
+10    | req 014      | -                 | -                 | -                 | 008:beq x1,x2,+12 | -         |           |
+11    | resp         | -                 | -                 | -                 | -                 | -         | 008       |
+12    | req 018      | 014:addi x5,x0,5  | -                 | -                 | -                 | -         |           |
+13    | resp         | -                 | 014:addi x5,x0,5  | -                 | -                 | -         |           |
+14    | req 01c      | 018:addi x6,x5,1  | -                 | 014:addi x5,x0,5  | -                 | -         |           |
+15    | resp         | -                 | 018:addi x6,x5,1  | -                 | 014:addi x5,x0,5  | -         |           |
+16    | req 020      | 01c:ebreak        | -                 | 018:addi x6,x5,1  | -                 | -         | 014       |
+17    | resp discard | -                 | 01c:ebreak        | -                 | 018:addi x6,x5,1  | -         |           |
+18    | -            | -                 | -                 | 01c:ebreak        | -                 | -         | 018       |
+19    | -            | -                 | -                 | -                 | 01c:ebreak        | -         |           |

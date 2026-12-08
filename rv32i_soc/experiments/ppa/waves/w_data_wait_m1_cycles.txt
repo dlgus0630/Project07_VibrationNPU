@@ -1,0 +1,50 @@
+# scenario w_data_wait, core m1, condition C1 (if_req/if_resp/data_req/data_resp periods (0, 0, 5, 13))
+# cycles=36 retired=6 (golden trace and data port match)
+# cycle = clock edges since reset release; each row shows values before that edge.
+# program:
+  000: 10000a37  lui x20,0x10000
+  004: 02a00093  addi x1,x0,42
+  008: 001a2023  sw x1,0(x20)
+  00c: 000a2103  lw x2,0(x20)
+  010: 00300193  addi x3,x0,3
+  014: 00310233  add x4,x2,x3
+  018: 00100073  ebreak
+
+cycle | state      | pc  | instruction     | IF port | DATA port        | retire_pc
+------+------------+-----+-----------------+---------+------------------+----------
+0     | FETCH_REQ  | 000 | lui x20,0x10000 | req 000 | -                |
+1     | FETCH_RESP | 000 | lui x20,0x10000 | resp    | -                |
+2     | EXECUTE    | 000 | lui x20,0x10000 | -       | -                |
+3     | FETCH_REQ  | 004 | addi x1,x0,42   | req 004 | -                | 000
+4     | FETCH_RESP | 004 | addi x1,x0,42   | resp    | -                |
+5     | EXECUTE    | 004 | addi x1,x0,42   | -       | -                |
+6     | FETCH_REQ  | 008 | sw x1,0(x20)    | req 008 | -                | 004
+7     | FETCH_RESP | 008 | sw x1,0(x20)    | resp    | -                |
+8     | EXECUTE    | 008 | sw x1,0(x20)    | -       | -                |
+9     | DATA_REQ   | 008 | sw x1,0(x20)    | -       | st 10000000 wait |
+10    | DATA_REQ   | 008 | sw x1,0(x20)    | -       | st 10000000      |
+11    | DATA_RESP  | 008 | sw x1,0(x20)    | -       | resp wait        |
+12    | DATA_RESP  | 008 | sw x1,0(x20)    | -       | resp wait        |
+13    | DATA_RESP  | 008 | sw x1,0(x20)    | -       | resp             |
+14    | FETCH_REQ  | 00c | lw x2,0(x20)    | req 00c | -                | 008
+15    | FETCH_RESP | 00c | lw x2,0(x20)    | resp    | -                |
+16    | EXECUTE    | 00c | lw x2,0(x20)    | -       | -                |
+17    | DATA_REQ   | 00c | lw x2,0(x20)    | -       | ld 10000000 wait |
+18    | DATA_REQ   | 00c | lw x2,0(x20)    | -       | ld 10000000 wait |
+19    | DATA_REQ   | 00c | lw x2,0(x20)    | -       | ld 10000000 wait |
+20    | DATA_REQ   | 00c | lw x2,0(x20)    | -       | ld 10000000      |
+21    | DATA_RESP  | 00c | lw x2,0(x20)    | -       | resp wait        |
+22    | DATA_RESP  | 00c | lw x2,0(x20)    | -       | resp wait        |
+23    | DATA_RESP  | 00c | lw x2,0(x20)    | -       | resp wait        |
+24    | DATA_RESP  | 00c | lw x2,0(x20)    | -       | resp wait        |
+25    | DATA_RESP  | 00c | lw x2,0(x20)    | -       | resp wait        |
+26    | DATA_RESP  | 00c | lw x2,0(x20)    | -       | resp             |
+27    | FETCH_REQ  | 010 | addi x3,x0,3    | req 010 | -                | 00c
+28    | FETCH_RESP | 010 | addi x3,x0,3    | resp    | -                |
+29    | EXECUTE    | 010 | addi x3,x0,3    | -       | -                |
+30    | FETCH_REQ  | 014 | add x4,x2,x3    | req 014 | -                | 010
+31    | FETCH_RESP | 014 | add x4,x2,x3    | resp    | -                |
+32    | EXECUTE    | 014 | add x4,x2,x3    | -       | -                |
+33    | FETCH_REQ  | 018 | ebreak          | req 018 | -                | 014
+34    | FETCH_RESP | 018 | ebreak          | resp    | -                |
+35    | EXECUTE    | 018 | ebreak          | -       | -                |

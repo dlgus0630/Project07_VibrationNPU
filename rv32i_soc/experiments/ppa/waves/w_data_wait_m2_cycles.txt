@@ -1,0 +1,45 @@
+# scenario w_data_wait, core m2, condition C1 (if_req/if_resp/data_req/data_resp periods (0, 0, 5, 13))
+# cycles=31 retired=6 (golden trace and data port match)
+# cycle = clock edges since reset release; each row shows values before that edge.
+# program:
+  000: 10000a37  lui x20,0x10000
+  004: 02a00093  addi x1,x0,42
+  008: 001a2023  sw x1,0(x20)
+  00c: 000a2103  lw x2,0(x20)
+  010: 00300193  addi x3,x0,3
+  014: 00310233  add x4,x2,x3
+  018: 00100073  ebreak
+
+cycle | IF port      | ID (IF/ID)          | EX (ID/EX)              | MEM (EX/MEM)            | WB (MEM/WB)         | DATA port        | retire_pc | events
+------+--------------+---------------------+-------------------------+-------------------------+---------------------+------------------+-----------+---------
+0     | -            | -                   | -                       | -                       | -                   | -                |           |
+1     | req 000      | -                   | -                       | -                       | -                   | -                |           |
+2     | resp         | -                   | -                       | -                       | -                   | -                |           |
+3     | req 004      | 000:lui x20,0x10000 | -                       | -                       | -                   | -                |           |
+4     | resp         | -                   | 000:lui x20,0x10000     | -                       | -                   | -                |           |
+5     | req 008      | 004:addi x1,x0,42   | -                       | 000:lui x20,0x10000     | -                   | -                |           |
+6     | resp         | -                   | 004:addi x1,x0,42       | -                       | 000:lui x20,0x10000 | -                |           |
+7     | req 00c      | 008:sw x1,0(x20)    | -                       | 004:addi x1,x0,42       | -                   | -                | 000       |
+8     | resp         | -                   | 008:sw x1,0(x20)        | -                       | 004:addi x1,x0,42   | -                |           |
+9     | req 010      | 00c:lw x2,0(x20)    | -                       | 008:sw x1,0(x20) (wait) | -                   | st 10000000 wait | 004       | mem-hold
+10    | resp         | -                   | 00c:lw x2,0(x20) (held) | 008:sw x1,0(x20) (wait) | -                   | st 10000000      |           | mem-hold
+11    | req 014      | 010:addi x3,x0,3    | 00c:lw x2,0(x20) (held) | 008:sw x1,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+12    | resp hold    | 010:addi x3,x0,3    | 00c:lw x2,0(x20) (held) | 008:sw x1,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+13    | resp         | 010:addi x3,x0,3    | 00c:lw x2,0(x20)        | 008:sw x1,0(x20)        | -                   | resp             |           |
+14    | req 018      | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | 008:sw x1,0(x20)    | ld 10000000 wait |           | mem-hold
+15    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | ld 10000000      | 008       | mem-hold
+16    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+17    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+18    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+19    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+20    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+21    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+22    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+23    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+24    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+25    | resp hold    | 014:add x4,x2,x3    | 010:addi x3,x0,3 (held) | 00c:lw x2,0(x20) (wait) | -                   | resp wait        |           | mem-hold
+26    | resp         | 014:add x4,x2,x3    | 010:addi x3,x0,3        | 00c:lw x2,0(x20)        | -                   | resp             |           |
+27    | req 01c      | 018:ebreak          | 014:add x4,x2,x3        | 010:addi x3,x0,3        | 00c:lw x2,0(x20)    | -                |           |
+28    | resp discard | -                   | 018:ebreak              | 014:add x4,x2,x3        | 010:addi x3,x0,3    | -                | 00c       |
+29    | -            | -                   | -                       | 018:ebreak              | 014:add x4,x2,x3    | -                | 010       |
+30    | -            | -                   | -                       | -                       | 018:ebreak          | -                | 014       |

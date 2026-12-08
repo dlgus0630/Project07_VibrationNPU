@@ -1,0 +1,39 @@
+# scenario w_load_use, core m1, condition C0 (if_req/if_resp/data_req/data_resp periods (0, 0, 0, 0))
+# cycles=25 retired=6 (golden trace and data port match)
+# cycle = clock edges since reset release; each row shows values before that edge.
+# program:
+  000: 10000a37  lui x20,0x10000
+  004: 00700093  addi x1,x0,7
+  008: 001a2023  sw x1,0(x20)
+  00c: 000a2103  lw x2,0(x20)
+  010: 002101b3  add x3,x2,x2
+  014: 00118213  addi x4,x3,1
+  018: 00100073  ebreak
+
+cycle | state      | pc  | instruction     | IF port | DATA port   | retire_pc
+------+------------+-----+-----------------+---------+-------------+----------
+0     | FETCH_REQ  | 000 | lui x20,0x10000 | req 000 | -           |
+1     | FETCH_RESP | 000 | lui x20,0x10000 | resp    | -           |
+2     | EXECUTE    | 000 | lui x20,0x10000 | -       | -           |
+3     | FETCH_REQ  | 004 | addi x1,x0,7    | req 004 | -           | 000
+4     | FETCH_RESP | 004 | addi x1,x0,7    | resp    | -           |
+5     | EXECUTE    | 004 | addi x1,x0,7    | -       | -           |
+6     | FETCH_REQ  | 008 | sw x1,0(x20)    | req 008 | -           | 004
+7     | FETCH_RESP | 008 | sw x1,0(x20)    | resp    | -           |
+8     | EXECUTE    | 008 | sw x1,0(x20)    | -       | -           |
+9     | DATA_REQ   | 008 | sw x1,0(x20)    | -       | st 10000000 |
+10    | DATA_RESP  | 008 | sw x1,0(x20)    | -       | resp        |
+11    | FETCH_REQ  | 00c | lw x2,0(x20)    | req 00c | -           | 008
+12    | FETCH_RESP | 00c | lw x2,0(x20)    | resp    | -           |
+13    | EXECUTE    | 00c | lw x2,0(x20)    | -       | -           |
+14    | DATA_REQ   | 00c | lw x2,0(x20)    | -       | ld 10000000 |
+15    | DATA_RESP  | 00c | lw x2,0(x20)    | -       | resp        |
+16    | FETCH_REQ  | 010 | add x3,x2,x2    | req 010 | -           | 00c
+17    | FETCH_RESP | 010 | add x3,x2,x2    | resp    | -           |
+18    | EXECUTE    | 010 | add x3,x2,x2    | -       | -           |
+19    | FETCH_REQ  | 014 | addi x4,x3,1    | req 014 | -           | 010
+20    | FETCH_RESP | 014 | addi x4,x3,1    | resp    | -           |
+21    | EXECUTE    | 014 | addi x4,x3,1    | -       | -           |
+22    | FETCH_REQ  | 018 | ebreak          | req 018 | -           | 014
+23    | FETCH_RESP | 018 | ebreak          | resp    | -           |
+24    | EXECUTE    | 018 | ebreak          | -       | -           |

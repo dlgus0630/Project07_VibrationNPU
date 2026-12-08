@@ -1,0 +1,41 @@
+{
+  "status": "FAIL",
+  "variant": "DF direct load forwarding",
+  "source_digest": "650196c9256e07e7cdf7d4f6e9f66509762b62b5e756bbf73e4c0efa4b6240b9",
+  "input_sha256": {
+    "experiments/alt_direct_fwd/rtl/rv32_forwarding_df.sv": "8c8421df5c7efd63352ccce4fc69ec462bce936d0bc592a16e0f0f2411323c47",
+    "experiments/alt_direct_fwd/rtl/rv32_pipeline_core.sv": "bea8beaf48c7381c985e9d081eae446dbedd4cd7e2a997b310acc03483f305bd",
+    "experiments/alt_direct_fwd/run_regression.py": "c34833dff4a58bf54187c8f14944a83865d2b3bf47e3a83f7cffb3d97060cd7a",
+    "experiments/alt_direct_fwd/verification/df_checker.sv": "0134416593f4d156f8d226a45d52ec54ec7018ce8b7857ae4bedadebccfac4c4",
+    "experiments/alt_direct_fwd/verification/load_use_probe.sv": "e7cc41d551d28fccbd1acdf4c3101a398e8ea2c7c71d08793cc1241c05984513",
+    "experiments/alt_direct_fwd/verification/programs_df.py": "b5676ec1b83e3f44498ed79edd3ff694c5067e774a438c8bb6d43fa608555cd1",
+    "experiments/alt_direct_fwd/verification/tb_forwarding_df.sv": "099247f24f7da2153a99c156374c217aff282ca130e49d4018a3f011324974c2",
+    "rtl/cpu/rv32_alu.sv": "34ec5069e9c3ddee2c0ceeab9e8cb69c7707fdc76915b2987f7c81bd0e550fe0",
+    "rtl/cpu/rv32_decoder.sv": "0d46cc233e5fa5479ea16e79dc01cd246de1d64d187f197741babc9cc4e1cd2b",
+    "rtl/cpu/rv32_immediate.sv": "0cbc146b6c981a24e696b58d939a71a56959d6466112e1176c7b3fe7928b98dc",
+    "rtl/cpu/rv32_lsu.sv": "65b61b837b45cbce31024484f2fc96abd60c4132a1044a6247767146b15341bf",
+    "rtl/cpu/rv32_pkg.sv": "91e8f513e08e90fc6d9980372dc9677a15c70e1940ec96032bf56491933774e3",
+    "rtl/cpu/rv32_regfile.sv": "461aa04e9945891f18ee299c225a4bf6a3330f08801c82de8795ef3e73af6c08",
+    "rtl/memory/rv32_sync_bram.sv": "305ba341e3931c28598ea65c28ff3b778ffb3d38b0dee56fc41721c1513ed025",
+    "rtl/pipeline/rv32_execute.sv": "bdde2901a7f65d3880d7a271500e4977c0eaa67f859e3e78fb8166f4b3c14911",
+    "rtl/pipeline/rv32_fetch.sv": "a81efb9945fc222aa8af7bce2fe05bd6fa695bd7abb8ece515580bcc3c69f22b",
+    "rtl/pipeline/rv32_forwarding.sv": "09a4fe66d162fa7c245521c6c247e734ee903a7c8015eb58913265ef2bcc9666",
+    "rtl/pipeline/rv32_pipeline_core.sv": "2bd22129d2f0fa0b92889a8e3aa3c8d8b72a9de66c02645bc6f119f8e9f510b4",
+    "scripts/verify.py": "ee4166110e6686c1f4a20a2e4580cc21d7de97f73f903a61237af87f54773cc1",
+    "scripts/verify_m2.py": "822d8d1b9574d09b12597f0a4818171acb0745913f93814379ee43886f6e8161",
+    "verification/isa/golden_model.py": "d190bd700ce98fea00de35ab307f00950850c41f8eb55b86366ad04d0f3f67d3",
+    "verification/isa/programs.py": "a4e3380ffbfe60f6deed4c94d1abb8d435f0316b7eb94fb34aa92b3862c9e533",
+    "verification/pipeline/programs_m2.py": "01a3cb6b2dbcd873920539b62d4f8531b4daa030b64643ed1003cae135f32808",
+    "verification/pipeline/tb_pipeline.sv": "ca6528578a83dbcc0afab472095ba46f69fb39dec31f31dc32eab38f052186f1"
+  },
+  "workdir": "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU_RV32I/rv32i_soc/build/alt_direct_fwd/run_n6dl4547",
+  "unit_tb_forwarding_df": {
+    "base_equivalence_vectors": 10000,
+    "direct_forward_vectors": 474
+  },
+  "error": "xsim failed. See /home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU_RV32I/rv32i_soc/build/alt_direct_fwd/run_n6dl4547/df/pipeline.log\nfb47 00000000 00000000 0\nTRACE 000000e4 00095013 0 0 00 00000000 00000000 00000000 0\nDATA 1000001c 00470000 4\nTRACE 000000e8 001a0f23 0 0 00 00000000 1000001c 00470000 4\nTRACE 000000ec 72034793 0 0 0f 1a000720 00000000 00000000 0\nTRACE 000000f0 0066b7b3 0 0 0f 00000000 00000000 00000000 0\nDATA 10000004 00000000 0\nTRACE 000000f4 006a4683 0 0 0d 00000000 00000000 00000000 0\nTRACE 000000f8 00a610b3 0 0 01 ffffaff0 00000000 00000000 0\nDATA 10000034 00000000 0\nTRACE 000000fc 036a1303 0 0 06 00000000 00000000 00000000 0\nTRACE 00000100 00772433 0 0 08 00000000 00000000 00000000 0\nTRACE 00000104 0011f8b3 0 0 11 ffffab40 00000000 00000000 0\nDATA 10000018 00000000 0\nTRACE 00000108 01ba4383 0 0 07 00000000 00000000 00000000 0\nTRACE 0000010c 00c2e0b3 0 0 01 fffffaff 00000000 00000000 0\nDATA 1000003c 00000000 0\nTRACE 00000110 03ea5403 0 0 08 0000ffff 00000000 00000000 0\nTRACE 00000114 0064a333 0 0 06 00000001 00000000 00000000 0\nDATA 10000014 00000000 0\nTRACE 00000118 014a5503 0 0 0a 0000f8f4 00000000 00000000 0\nTRACE 0000011c 00510833 0 0 10 fffffbbc 00000000 00000000 0\nTRACE 00000120 9451b613 0 0 0c 00000000 00000000 00000000 0\nDATA 10000018 00710000 c\nTRACE 00000124 012a1d23 0 0 00 00000000 10000018 00710000 c\nTRACE 00000128 41d45393 0 0 07 00000000 00000000 00000000 0\nTRACE 0000012c 01371033 0 0 00 00000000 00000000 00000000 0\nDATA 1000002c 000000bc 1\nTRACE 00000130 030a0623 0 0 00 00000000 1000002c 000000bc 1\nTRACE 00000134 01359393 0 0 07 ffe00000 00000000 00000000 0\nTRACE 00000138 07648893 0 0 11 00000071 00000000 00000000 0\nDATA 10000018 00480000 c\nDATA 10000004 00000000 0\nTRACE 0000013c 004a1d23 0 0 00 00000000 10000018 00480000 c\nTRACE 00000140 004a2303 0 0 06 fc000580 00000000 00000000 0\nTRACE 00000144 001416b3 0 0 0d 80000000 00000000 00000000 0\nDATA 10000034 00000000 0\n\nTime: 11835 ns Started: 11835 ns Scope: /df_checker File: /home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU_RV32I/rv32i_soc/experiments/alt_direct_fwd/verification/df_checker.sv Line:43\nFatal: Forwarded rs2 differs from the load response\nTime: 11835 ns  Iteration: 2  Process: /df_checker//df_checker  Scope: df_checker  File: /home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU_RV32I/rv32i_soc/experiments/alt_direct_fwd/verification/df_checker.sv Line: 45\n$finish called at time : 11835 ns\nexit\nINFO: [Common 17-206] Exiting xsim at Mon Dec  7 02:10:13 2026...\n",
+  "gates_after_run": {
+    "verify.py check": "PASS current M1 gate: /home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU_RV32I/rv32i_soc/build/m1/pass.json",
+    "verify_m2.py check": "PASS current M2 gate: /home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU_RV32I/rv32i_soc/build/m2/pass.json"
+  }
+}

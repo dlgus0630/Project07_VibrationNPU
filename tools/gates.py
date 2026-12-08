@@ -13,6 +13,9 @@ def digest():
         if not path.is_file():
             continue
         relative = path.relative_to(ROOT)
+        # The RV32I suite owns its own inputs and markers.
+        if relative.parts[0] == 'rv32i_soc':
+            continue
         if any(part in EXCLUDED for part in relative.parts):
             continue
         if path.suffix.lower() == '.md':

@@ -1,0 +1,25 @@
+variant,core,condition,set,programs,geomean_cpi,geomean_ipc,members
+base,m1,C0,all_retired_ge1,18,4.9691,0.2012,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait k_memcpy k_checksum k_bubble_sort
+base,m1,C0,kernels,3,3.5005,0.2857,k_memcpy k_checksum k_bubble_sort
+base,m1,C0,isa_m1,10,5.6293,0.1776,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access
+base,m1,C0,hazard_m2,5,4.7776,0.2093,raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait
+base,m1,C1,all_retired_ge1,18,7.2306,0.1383,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait k_memcpy k_checksum k_bubble_sort
+base,m1,C1,kernels,3,5.5099,0.1815,k_memcpy k_checksum k_bubble_sort
+base,m1,C1,isa_m1,10,7.9017,0.1266,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access
+base,m1,C1,hazard_m2,5,7.1270,0.1403,raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait
+base,m1,C2,all_retired_ge1,18,13.1390,0.0761,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait k_memcpy k_checksum k_bubble_sort
+base,m1,C2,kernels,3,9.1180,0.1097,k_memcpy k_checksum k_bubble_sort
+base,m1,C2,isa_m1,10,14.5588,0.0687,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access
+base,m1,C2,hazard_m2,5,13.3239,0.0751,raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait
+base,m2,C0,all_retired_ge1,18,4.7871,0.2089,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait k_memcpy k_checksum k_bubble_sort
+base,m2,C0,kernels,3,2.5151,0.3976,k_memcpy k_checksum k_bubble_sort
+base,m2,C0,isa_m1,10,6.2588,0.1598,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access
+base,m2,C0,hazard_m2,5,4.1206,0.2427,raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait
+base,m2,C1,all_retired_ge1,18,7.8533,0.1273,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait k_memcpy k_checksum k_bubble_sort
+base,m2,C1,kernels,3,4.4448,0.2250,k_memcpy k_checksum k_bubble_sort
+base,m2,C1,isa_m1,10,9.6584,0.1035,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access
+base,m2,C1,hazard_m2,5,7.3058,0.1369,raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait
+base,m2,C2,all_retired_ge1,18,12.0132,0.0832,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait k_memcpy k_checksum k_bubble_sort
+base,m2,C2,kernels,3,6.5427,0.1528,k_memcpy k_checksum k_bubble_sort
+base,m2,C2,isa_m1,10,15.2469,0.0656,directed random_42 random_2026 untaken_unaligned load_align store_align load_access x0_load_access store_access fetch_access
+base,m2,C2,hazard_m2,5,10.7385,0.0931,raw_chain mem_wait_branch older_load_fault store_fault wb_retained_during_wait
