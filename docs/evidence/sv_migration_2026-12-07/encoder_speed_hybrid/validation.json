@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-08T19:29:05+00:00",
+  "timestamp_utc": "2026-12-08T19:58:46+00:00",
   "tool": "Vivado/XSim 2024.2 (xvlog -sv, xvhdl --2008, xelab without --relax)",
   "status": "PASS",
   "note": "Simulation only, outside the gate; no synthesis, implementation, or hardware measurements.",
@@ -128,7 +128,7 @@
     "fourier/tb/equivalence/tb_encoder_quadrature_equivalence.sv": "ecd86b42de163b89f5e9b9a282b686cb708c93199dfdccce3b110a3d628ba509",
     "fourier/tb/unit/tb_unsigned_divider.sv": "788ac2a522164339276af10c6d1e131fa22ca61e99122dbcec4ef6b94492bd5e",
     "fourier/tb/equivalence/tb_unsigned_divider_equivalence.sv": "25cc2d43608c11fe0c7cb4db470d57c2a892728b6cd6dedcede26e853b4379dd",
-    "fourier/tb/unit/tb_encoder_speed_hybrid.sv": "2734b46c9e76a63302d8fdb7369a42302d37e3dbb71336d7657084c27e67cc14",
+    "fourier/tb/unit/tb_encoder_speed_hybrid.sv": "1d86284b527e33b1695832def698d3290cef968b5aa18ed3d021d689c5c4d5fe",
     "fourier/tb/equivalence/tb_encoder_speed_hybrid_equivalence.sv": "9d04fada7ab33a06b9eef8e401574bec59409c9e4e3e8d6b1a9a1b3ae077304c",
     "data/bias.mem": "83cab0f6ce8038275eac453dc7f9ee744d60e6159bf4d0f41827a49003ca1bc0",
     "data/class.mem": "c2733cfad7a103e12fcc6e9e59145120c138c1120a45b913ad4e061f3b67b430",
