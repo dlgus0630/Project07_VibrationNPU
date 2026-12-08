@@ -1,0 +1,17 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 20:11:51 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_axi_vibration_top_sv/xsim_script.tcl
+# xsim {tb_axi_vibration_top_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+TEST PASS tb_axi_vibration_top reset, original tb_axi checks, Golden result registers (833 cycles, NPU 18), read map and SLVERR addresses, write strobe rules and rejected writes, AW/W order and B/R backpressure, SPI read/write frames and status, core control, reset during core/SPI/B/R, status in start pulse clocks, clear and start in the core done clock, SPI command in the SPI done clock; SVA B stalls 271, R stalls 5564, SLVERR reads 11, heartbeats 2, presets 2, done 8, writes 90, reads 1852
+$finish called at time : 211620 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/unit/tb_axi_vibration_top.sv" Line 1000
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 20:11:54 2026...

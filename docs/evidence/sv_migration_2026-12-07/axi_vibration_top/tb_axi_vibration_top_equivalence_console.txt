@@ -1,0 +1,21 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 20:12:02 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_axi_vibration_top_equivalence_sv/xsim_script.tcl
+# xsim {tb_axi_vibration_top_equivalence_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+tb_axi_vibration_top_equivalence default before first reset: m_bram_wdata sv=0000000X ref=xxxxxxxx vhd=000000xx; VHDL BRAM port en=0 we=0 addr=000000xX; other outputs equal
+tb_axi_vibration_top_equivalence fast SPI before first reset: m_bram_wdata sv=0000000X ref=xxxxxxxx vhd=000000xx; VHDL BRAM port en=0 we=0 addr=000000xX; other outputs equal
+TEST PASS tb_axi_vibration_top_equivalence: SV, Verilog reference and VHDL equal signal by signal in both settings (default and 2000000 Hz) at 400002 checks (before reset, every clock of 400000 cycles); writes 13112 OKAY / 37912 SLVERR, reads 54352 OKAY / 11359 SLVERR, AW-first clocks 46726, W-first clocks 48755, B backpressure clocks 140548, valid violations 5101; core starts 443, busy rejects 4620, core done 426, SPI starts 217, SPI done 203 (fast 1591), heartbeats 414, position presets 571, gain writes 1220, resets 18; same-clock events: STATUS read in start pulse 17, SPI_STATUS read in SPI start pulse 9 (fast 50), CONTROL write in done clock 15, fast SPI command in SPI done clock 10
+$finish called at time : 4000021 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/equivalence/tb_axi_vibration_top_equivalence.sv" Line 924
+run: Time (s): cpu = 00:00:00.01 ; elapsed = 00:00:29 . Memory (MB): peak = 1269.617 ; gain = 0.000 ; free physical = 1415 ; free virtual = 39824
+exit
+INFO: xsimkernel Simulation Memory Usage: 273188 KB (Peak: 321552 KB), Simulation CPU Usage: 29870 ms
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 20:12:34 2026...

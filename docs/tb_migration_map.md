@@ -12,6 +12,7 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | `fourier/tb_vhdl/tb_core.sv` | `fourier/tb/unit/tb_vibration_core.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_core_equivalence.sv` | `fourier/tb/equivalence/tb_vibration_core_equivalence.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_spi.sv` | `fourier/tb/unit/tb_mpu_reg_spi.sv` | 완료, 미대응 0 |
+| `fourier/tb_vhdl/tb_axi.sv` | `fourier/tb/unit/tb_axi_vibration_top.sv` | 완료, 미대응 0 |
 | `fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd` | 새로 작성 (PWM HIGH 클럭 수 SVA) | 시작 전 |
 
 ## tb_reset_sync_vhdl.vhd → ip/reset_sync/tb/tb_reset_sync.sv
@@ -142,3 +143,43 @@ BRAM 모델과 클럭은 원래 TB와 같습니다(sample_en 다음 클럭에 sa
 | (추가) | Verilog 참조·VHDL과 분주 설정 5가지로 매 클럭 비교 | `fourier/tb/equivalence/tb_mpu_reg_spi_equivalence.sv` |
 
 센서 모델과 클럭은 원래 TB와 같습니다(100 MHz, SPI 5 MHz로 반주기 10클럭, 응답 0x81FE, WHO_AM_I 0x75·PWR_MGMT_1 0x6B·ACCEL_XOUT_H 0x3B). 원래 TB는 start 수락 뒤 16번째 클럭에 리셋을 넣었고(첫 SCLK high 구간), TC5의 두 번째 시점 `HALF_DIV + 5`(15번째 클럭)가 같은 구간입니다. 미대응 항목 : 없음.
+
+## tb_axi.sv → fourier/tb/unit/tb_axi_vibration_top.sv
+
+`fourier/tb_vhdl/tb_axi.sv`는 Verilog 참조 TB `reference/verilog_2026-09/tb/tb_axi.v`를 이름 연결과 긴 이름으로 다시 쓴 것이라 검사 순서·값·실패 문구가 같습니다. 원래 TB에는 AXI 동등성 TB가 없었고, 새로 `fourier/tb/equivalence/tb_axi_vibration_top_equivalence.sv`를 만들었습니다. 새 TB는 원래 검사를 TC2에 같은 순서로 두고, 실패 문구 앞에 "TC2"를 붙입니다.
+
+| 원래 검사 (실패 문구) | 내용 | 새 위치 |
+|---|---|---|
+| TEST FAIL missing AXI input | `samples.mem` 첫 창 64개에 X 없음 | stim_proc 시작 (같은 문구) |
+| TEST FAIL AXI B | B가 3클럭 동안 유지되고 bresp가 기대값 | `take_b` "AXI B", SVA A1 |
+| TEST FAIL AXI R | R이 3클럭 동안 rdata·rresp 유지 | `axi_read` "AXI R", SVA A2 |
+| TEST FAIL zero WSTRB | strobe 0인 start는 무시(상태 000) | TC2 "zero WSTRB" |
+| (원래 TB의 0x003 쓰기·0x002 읽기) | 정렬 안 된 주소는 SLVERR | TC2 "unaligned write"·"unaligned read" (bresp·rresp 확인) |
+| TEST FAIL busy start reject | 처리 중 start는 SLVERR, 상태 101 | TC2 "busy start reject" |
+| TEST FAIL sticky status | done 뒤 상태 110 | TC2 "sticky status" |
+| TEST FAIL AXI feature | FEATURE_0 = BRAM word 256 | TC2 "AXI feature", TC3 (특징 4개 모두와 Golden 값) |
+| TEST FAIL AXI signed logit | LOGIT_0 = BRAM word 264 | TC2 "AXI signed logit", TC3 (logit 2개, 부호 확장) |
+| TEST FAIL clear | clear 뒤 상태 000, irq 0 | TC2 "clear", "clear irq" |
+| (원래 TB의 두 번째 SPI 명령) | 전송 중 SPI 명령은 SLVERR | TC2 "SPI command while busy" |
+| TEST FAIL SPI status | done까지 읽고 [16:0] = 0 | TC2 "SPI status" |
+| TEST FAIL AXI heartbeat | HEARTBEAT 쓰기 한 번에 펄스 한 번 | TC2 "AXI heartbeat", SVA A4 |
+| TEST FAIL AXI safety telemetry | 0x04C = 0x1234_0B02 | TC2 (같은 문구) |
+| TEST FAIL kp_gain reset default, ki_gain reset default, control2 reset default | 58982, 3932, 0x2 | TC2 (같은 문구), TC1 (리셋 중 포트 값) |
+| TEST FAIL kp_gain write, ki_gain write, open_loop_duty write | 쓴 값을 읽고 포트에도 나옴 | TC2 (같은 문구, 포트는 "port") |
+| TEST FAIL control2 write (open_loop on, anti-windup off) | 0x1 쓰기 뒤 포트 1·0 | TC2 (같은 문구) |
+| TEST FAIL quad status, quad position, quad illegal count | 0xF, 12345, 7 | TC2 (같은 문구), TC4 (다른 입력 값으로 비트 배치) |
+| TEST FAIL quad position write value, quad position write pulse did not clear | 값 2,147,483,646, B 뒤 펄스 0 | TC2 (같은 문구), SVA A4 |
+| TEST FAIL timeout tb_axi | 2 ms 시간 제한 | timeout_proc (5 ms, 시험이 늘어 늘림) |
+| (추가) | 리셋 중·리셋 뒤 포트 값 | TC1, SVA A6 |
+| (추가) | 클래스·클럭 수 833·NPU 18, class_valid 스트림, 입력 word 보존 | TC3 |
+| (추가) | 모든 읽기 레지스터의 비트 배치, 없는 주소 9개·쓰기 전용 주소 읽기 SLVERR와 데이터 0 | TC4, SVA A9 |
+| (추가) | 레지스터마다 strobe 규칙, 이득 필드 폭·부호, 읽기 전용 20개·없는 주소 9개 쓰기 SLVERR와 부작용 없음 | TC5 |
+| (추가) | AW·W 동시, B·R을 25클럭 붙잡기, 대기 중 새 요청 받지 않음, 같은 클럭 읽기·쓰기 | TC6, SVA A3 |
+| (추가) | SPI frame 비트와 읽은 값(1바이트·2바이트·쓰기), 전송 중 busy, 명령 아닌 쓰기 | TC7 |
+| (추가) | clear+start, 처리 중 clear, error 뒤 start | TC8 |
+| (추가) | 코어·SPI 동작과 B·R 대기 중 리셋 | TC9 |
+| (추가) | start 펄스 클럭의 상태 읽기, 코어 done·SPI done 클럭의 쓰기 | TC10 |
+| (추가) | 쓰기·읽기 지연, 응답 코드, BRAM byte 주소, m_bram_clk = aclk | SVA A7, A8, A10, A11, bram_clock_proc |
+| (추가) | Verilog 참조·VHDL과 SPI 설정 2가지로 매 클럭 비교 | `fourier/tb/equivalence/tb_axi_vibration_top_equivalence.sv` |
+
+클럭과 순서는 원래 TB와 같습니다(100 MHz, 하강 에지 4번 뒤 리셋 해제, AW 먼저면 2클럭 뒤 W, W 먼저면 3클럭 뒤 AW, B·R을 3클럭 붙잡고 확인). 상태 입력도 원래 TB의 고정값으로 시작하고, TC4에서만 바꿉니다. 미대응 항목 : 없음.

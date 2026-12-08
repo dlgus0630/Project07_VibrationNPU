@@ -10,6 +10,7 @@
 | `fft64_features` | PASS (Golden 20개 프레임의 bin 64개 전체와 특징, BRAM 읽기 순서, 800클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 409개 프레임, 포화 함수 경계값 18개) | PASS (리셋 전 1회와 매 클럭 400,000회, done 455번마다 내부 bin 64개, 함수 100,000개 입력, 처리 551번, 처리 중 리셋 95번) | 회전값 허수부 부호, 대역 경계 12 → 13, 포화 하한 모두 두 시험에서 실패 |
 | `vibration_core` | PASS (Golden 20개 창의 BRAM 결과 11 word·출력 포트·입력 보존, 833클럭, BRAM 읽기·쓰기 순서와 범위, 처리 중 start·연속 처리, 리셋 4곳(FFT 입력·FFT 계산·NPU·결과 기록), SVA done 26·busy 31회) | PASS (리셋 전 1회와 매 클럭 400,000회, 처리 510번·done 255번, 결과 쓰기 3,145번, 처리 중 리셋 254번 : FFT 48·NPU 148·결과 기록 58) | logit 0 확장, 결과 기록 끝 하나 앞당김, start 때 cycles 유지 모두 두 시험에서 실패 |
 | `mpu_reg_spi` | PASS (WHO_AM_I 읽기·레지스터 쓰기·2바이트 읽기, 전송 길이 320·480클럭, 처리 중 start·연속 전송, 전송 중 리셋 4곳, 무작위 300번, 분주 함수 10,009개 값, SVA done 309·SCLK 상승 6,361회) | PASS (리셋 전 1회와 매 클럭 400,000회, 분주 설정 5가지(반주기 10·17·63·2·1클럭), 설정마다 전송 중 리셋 181번 이상) | MISO 하강 에지 표본, 첫 MOSI 비트 0, 1바이트 전송에 rdata16 갱신, 분주 내림 모두 두 시험에서 실패 |
+| `axi_vibration_top` | PASS (원래 tb_axi 검사 전부, 리셋, Golden 결과 레지스터, 읽기 표, strobe 규칙과 SLVERR 주소, 핸드셰이크, SPI frame, 코어 제어, 동작 중 리셋, 같은 클럭 사건(TC1~TC10), SVA A1~A11(assert 13개) : B 대기 271·R 대기 5,564클럭, 쓰기 90·읽기 1,852번) | PASS (설정 2가지(SPI 반주기 50·1클럭), 리셋 전 1회와 매 클럭 400,000회, 쓰기 13,112 OKAY·37,912 SLVERR, 읽기 54,352 OKAY·11,359 SLVERR, 처리 443번, SPI 전송 217·1,591번, 리셋 18번, 같은 클럭 사건 101번) | 이득 읽기 0 확장, duty byte 1 무시, B 대기 중 AW 받음, done을 쓰기 뒤에 적용, SPI busy에서 start 펄스 뺌, STATUS busy에서 start 펄스 뺌, SPI done을 쓰기 뒤에 적용 모두 두 시험에서 실패 |
 
 ## reset_sync
 
@@ -122,3 +123,27 @@
   | 분주 계산 올림을 내림으로 (`spi_half_div`) | "TC7 spi_half_div(100000000, 3000000) = 16 expected 17" | 리셋 전 반주기 비교 "half period sv 16 ref 17" (반주기 17클럭 설정) |
 
   네 번째 오류는 처음에 단위 시험을 통과했다. 단위 시험의 설정(100 MHz / 5 MHz)이 나누어떨어져 올림과 내림이 같았기 때문이다. 그래서 분주 함수를 나누어떨어지지 않는 값과 무작위 10,000개로 직접 비교하는 TC7을 더했고, 그 뒤 단위 시험도 실패했다. 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+
+## axi_vibration_top
+
+- 실행일 : 2026-12-08 KST. 이 모듈은 §13에 따라 IP로 나누지 않고 `fourier/rtl/io/`에 두며, 모듈 명세는 `docs/modules/axi_vibration_top.md`다.
+- 파일 : `axi_vibration_top/validation.json`(앞 모듈 시험 12개도 함께), `axi_vibration_top/*_console.txt`
+- 포트 폭과 바이트 lane 함수는 `fourier/rtl/pkg/axi_regs_pkg.sv`에, 레지스터 주소·비트·필드·리셋 값은 생성 상수 `constants_pkg`에서 가져온다. 포트 이름·순서와 `X_INTERFACE_INFO` 속성은 Verilog 참조와 같다. `CLK_HZ` 기본값은 `constants_pkg::CLK_HZ`(100 MHz)로, Verilog 참조·VHDL 기본값과 같다.
+- Verilog 참조는 한 always 블록에 AXI 채널, 레지스터, 쓰기 해석, 읽기 해석을 모두 두었다. SystemVerilog판은 쓰기 해석(`write_decode_proc`)과 읽기 해석(`read_decode_proc`)을 `always_comb`로 빼고(표에 없는 주소는 default에서 SLVERR), 순차 부분을 AW·W·B(`write_channel_proc`), 레지스터와 펄스(`control_proc`), R(`read_channel_proc`), MISO 동기화로 나눴다. `control_proc`는 Verilog 참조처럼 코어 done·SPI done을 먼저 반영하고 AXI 쓰기를 나중에 반영한다.
+- 리셋 전 구간 : SystemVerilog와 Verilog 참조는 `m_bram_wdata`만 다르다(sv `0000000X`, ref `xxxxxxxx`). vibration_core와 같은 원인(`always_comb`는 0 시각에 한 번 계산되고 `always @(*)`는 그렇지 않음)이다. VHDL은 integer 상태라 BRAM 포트 출력 넷(`en`, `we`, `addr`, `wdata`)이 리셋 전에 정해져 있다. 나머지 출력은 세 판, 두 설정 모두 같았다.
+- 동등성 시험의 비교 시각 : 처음에는 하강 에지와 같은 시각에 비교해 cycle 0에서 VHDL의 `m_bram_clk`만 1로 달랐다. VHDL의 `m_bram_clk <= aclk`는 한 delta 늦게 바뀌기 때문이다. 그래서 하강 에지 1 ns 뒤에 비교하고, `m_bram_clk`는 두 에지 1 ns 뒤마다 여섯 인스턴스 모두 `aclk`와 같은지 따로 확인한다.
+- 단위 시험 : 원래 `tb_axi.sv`·`tb_axi.v`의 검사를 TC2에 같은 순서·같은 문구로 옮겼다. 더한 검사는 리셋 값(TC1), Golden 창 0의 결과 레지스터(TC3), 모든 읽기 레지스터의 비트 배치와 SLVERR 주소(TC4), 레지스터마다 strobe 규칙과 이득 필드 폭·부호, 읽기 전용·없는 주소 쓰기의 부작용 없음(TC5), 핸드셰이크(TC6), SPI frame과 상태(TC7), 코어 제어(TC8), 동작 중 리셋(TC9), 같은 클럭 사건(TC10), SVA A1~A11(assert 13개)이다. 처음 실행에서 TC7의 "시작 비트 없는 SPI 명령"을 OKAY로 기대했는데, Verilog 참조는 strobe가 0이 아닌 명령 아닌 쓰기를 SLVERR로 돌려준다. 시험 기대값을 참조에 맞게 고쳤다(설계는 바꾸지 않음).
+- 동등성 시험 : 같은 입력으로 설정 2가지를 함께 돌린다. `CLK_HZ` 기본값(SPI 반주기 50클럭)과 2 MHz(반주기 1클럭)다. 설정 하나는 보조 모듈 `axi_vibration_top_three_way` 하나로, 그 안에 세 판 인스턴스(`u_sv`, `u_ref`, `u_vhd`)를 포트 이름으로 연결하고 출력 28개를 신호마다 한 줄씩 `check_signal`로 비교한다. 실패 메시지는 설정, 신호 이름, cycle, 세 값을 보여 준다. 같은 클럭 사건 횟수 : start 펄스 클럭의 STATUS 읽기 17번, SPI start 펄스 클럭의 SPI_STATUS 읽기 9번(빠른 설정 50번), 코어 done 클럭의 CONTROL clear·start 15번, SPI done 클럭의 SPI 명령 10번(빠른 설정). AXI 규칙 위반(valid를 ready 전에 내림)도 5,101번 넣었다.
+- 오류 주입 (최종 시험으로 돌린 결과) :
+
+  | 바꾼 곳 | 단위 시험 | 동등성 시험 |
+  |---|---|---|
+  | KP_GAIN 읽기를 부호 확장 대신 0 확장 | "TC5 kp sign extension (read 00020000 expected fffe0000)" | "default s_axi_rdata cycle 871" (sv `0003fe0c`, ref·vhd `fffffe0c`) |
+  | OPEN_LOOP_DUTY 쓰기 조건에서 byte 1 뺌 | "TC5 duty byte 1 writes all 13 bits (read 000009c4 expected 00001abc)" | "default open_loop_duty cycle 7129" (sv `0f5`, ref·vhd `9c4`) |
+  | B 대기 중에도 `awready` 1 | "A3 AW or W ready while B pending" (125 ns) | "default s_axi_awready cycle 3" (sv 1, ref·vhd 0) |
+  | 코어 done을 AXI 쓰기 뒤에 반영 | "TC10 clear in done clock lost to done" | "default irq cycle 68055" (sv 1, ref·vhd 0) |
+  | SPI_STATUS busy에서 start 펄스 뺌 | "TC10 SPI status in start pulse clock 00000000" | "fast SPI s_axi_rdata cycle 826" (sv `000000d8`, ref·vhd `000100d8`) |
+  | STATUS busy에서 start 펄스 뺌 | "TC10 status in start pulse clock 000" | "default s_axi_rdata cycle 27604" (sv `58`, ref·vhd `59`) |
+  | SPI done을 AXI 쓰기 뒤에 반영 | "TC10 SPI command in SPI done clock lost to done (status 000300c3)" | "fast SPI s_axi_rdata cycle 45944" (sv `00030055`, ref·vhd `00010055`) |
+
+  처음 돌렸을 때(오류 5개, TC10·빠른 설정 전)는 넷째 오류가 단위 시험을 통과했고, 다섯째 오류는 두 시험을 모두 통과했다. 둘 다 한 클럭에만 드러나는 오류인데, 단위 시험에는 그 클럭에 맞춘 사건이 없었고, 동등성 시험은 SPI 전송이 2,400클럭까지 걸려 SPI start 펄스 클럭에 상태를 읽는 일이 없었다. 그래서 단위 시험에 TC10(사건을 정확한 클럭에 넣고, DUT 내부 신호로 그 클럭이 맞는지 먼저 확인)을, 동등성 시험에 빠른 SPI 설정과 상태 레지스터 쪽으로 기운 읽기 주소, 같은 클럭 사건 횟수 확인을 더했다. 같은 종류의 오류 둘(여섯째·일곱째)을 더해 모두 일곱 개를 최종 시험으로 다시 돌렸고, 모두 두 시험에서 실패했다. 동등성 시험을 신호별 비교 형태로 다시 쓴 뒤 일곱 개를 그 시험으로 한 번 더 돌렸고, 모두 앞과 같은 cycle에서 실패했다(위 표의 메시지). 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
