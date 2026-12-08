@@ -11,6 +11,7 @@
 | `vibration_core` | PASS (Golden 20개 창의 BRAM 결과 11 word·출력 포트·입력 보존, 833클럭, BRAM 읽기·쓰기 순서와 범위, 처리 중 start·연속 처리, 리셋 4곳(FFT 입력·FFT 계산·NPU·결과 기록), SVA done 26·busy 31회) | PASS (리셋 전 1회와 매 클럭 400,000회, 처리 510번·done 255번, 결과 쓰기 3,145번, 처리 중 리셋 254번 : FFT 48·NPU 148·결과 기록 58) | logit 0 확장, 결과 기록 끝 하나 앞당김, start 때 cycles 유지 모두 두 시험에서 실패 |
 | `mpu_reg_spi` | PASS (WHO_AM_I 읽기·레지스터 쓰기·2바이트 읽기, 전송 길이 320·480클럭, 처리 중 start·연속 전송, 전송 중 리셋 4곳, 무작위 300번, 분주 함수 10,009개 값, SVA done 309·SCLK 상승 6,361회) | PASS (리셋 전 1회와 매 클럭 400,000회, 분주 설정 5가지(반주기 10·17·63·2·1클럭), 설정마다 전송 중 리셋 181번 이상) | MISO 하강 에지 표본, 첫 MOSI 비트 0, 1바이트 전송에 rdata16 갱신, 분주 내림 모두 두 시험에서 실패 |
 | `axi_vibration_top` | PASS (원래 tb_axi 검사 전부, 리셋, Golden 결과 레지스터, 읽기 표, strobe 규칙과 SLVERR 주소, 핸드셰이크, SPI frame, 코어 제어, 동작 중 리셋, 같은 클럭 사건(TC1~TC10), SVA A1~A11(assert 13개) : B 대기 271·R 대기 5,564클럭, 쓰기 90·읽기 1,852번) | PASS (설정 2가지(SPI 반주기 50·1클럭), 리셋 전 1회와 매 클럭 400,000회, 쓰기 13,112 OKAY·37,912 SLVERR, 읽기 54,352 OKAY·11,359 SLVERR, 처리 443번, SPI 전송 217·1,591번, 리셋 18번, 같은 클럭 사건 101번) | 이득 읽기 0 확장, duty byte 1 무시, B 대기 중 AW 받음, done을 쓰기 뒤에 적용, SPI busy에서 start 펄스 뺌, STATUS busy에서 start 펄스 뺌, SPI done을 쓰기 뒤에 적용 모두 두 시험에서 실패 |
+| `encoder_quadrature` | PASS (리셋, 동기화 지연 3클럭, 정방향·역방향 최고 속도, 네 위상에서 방향 바꾸기, 잘못된 전이 네 가지, clear 우선순위, 100번째 클럭의 시간 초과(duty 0, enabled 0, 구동 끊김, 이동, 멈춘 채 clear), 양방향 넘침, 위치 쓰기 우선, 전이 수 포화 65,535, 동작 중 리셋과 리셋 뒤 입력 위상, 무작위 2,000단계(TC1~TC13), SVA A1~A7) | PASS (설정 3가지(시간 초과 100·246·20,000,000클럭), 리셋 전 1회와 매 클럭 400,000회, 정방향 33,720·역방향 26,169·잘못된 전이 80,879번(65,535에서 4,500번), 위치 쓰기 2,604번, 시간 초과 140·29번, 넘침 596번, 같은 클럭 사건 927번) | 정방향 넘침 판정에서 부호 조건 뺌, 멈춘 채 clear가 시간 초과를 이김, 전이 수 포화 뺌, 이동 클럭의 위치 쓰기 무시, 시간 초과 한 클럭 늦음, 동기화 1단, duty 0도 구동으로 봄 모두 두 시험에서 실패 |
 
 ## reset_sync
 
@@ -147,6 +148,29 @@
   | SPI done을 AXI 쓰기 뒤에 반영 | "TC10 SPI command in SPI done clock lost to done (status 000300c3)" | "fast SPI s_axi_rdata cycle 45944" (sv `00030055`, ref·vhd `00010055`) |
 
   처음 돌렸을 때(오류 5개, TC10·빠른 설정 전)는 넷째 오류가 단위 시험을 통과했고, 다섯째 오류는 두 시험을 모두 통과했다. 둘 다 한 클럭에만 드러나는 오류인데, 단위 시험에는 그 클럭에 맞춘 사건이 없었고, 동등성 시험은 SPI 전송이 2,400클럭까지 걸려 SPI start 펄스 클럭에 상태를 읽는 일이 없었다. 그래서 단위 시험에 TC10(사건을 정확한 클럭에 넣고, DUT 내부 신호로 그 클럭이 맞는지 먼저 확인)을, 동등성 시험에 빠른 SPI 설정과 상태 레지스터 쪽으로 기운 읽기 주소, 같은 클럭 사건 횟수 확인을 더했다. 같은 종류의 오류 둘(여섯째·일곱째)을 더해 모두 일곱 개를 최종 시험으로 다시 돌렸고, 모두 두 시험에서 실패했다. 동등성 시험을 신호별 비교 형태로 다시 쓴 뒤 일곱 개를 그 시험으로 한 번 더 돌렸고, 모두 앞과 같은 cycle에서 실패했다(위 표의 메시지). 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+
+## encoder_quadrature
+
+- 실행일 : 2026-12-08 KST. 파일 : `encoder_quadrature/validation.json`(앞 모듈 시험 14개도 함께), `encoder_quadrature/*_console.txt`
+- 위치는 모터 영역 `fourier/rtl/motor/`다. 동기화 단수, 위치 폭, 위상 이름(enum), 시간 초과 클럭 수 함수는 `fourier/rtl/pkg/encoder_pkg.sv`에 두었다. 전이 수 16비트와 duty 13비트는 AXI 레지스터 필드(`constants_pkg`의 `QUAD_ILLEGAL_COUNT_W`, `DUTY_VALUE_W`)에서 가져온다.
+- Verilog 참조는 한 always 블록에 동기화, 위상 추적, 시간 초과, 방향, 위치, 오류를 모두 두었다. SystemVerilog판은 VHDL판처럼 이번 클럭의 판정(`phase_decode_proc`)을 `always_comb`로 빼고, 레지스터를 동기화, 위상, 시간 초과 카운터, 방향, 위치, 오류 프로세스로 나눴다. 오류 프로세스는 Verilog 참조처럼 clear를 먼저, 새 오류를 나중에 적용한다.
+- 리셋 전 구간 : 세 판, 세 설정 모두 출력이 X로 같았다.
+- 원래 시험 : 엔코더 단독 시험은 없어서 단위 시험과 동등성 시험을 새로 썼다. 최상위 시험의 직교 위치 쓰기 검사는 최상위를 옮길 때 대응한다.
+- 단위 시험 : 기대값을 TB가 따로 계산한다(`expect_move`). 시간 초과는 TB용 설정(100클럭)으로 정확한 클럭을 보고, parameter 기본값의 시간 초과 클럭 수(20,000,000)는 값으로 확인한다. 리셋을 푼 뒤 엔코더 입력이 00이 아니면 동기화 레지스터가 00에서 시작하므로 첫 위상이 이동(10이면 +1)이나 잘못된 전이(11)로 잡힌다. Verilog 참조와 같은 동작이며 TC12에서 확인했다.
+- 동등성 시험 : 설정 세 가지(시간 초과 100클럭, 246클럭(CLK_HZ 123,456 Hz의 나눗셈 버림), parameter 기본값)를 함께 돌린다. 앞의 둘은 보조 모듈 `encoder_quadrature_three_way` 하나씩이고, 기본값 설정은 parameter를 넘기지 않은 세 인스턴스를 TB에 직접 두었다. 같은 클럭 사건 횟수 : 이동 클럭의 위치 쓰기 550번, 잘못된 전이 클럭의 clear 172번, 넘침 클럭의 clear 18번, 멈춘 채 구동 중 clear 183번, 이동 클럭의 리셋 4번. 리셋·clear 없이 매 클럭 잘못된 전이를 넣는 70,000클럭 구간에서 전이 수가 65,535에 닿은 뒤 4,500번 더 들어갔다.
+- 오류 주입 :
+
+  | 바꾼 곳 | 단위 시험 | 동등성 시험 |
+  |---|---|---|
+  | 정방향 넘침을 +1 뒤 부호만으로 판정 | "TC5 forward at phase 0 overflow_fault 1 expected 0" | "timeout 100 overflow_fault cycle 147" |
+  | 시간 초과 조건에 `!clear` 추가(clear가 이김) | "TC8 clear while still stalled timeout_fault 0 expected 1" | "timeout 100 timeout_fault cycle 3755" |
+  | 전이 수 포화 조건 제거 | "TC11 count stays at 65535 illegal_transition_count 0 expected ffff" | "timeout 100 illegal_transition_count cycle 165536" |
+  | 이동 클럭에는 위치 쓰기를 무시 | "TC10 preset wins over forward step position 80000000 expected 5" | "timeout 100 position cycle 494" |
+  | 시간 초과 비교값 +1 | "TC8 timeout clock timeout_fault 0 expected 1" | "timeout 100 timeout_fault cycle 1978" |
+  | 동기화 1단(`a_sync[0]`, `b_sync[0]`) | "TC2 two clocks after input change position 1 expected 0" | "timeout 100 position cycle 2" |
+  | duty와 관계없이 enabled면 구동으로 봄 | "TC8 enabled with duty 0 timeout_fault 1 expected 0" | "timeout 100 timeout_fault cycle 2006" |
+
+  확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
 
 ## 동등성 시험을 신호별 비교로 정리
 

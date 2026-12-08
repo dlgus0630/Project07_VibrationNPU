@@ -1,0 +1,17 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 20:34:58 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_encoder_quadrature_sv/xsim_script.tcl
+# xsim {tb_encoder_quadrature_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+TEST PASS tb_encoder_quadrature reset, sync latency 3 clocks, forward and backward turns at full rate, reversal at four phases, four two-bit changes, clear priority, timeout at clock 100 (duty 0, enabled 0, drive gap, move restart, clear while stalled), overflow both ways, preset priority, count saturation at 65535, reset while stepping and with input 11/10/00, 2000 random steps; forward 781 backward 559 illegal 65773 presets 223 clears 309 timeouts 3 overflows 46
+$finish called at time : 717020 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/unit/tb_encoder_quadrature.sv" Line 591
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 20:35:02 2026...
