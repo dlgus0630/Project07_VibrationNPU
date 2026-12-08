@@ -19,3 +19,4 @@ fourier/rtl/io/mpu_reg_spi.sv
 fourier/rtl/io/axi_vibration_top.sv
 fourier/rtl/motor/encoder_quadrature.sv
 fourier/rtl/motor/unsigned_divider.sv
+fourier/rtl/motor/encoder_speed_hybrid.sv

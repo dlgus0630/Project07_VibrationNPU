@@ -46,6 +46,8 @@ TESTS = {
     'tb_encoder_quadrature_equivalence': 'fourier/tb/equivalence/tb_encoder_quadrature_equivalence.sv',
     'tb_unsigned_divider': 'fourier/tb/unit/tb_unsigned_divider.sv',
     'tb_unsigned_divider_equivalence': 'fourier/tb/equivalence/tb_unsigned_divider_equivalence.sv',
+    'tb_encoder_speed_hybrid': 'fourier/tb/unit/tb_encoder_speed_hybrid.sv',
+    'tb_encoder_speed_hybrid_equivalence': 'fourier/tb/equivalence/tb_encoder_speed_hybrid_equivalence.sv',
 }
 FAILURE = re.compile(r'TEST FAIL|FATAL|^ERROR:|^Error:', re.M)
 

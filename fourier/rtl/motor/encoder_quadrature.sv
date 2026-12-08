@@ -35,7 +35,7 @@ module encoder_quadrature
     output logic                              overflow_fault
 );
 
-    localparam int unsigned               TIMEOUT_CLOCKS = quad_timeout_clocks(CLK_HZ, TIMEOUT_MS);
+    localparam int unsigned               TIMEOUT_CLOCKS = encoder_timeout_clocks(CLK_HZ, TIMEOUT_MS);
     localparam logic [QUAD_TIMEOUT_W-1:0] TIMEOUT_LAST   = QUAD_TIMEOUT_W'(TIMEOUT_CLOCKS - 1);
     localparam logic [QUAD_COUNT_W-1:0]   COUNT_MAX      = '1;
 

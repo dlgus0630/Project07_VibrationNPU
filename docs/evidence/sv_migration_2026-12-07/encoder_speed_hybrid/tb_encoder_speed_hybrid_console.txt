@@ -1,0 +1,17 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 22:30:15 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_encoder_speed_hybrid_sv/xsim_script.tcl
+# xsim {tb_encoder_speed_hybrid_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+TEST PASS tb_encoder_speed_hybrid reset and constants, pulse timing, no period value, first division at pulse + 35, steady low speed, quarter filter up 7 down 6, reciprocal clamp, high speed, hysteresis, timeout at clock 10000 and restart, back-to-back ticks, pulse on tick edge, reset during division, division end in the timeout clock (timeout 34: period 34 gives 0, period 33 gives 2344); speed checks 102 low 77 high 15 hold high 2 hold low 2 zero 6 full scale 2
+$finish called at time : 589150 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/unit/tb_encoder_speed_hybrid.sv" Line 651
+exit
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 22:30:19 2026...

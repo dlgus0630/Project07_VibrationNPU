@@ -15,6 +15,7 @@ VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목�
 | `fourier/tb_vhdl/tb_axi.sv` | `fourier/tb/unit/tb_axi_vibration_top.sv` | 완료, 미대응 0 |
 | (엔코더 단독 TB 없음) | `fourier/tb/unit/tb_encoder_quadrature.sv`, `fourier/tb/equivalence/tb_encoder_quadrature_equivalence.sv` | 새로 작성. 최상위 시험 `tb_motor_equivalence.sv`의 직교 위치 쓰기 검사는 최상위를 옮길 때 대응 |
 | (나눗셈기 단독 TB 없음) | `fourier/tb/unit/tb_unsigned_divider.sv`, `fourier/tb/equivalence/tb_unsigned_divider_equivalence.sv` | 새로 작성. 속도 엔코더 안의 나눗셈 결과는 속도 엔코더를 옮길 때 그 시험에서 대응 |
+| (속도 엔코더 단독 TB 없음) | `fourier/tb/unit/tb_encoder_speed_hybrid.sv`, `fourier/tb/equivalence/tb_encoder_speed_hybrid_equivalence.sv` | 새로 작성. 최상위 시험 `tb_motor_equivalence.sv`의 속도 경로 검사는 최상위를 옮길 때 대응 |
 | `fourier/tb_vhdl/tb_pwm_scope_vhdl.vhd` | 새로 작성 (PWM HIGH 클럭 수 SVA) | 시작 전 |
 
 ## tb_reset_sync_vhdl.vhd → ip/reset_sync/tb/tb_reset_sync.sv
