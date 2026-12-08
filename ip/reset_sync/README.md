@@ -70,7 +70,7 @@ reset_sync u_reset_sync (
 
 | 단계 | 결과 | 증거 경로 |
 |---|---|---|
-| 단독 시뮬레이션 | PASS, Verilog 참조·VHDL 동등성 포함 (XSim, SystemVerilog (2026-12-07)) | [docs/evidence/sv_migration_2026-12-07/reset_sync](../../docs/evidence/sv_migration_2026-12-07/README.md) |
+| 단독 시뮬레이션 | PASS, Verilog 참조·VHDL 동등성 포함 | [docs/evidence/sv_migration_2026-12-07/reset_sync](../../docs/evidence/sv_migration_2026-12-07/README.md) |
 | 파라미터 회귀 | 해당 없음 | — |
 | 합성 | 미실행 | — |
 | 구현 (XC7Z020) | 미실행 | — |

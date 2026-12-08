@@ -2,14 +2,14 @@
 
 모듈을 하나씩 SystemVerilog로 옮기고, 옮길 때마다 Verilog 참조(`reference/verilog_2026-09/rtl/`)와 VHDL 설계에 같은 입력을 넣어 비교했다. 모두 gate 밖에서 `python3 tools/run_sv_regression.py`로 실행한 XSim 시뮬레이션이며, 합성·구현·보드 측정은 하지 않았다. SystemVerilog 코드는 `--relax` 없이 elaboration했다(컴파일·elaboration 경고 0건).
 
-| 모듈 | 단위 시험 | Verilog 참조·VHDL 동등성 | 오류 주입 확인 | 출처 |
-|---|---|---|---|---|
-| `reset_sync` | PASS (TC1~TC4, SVA 해제 검사 3회) | PASS (1 ns마다 200,030회 : 전원 투입 구간 30회와 무작위 구간 200,000회, 인가·해제 12,537번, 1 ps 펄스 2,983번) | 동기화 단수 3, 전원 투입 값 0 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
-| `mac_pe` | PASS (TC1~TC7, 65,536쌍 전수, SVA 검사 rst 2·clear 65,538·누산 65,538·유지 4회) | PASS (리셋 전 1회와 매 클럭 200,000회, rst+clear 383번, clear+enable 18,387번, bias 끝값 적재 3,102번, INT32 wrap 1,494번) | 곱 0 확장, clear를 rst보다 우선 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
-| `npu_2pe` | PASS (Golden 20개, 18클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 2,005개, SVA done 2,027·busy 2,029회) | PASS (리셋 전 1회와 매 클럭 200,000회, 처리 9,748번, 연속 처리 5,152번, 처리 중 리셋 336번, 은닉 127·0과 logit 127·-128 모두 발생) | class 부호 없는 비교, 은닉층 ReLU 제거, start 때 cycles 유지 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-07) |
-| `fft64_features` | PASS (Golden 20개 프레임의 bin 64개 전체와 특징, BRAM 읽기 순서, 800클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 409개 프레임, 포화 함수 경계값 18개) | PASS (리셋 전 1회와 매 클럭 400,000회, done 455번마다 내부 bin 64개, 함수 100,000개 입력, 처리 551번, 처리 중 리셋 95번) | 회전값 허수부 부호, 대역 경계 12 → 13, 포화 하한 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
-| `vibration_core` | PASS (Golden 20개 창의 BRAM 결과 11 word·출력 포트·입력 보존, 833클럭, BRAM 읽기·쓰기 순서와 범위, 처리 중 start·연속 처리, 리셋 4곳(FFT 입력·FFT 계산·NPU·결과 기록), SVA done 26·busy 31회) | PASS (리셋 전 1회와 매 클럭 400,000회, 처리 510번·done 255번, 결과 쓰기 3,145번, 처리 중 리셋 254번 : FFT 48·NPU 148·결과 기록 58) | logit 0 확장, 결과 기록 끝 하나 앞당김, start 때 cycles 유지 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
-| `mpu_reg_spi` | PASS (WHO_AM_I 읽기·레지스터 쓰기·2바이트 읽기, 전송 길이 320·480클럭, 처리 중 start·연속 전송, 전송 중 리셋 4곳, 무작위 300번, 분주 함수 10,009개 값, SVA done 309·SCLK 상승 6,361회) | PASS (리셋 전 1회와 매 클럭 400,000회, 분주 설정 5가지(반주기 10·17·63·2·1클럭), 설정마다 전송 중 리셋 181번 이상) | MISO 하강 에지 표본, 첫 MOSI 비트 0, 1바이트 전송에 rdata16 갱신, 분주 내림 모두 두 시험에서 실패 | XSim, SystemVerilog (2026-12-08) |
+| 모듈 | 단위 시험 | Verilog 참조·VHDL 동등성 | 오류 주입 확인 |
+|---|---|---|---|
+| `reset_sync` | PASS (TC1~TC4, SVA 해제 검사 3회) | PASS (1 ns마다 200,030회 : 전원 투입 구간 30회와 무작위 구간 200,000회, 인가·해제 12,537번, 1 ps 펄스 2,983번) | 동기화 단수 3, 전원 투입 값 0 모두 두 시험에서 실패 |
+| `mac_pe` | PASS (TC1~TC7, 65,536쌍 전수, SVA 검사 rst 2·clear 65,538·누산 65,538·유지 4회) | PASS (리셋 전 1회와 매 클럭 200,000회, rst+clear 383번, clear+enable 18,387번, bias 끝값 적재 3,102번, INT32 wrap 1,494번) | 곱 0 확장, clear를 rst보다 우선 모두 두 시험에서 실패 |
+| `npu_2pe` | PASS (Golden 20개, 18클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 2,005개, SVA done 2,027·busy 2,029회) | PASS (리셋 전 1회와 매 클럭 200,000회, 처리 9,748번, 연속 처리 5,152번, 처리 중 리셋 336번, 은닉 127·0과 logit 127·-128 모두 발생) | class 부호 없는 비교, 은닉층 ReLU 제거, start 때 cycles 유지 모두 두 시험에서 실패 |
+| `fft64_features` | PASS (Golden 20개 프레임의 bin 64개 전체와 특징, BRAM 읽기 순서, 800클럭, 처리 중 start·연속 처리·처리 중 리셋, TB 모델 비교 409개 프레임, 포화 함수 경계값 18개) | PASS (리셋 전 1회와 매 클럭 400,000회, done 455번마다 내부 bin 64개, 함수 100,000개 입력, 처리 551번, 처리 중 리셋 95번) | 회전값 허수부 부호, 대역 경계 12 → 13, 포화 하한 모두 두 시험에서 실패 |
+| `vibration_core` | PASS (Golden 20개 창의 BRAM 결과 11 word·출력 포트·입력 보존, 833클럭, BRAM 읽기·쓰기 순서와 범위, 처리 중 start·연속 처리, 리셋 4곳(FFT 입력·FFT 계산·NPU·결과 기록), SVA done 26·busy 31회) | PASS (리셋 전 1회와 매 클럭 400,000회, 처리 510번·done 255번, 결과 쓰기 3,145번, 처리 중 리셋 254번 : FFT 48·NPU 148·결과 기록 58) | logit 0 확장, 결과 기록 끝 하나 앞당김, start 때 cycles 유지 모두 두 시험에서 실패 |
+| `mpu_reg_spi` | PASS (WHO_AM_I 읽기·레지스터 쓰기·2바이트 읽기, 전송 길이 320·480클럭, 처리 중 start·연속 전송, 전송 중 리셋 4곳, 무작위 300번, 분주 함수 10,009개 값, SVA done 309·SCLK 상승 6,361회) | PASS (리셋 전 1회와 매 클럭 400,000회, 분주 설정 5가지(반주기 10·17·63·2·1클럭), 설정마다 전송 중 리셋 181번 이상) | MISO 하강 에지 표본, 첫 MOSI 비트 0, 1바이트 전송에 rdata16 갱신, 분주 내림 모두 두 시험에서 실패 |
 
 ## reset_sync
 

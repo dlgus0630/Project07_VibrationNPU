@@ -41,12 +41,12 @@ config/constants.json         상수 원본
 
 | 순서 | 모듈 | SystemVerilog 위치 | 단위 시험 | Verilog 참조·VHDL 동등성 | 상태 |
 |---:|---|---|---|---|---|
-| 1 | reset_sync | `ip/reset_sync/rtl/reset_sync.sv` | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-07)) |
-| 2 | mac_pe | `fourier/rtl/accel/mac_pe.sv` (형 : `fourier/rtl/pkg/vibration_types_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-07)) |
-| 3 | npu_2pe | `fourier/rtl/accel/npu_2pe.sv` (상수 : `fourier/rtl/pkg/npu_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-07)) |
-| 4 | fft64_features | `fourier/rtl/accel/fft64_features.sv` (상수 : `fourier/rtl/pkg/fft_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-08)) |
-| 5 | vibration_core | `fourier/rtl/accel/vibration_core.sv` (상수 : `fourier/rtl/pkg/core_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-08)) |
-| 6 | mpu_reg_spi (SPI) | `fourier/rtl/io/mpu_reg_spi.sv` (상수 : `fourier/rtl/pkg/spi_pkg.sv`) | PASS | PASS | 완료 (XSim, SystemVerilog (2026-12-08)) |
+| 1 | reset_sync | `ip/reset_sync/rtl/reset_sync.sv` | PASS | PASS | 완료 |
+| 2 | mac_pe | `fourier/rtl/accel/mac_pe.sv` (형 : `fourier/rtl/pkg/vibration_types_pkg.sv`) | PASS | PASS | 완료 |
+| 3 | npu_2pe | `fourier/rtl/accel/npu_2pe.sv` (상수 : `fourier/rtl/pkg/npu_pkg.sv`) | PASS | PASS | 완료 |
+| 4 | fft64_features | `fourier/rtl/accel/fft64_features.sv` (상수 : `fourier/rtl/pkg/fft_pkg.sv`) | PASS | PASS | 완료 |
+| 5 | vibration_core | `fourier/rtl/accel/vibration_core.sv` (상수 : `fourier/rtl/pkg/core_pkg.sv`) | PASS | PASS | 완료 |
+| 6 | mpu_reg_spi (SPI) | `fourier/rtl/io/mpu_reg_spi.sv` (상수 : `fourier/rtl/pkg/spi_pkg.sv`) | PASS | PASS | 완료 |
 | 7 | AXI 레지스터 (axi_vibration_top) | `fourier/rtl/io/` | — | — | 다음 |
 
 남은 순서 : 엔코더 → PI → PWM → 안전 감시 → 최상위. Verilog 참조의 AXI 레지스터 모듈(`axi_vibration_top`)이 SPI 모듈을 담고 있어 SPI를 먼저 옮겼다.
@@ -58,8 +58,8 @@ config/constants.json         상수 원본
 | 항목 | 상태 |
 |---|---|
 | 원본과 생성기, 생성 파일 3개 | 완료 |
-| 기존 값 대조 (펌웨어 42, Verilog 참조 17, VHDL 32, Vivado 4) | 95개 모두 같음 (generate_constants.py --compare-existing, config/constants.json (2026-12-08)) |
-| SystemVerilog 설계·시험이 생성 package 사용 | 완료, 회귀 10개 PASS (XSim, SystemVerilog (2026-12-08)) |
+| 기존 값 대조 (펌웨어 42, Verilog 참조 17, VHDL 32, Vivado 4) | 95개 모두 같음 |
+| SystemVerilog 설계·시험이 생성 package 사용 | 완료, 회귀 10개 PASS |
 | SystemVerilog 회귀 실행기가 생성 파일 확인 | 완료 |
 | `tools/gates.py`에서 생성 파일·펌웨어 값 검사 | 남음 |
 | 펌웨어·Python 도구가 생성 파일 사용 | 남음 (그때까지 `--check`가 손으로 적은 펌웨어 값을 대조) |
@@ -69,7 +69,7 @@ config/constants.json         상수 원본
 | 구성 | build_id | 설계 ID | 커밋 | 비트스트림 SHA-256 | 상태 |
 |---|---|---|---|---|---|
 | S0 (SystemVerilog 기준선) | — | — | — | — | 미실행 |
-| 2026-09 Verilog 참조 구현 (참고) | 기록 없음 | 기록 없음 | `6e0d1fb` (비트스트림을 기록한 커밋) | `96ab94c7ae845546146a015df6eda44db279baa734a3c3b6011eb45e0768d017` | Zybo 보드, Verilog 참조 (2026-09) |
+| 2026-09 Verilog 참조 구현 (참고) | 기록 없음 | 기록 없음 | `6e0d1fb` (비트스트림을 기록한 커밋) | `96ab94c7ae845546146a015df6eda44db279baa734a3c3b6011eb45e0768d017` | 보드에서 확인 |
 
 참고 행의 증거 : [타이밍](docs/evidence/2026-09-17_timing.rpt) · [자원](docs/evidence/2026-09-17_utilization.rpt) · [DRC](docs/evidence/2026-09-17_drc.rpt) · [산출물 해시와 보드 확인 기록](HANDOFF.md#gate와-artifact의-정확한-현재-상태)
 
@@ -77,33 +77,7 @@ config/constants.json         상수 원본
 
 보드 확인 계획서 작성 전. 보드 확인은 보드 재사용 시점에 일괄 진행한다.
 
-## 출처 꼬리표
-
-README의 수치·그림마다 출처를 붙인다. 형식은 `<검증 수단>, <설계 판> (<날짜>)`이다. 표에는 "출처" 열을 두고, 그림·문단에는 아래에 "출처 :" 줄을 둔다.
-
-| 꼬리표 | 뜻 |
-|---|---|
-| Zybo 보드, Verilog 참조 (2026-09) | 2026-09 Verilog 구현을 Zybo에 올려 측정·관측한 값 |
-| Vivado 배치배선, Verilog 참조 (2026-09) | 2026-09 Verilog 전체 시스템의 XC7Z020 배치배선 보고서 값 |
-| Vivado 블록 디자인, Verilog 참조 (2026-09) | 2026-09 빌드 프로젝트의 BD 화면 |
-| XSim, Verilog 참조 (2026-09) | 2026-09 Verilog의 XSim 파형 |
-| XSim, VHDL (2026-11) | 2026-11-15 VHDL 회귀 13개와 그 기준 입력 결과 |
-| XSim, VHDL (2026-12-03) | 2026-12-03 VHDL XSim 파형 캡처 |
-| Vivado 단위 합성, VHDL (2026-12-03) | VHDL 가속기·모터 out-of-context 합성 |
-| Vivado 블록 디자인, VHDL (2026-12-04) | VHDL BD 복사본을 계층화한 화면 |
-| Basys 3 ILA, VHDL (2026-12-05) | Project07_MotorControl의 Basys 3 ILA 시연 |
-| C 기준 모델 비교와 가상 BSP 시험, C 펌웨어 (2026-11-15) | C 정수 모델 10,651개 입력 비교와 ARM 앱 가상 BSP 시험 |
-| PC 평가, INT8 모델 (2026-09) | Zybo로 수집한 데이터를 PC에서 평가한 정확도 |
-| MATLAB·Simulink, 정수 기준 모델 (2026-09-17) | 저장된 Simulink 모델 |
-| MATLAB 기준 배열, 정수 기준 모델 (2026-09-17) | 저장된 MATLAB 기준 배열을 그린 그래프 |
-| Python 실측 재생 검사, 실측 데이터 (2026-09) | 실측 데이터의 Python 미리보기 |
-| 가상 BSP 시험, C 펌웨어 (2026-12-07) | 펌웨어를 host의 가상 BSP에서 돌린 시험(시간 값은 소프트웨어 값) |
-| PC 수집 시험, Python 수집 코드 (2026-12-07) | PC 수집 코드의 시험(샘플 간격 검사, 데이터셋 분리) |
-| XSim, VHDL (2026-12-07) | 2026-12-07 Verilog 참조 이동 뒤 다시 돌린 VHDL 회귀 13개 |
-
-SystemVerilog 결과도 같은 형식으로 쓴다. 보드 확인 전에는 `XSim, SystemVerilog (<날짜>)`, `Vivado 배치배선, SystemVerilog (<날짜>)`처럼 XC7Z020 구현·시뮬레이션임을 밝히고, 보드 확인이 끝난 항목만 `Zybo 보드, SystemVerilog (<날짜>)`로 바꾼다.
-
-예외 : README 맨 위 대표 사진(`docs/images/npu_hardware_main.png`)은 측정 결과가 아닌 대표 이미지라 출처 줄을 붙이지 않는다.
+## 재실행 기록
 
 2026-12-07 재실행 : README 14-1의 연속 감시 가상 BSP 시험 8개와 PC 수집 시험(3,993 µs)은 저장된 실행 기록이 없어 보드 없이 다시 돌렸고 모두 통과했다([기록](docs/evidence/host_tests_2026-12-07/README.md)).
 

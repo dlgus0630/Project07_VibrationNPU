@@ -16,7 +16,7 @@
 
 ## 첫 대조 (`compare_existing.txt`)
 
-`python3 tools/generate_constants.py --compare-existing` 결과 95개 값이 모두 같았고 다른 값은 0개다. 출처 : generate_constants.py --compare-existing, config/constants.json (2026-12-08)
+`python3 tools/generate_constants.py --compare-existing` 결과 95개 값이 모두 같았고 다른 값은 0개다.
 
 | 대조 대상 | 개수 | 내용 |
 |---|---:|---|
@@ -31,7 +31,7 @@ accel 그룹의 FFT·NPU 값(64점, 대역 경계 6·12·20, 시프트 5, NPU 4�
 
 - `fourier/rtl/rtl.f`에 `constants_pkg`를 넣고, `npu_pkg`·`fft_pkg`·`core_pkg`에서 같은 값을 따로 적던 줄을 지웠다. 세 package와 설계 3개(`npu_2pe`, `fft64_features`, `vibration_core`), 시험 6개가 `constants_pkg`를 import한다. 구조에서 나오는 값(FFT 단 수, 폭, group 수, 결과 순서 번호)은 각 package에 남겼다.
 - 회귀 실행기(`tools/run_sv_regression.py`)는 컴파일 전에 생성 파일이 원본과 같은지 확인하고, 다르면 실행하지 않는다. 원본과 생성기도 입력 해시에 넣었다. 펌웨어 값 대조는 gate의 일로 두고 시뮬레이션 조건에는 넣지 않았다.
-- 결과 : 시험 10개 PASS, 커버리지 수치는 package를 바꾸기 전 실행과 같고, 컴파일·elaboration 경고 0건. 출처 : XSim, SystemVerilog (2026-12-08). `validation.json`의 UTC 시각은 2026-12-07T21:06(KST 2026-12-08 06:06), 입력 74개의 해시가 지금 파일과 같다.
+- 결과 : 시험 10개 PASS, 커버리지 수치는 package를 바꾸기 전 실행과 같고, 컴파일·elaboration 경고 0건. `validation.json`의 UTC 시각은 2026-12-07T21:06(KST 2026-12-08 06:06), 입력 74개의 해시가 지금 파일과 같다.
 
 ## 오류 주입
 

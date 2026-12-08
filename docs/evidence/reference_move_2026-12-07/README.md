@@ -2,10 +2,10 @@
 
 Verilog 참조를 `fourier/rtl/`, `common/reset_sync.v`, `fourier/tb/`에서 [`reference/verilog_2026-09/`](../../../reference/verilog_2026-09/README.md)로 옮긴 뒤 gate 밖에서 XSim을 직접 실행했다. 이동은 `git mv`이고 내용은 바꾸지 않았다(참조 24개와 학습 사본 15개, 모두 R100). 시뮬레이션만 했으며 합성·구현·보드 측정은 하지 않았다.
 
-| 회귀 | 시험 수 | 결과 | 이전 기록과 비교 | 출처 |
-|---|---:|---|---|---|
-| Verilog 참조 단독 | 9 | 9/9 PASS | [2026-09-17 로그](../)와 PASS 줄이 같다 | XSim, Verilog 참조 (2026-12-07) |
-| Verilog 참조 ↔ VHDL 동등성·기능 | 13 | 13/13 PASS | [2026-11-15 기록](../readability_complete_2026-11-15/validation.json)과 PASS 줄이 같다 | XSim, VHDL (2026-12-07) |
+| 회귀 | 시험 수 | 결과 | 이전 기록과 비교 |
+|---|---:|---|---|
+| Verilog 참조 단독 | 9 | 9/9 PASS | [2026-09-17 로그](../)와 PASS 줄이 같다 |
+| Verilog 참조 ↔ VHDL 동등성·기능 | 13 | 13/13 PASS | [2026-11-15 기록](../readability_complete_2026-11-15/validation.json)과 PASS 줄이 같다 |
 
 ## 실행 방법
 
