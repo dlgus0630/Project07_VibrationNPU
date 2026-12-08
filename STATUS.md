@@ -9,7 +9,7 @@
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(SystemVerilog 이전 : reset_sync, mac_pe, npu_2pe, fft64_features, vibration_core, mpu_reg_spi, axi_vibration_top, encoder_quadrature 완료) |
+| M0 | SystemVerilog 통일, 기존 결과 재검증, 계측·검증 기반 | 진행 중(SystemVerilog 이전 : reset_sync, mac_pe, npu_2pe, fft64_features, vibration_core, mpu_reg_spi, axi_vibration_top, encoder_quadrature, unsigned_divider 완료) |
 | M1 | NPU 확장 | 시작 전 |
 | M2 | RISC-V CPU(별도 지시서) | 시작 전 |
 | M3 | 스트리밍 FFT | 시작 전 |
@@ -49,9 +49,10 @@ config/constants.json         상수 원본
 | 6 | mpu_reg_spi (SPI) | `fourier/rtl/io/mpu_reg_spi.sv` (상수 : `fourier/rtl/pkg/spi_pkg.sv`) | PASS | PASS | 완료 |
 | 7 | AXI 레지스터 (axi_vibration_top) | `fourier/rtl/io/axi_vibration_top.sv` (폭 : `fourier/rtl/pkg/axi_regs_pkg.sv`, 명세 : `docs/modules/axi_vibration_top.md`) | PASS | PASS | 완료 |
 | 8 | 직교 엔코더 (encoder_quadrature) | `fourier/rtl/motor/encoder_quadrature.sv` (상수 : `fourier/rtl/pkg/encoder_pkg.sv`) | PASS | PASS | 완료 |
-| 9 | 나눗셈기 (unsigned_divider) | — | — | — | 다음 |
+| 9 | 나눗셈기 (unsigned_divider) | `fourier/rtl/motor/unsigned_divider.sv` (상수 : `fourier/rtl/pkg/divider_pkg.sv`) | PASS | PASS | 완료 |
+| 10 | 속도 엔코더 (encoder_speed_hybrid) | — | — | — | 다음 |
 
-남은 순서 : 나눗셈기 → 속도 엔코더(encoder_speed_hybrid, 나눗셈기를 씀) → PI(pid_fixed) → PWM(pwm_period) → 안전 감시(safety_supervisor, fault_latch) → 최상위(fourier_motor_control).
+남은 순서 : 속도 엔코더(encoder_speed_hybrid, 나눗셈기를 씀) → PI(pid_fixed) → PWM(pwm_period) → 안전 감시(safety_supervisor, fault_latch) → 최상위(fourier_motor_control).
 
 ## 공통 상수 (W1-7)
 

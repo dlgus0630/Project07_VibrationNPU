@@ -12,6 +12,7 @@
 | `mpu_reg_spi` | PASS (WHO_AM_I 읽기·레지스터 쓰기·2바이트 읽기, 전송 길이 320·480클럭, 처리 중 start·연속 전송, 전송 중 리셋 4곳, 무작위 300번, 분주 함수 10,009개 값, SVA done 309·SCLK 상승 6,361회) | PASS (리셋 전 1회와 매 클럭 400,000회, 분주 설정 5가지(반주기 10·17·63·2·1클럭), 설정마다 전송 중 리셋 181번 이상) | MISO 하강 에지 표본, 첫 MOSI 비트 0, 1바이트 전송에 rdata16 갱신, 분주 내림 모두 두 시험에서 실패 |
 | `axi_vibration_top` | PASS (원래 tb_axi 검사 전부, 리셋, Golden 결과 레지스터, 읽기 표, strobe 규칙과 SLVERR 주소, 핸드셰이크, SPI frame, 코어 제어, 동작 중 리셋, 같은 클럭 사건(TC1~TC10), SVA A1~A11(assert 13개) : B 대기 271·R 대기 5,564클럭, 쓰기 90·읽기 1,852번) | PASS (설정 2가지(SPI 반주기 50·1클럭), 리셋 전 1회와 매 클럭 400,000회, 쓰기 13,112 OKAY·37,912 SLVERR, 읽기 54,352 OKAY·11,359 SLVERR, 처리 443번, SPI 전송 217·1,591번, 리셋 18번, 같은 클럭 사건 101번) | 이득 읽기 0 확장, duty byte 1 무시, B 대기 중 AW 받음, done을 쓰기 뒤에 적용, SPI busy에서 start 펄스 뺌, STATUS busy에서 start 펄스 뺌, SPI done을 쓰기 뒤에 적용 모두 두 시험에서 실패 |
 | `encoder_quadrature` | PASS (리셋, 동기화 지연 3클럭, 정방향·역방향 최고 속도, 네 위상에서 방향 바꾸기, 잘못된 전이 네 가지, clear 우선순위, 100번째 클럭의 시간 초과(duty 0, enabled 0, 구동 끊김, 이동, 멈춘 채 clear), 양방향 넘침, 위치 쓰기 우선, 전이 수 포화 65,535, 동작 중 리셋과 리셋 뒤 입력 위상, 무작위 2,000단계(TC1~TC13), SVA A1~A7) | PASS (설정 3가지(시간 초과 100·246·20,000,000클럭), 리셋 전 1회와 매 클럭 400,000회, 정방향 33,720·역방향 26,169·잘못된 전이 80,879번(65,535에서 4,500번), 위치 쓰기 2,604번, 시간 초과 140·29번, 넘침 596번, 같은 클럭 사건 927번) | 정방향 넘침 판정에서 부호 조건 뺌, 멈춘 채 clear가 시간 초과를 이김, 전이 수 포화 뺌, 이동 클럭의 위치 쓰기 무시, 시간 초과 한 클럭 늦음, 동기화 1단, duty 0도 구동으로 봄 모두 두 시험에서 실패 |
+| `unsigned_divider` | PASS (리셋, 32비트 타이밍(받은 뒤 32클럭째 done), 0으로 나누기, 경계값, 엔코더 속도 분자 나눗셈, 처리 중 start 무시, start를 1로 둔 연속 나눗셈, 처리 중 리셋, 8비트 65,536쌍·2비트 16쌍 전수, 64비트 508개, 32비트 무작위 3,000개(TC1~TC12), SVA A1~A6) | PASS (폭 4가지(8·2·64·기본값 32), 리셋 전 1회와 매 클럭 400,000회, 나눗셈 시작 8비트 46,851·2비트 141,729·64비트 7,175·32비트 13,730번, 처리 중 리셋 302·175·368번) | 0으로 나누기 몫 0, 빼기 조건 `>`, 마지막 비트 한 클럭 앞당김, 처리 중 start 받음, 마지막 몫 비트 빠뜨림, 리셋에서 몫 유지 모두 두 시험에서 실패 |
 
 ## reset_sync
 
@@ -169,6 +170,36 @@
   | 시간 초과 비교값 +1 | "TC8 timeout clock timeout_fault 0 expected 1" | "timeout 100 timeout_fault cycle 1978" |
   | 동기화 1단(`a_sync[0]`, `b_sync[0]`) | "TC2 two clocks after input change position 1 expected 0" | "timeout 100 position cycle 2" |
   | duty와 관계없이 enabled면 구동으로 봄 | "TC8 enabled with duty 0 timeout_fault 1 expected 0" | "timeout 100 timeout_fault cycle 2006" |
+
+  확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+
+## unsigned_divider
+
+- 실행일 : 2026-12-08 KST. 파일 : `unsigned_divider/validation.json`(앞 모듈 시험 16개도 함께), `unsigned_divider/*_console.txt`
+- 위치는 모터 영역 `fourier/rtl/motor/`다(`encoder_speed_hybrid`가 주기 역수 계산에 쓴다). 기본 폭 32와 몫 비트 번호 폭 6은 `fourier/rtl/pkg/divider_pkg.sv`에 두었다.
+- Verilog 참조는 한 always 블록에서 나머지를 한 비트 밀고 빼는 계산과 레지스터 갱신을 함께 했다. SystemVerilog판은 이번 클럭의 나머지·몫 비트 계산(`step_proc`)을 `always_comb`로 빼고, 레지스터는 `divide_proc` 하나에 두었다.
+- 리셋 전 구간 : 세 판, 네 폭 모두 출력이 X로 같았다.
+- 원래 시험 : 나눗셈기 단독 시험은 없어서(속도 엔코더 안에서만 쓰였다) 단위 시험과 동등성 시험을 새로 썼다.
+- 단위 시험 : 폭마다 시험대 모듈(`unsigned_divider_bench`) 하나를 두고, 기대 몫은 TB가 나눗셈 연산자로 계산한다. 처리 중 start(TC6)는 몫 비트 1번째·가운데·마지막 클럭에 넣고, 마지막(32번째) 클럭은 done 클럭이라 busy 확인을 그 앞 클럭까지만 한다. 처리 중 리셋(TC8)은 몫 비트 0·15·31번째 클럭에 넣고, DUT 내부 비트 번호로 그 클럭이 맞는지 먼저 확인한다. 폭별 나눗셈 수 : 32비트 3,067·8비트 65,536·2비트 19·64비트 508번, 0으로 나누기 108·256·4·9번.
+- 동등성 시험 : 폭 8·2·64는 보조 모듈 `unsigned_divider_three_way` 하나씩이고, 기본값(32)은 parameter를 넘기지 않은 세 인스턴스를 TB에 직접 두었다. 피제수·제수는 64비트 값 하나를 폭마다 아래 비트만 잘라 쓴다. 400,000클럭 동안 리셋 376번.
+
+  | 폭 | 시작 | 0으로 나누기 | done | 처리 중 무시된 start | done 다음 클럭에 받은 start | 처리 중 리셋 |
+  |---|---|---|---|---|---|---|
+  | 8 | 46,851 | 6,031 | 46,549 | 279,527 | 39,566 | 302 |
+  | 2 | 141,729 | 39,753 | 141,554 | 184,649 | 127,772 | 175 |
+  | 64 | 7,175 | 933 | 6,806 | 319,203 | 5,577 | 368 |
+  | 32 (기본값) | 13,730 | 1,786 | 13,370 | 세지 않음 | 세지 않음 | 세지 않음 |
+
+- 오류 주입 :
+
+  | 바꾼 곳 | 단위 시험 | 동등성 시험 |
+  |---|---|---|
+  | 0으로 나누기 몫을 0으로 | "width 32 TC3 5 / 0 quotient 00000000 expected ffffffff" | "width 8 quotient cycle 21" |
+  | 빼기 조건 `>=`를 `>`로 | "width 32 TC2 1000000 / 3 quotient 0003ffff expected 00051615" | "width 2 quotient cycle 16" |
+  | 마지막 비트 판정을 WIDTH - 2로(한 클럭 앞당김) | "width 32 TC2 100 / 7 clock 32 busy 0 done 1" | "width 2 busy cycle 10" |
+  | busy와 관계없이 start를 받음 | "width 32 TC6 start in first busy clock start during busy was taken" | "width 2 busy cycle 11" |
+  | 마지막 클럭에 이번 몫 비트를 넣지 않은 값으로 몫 갱신 | "width 32 TC2 100 / 7 quotient 00000007 expected 0000000e" | "width 2 quotient cycle 16" |
+  | 리셋에서 몫을 지우지 않음 | "width 32 TC1 reset outputs quotient xxxxxxxx" | "width 8 quotient cycle 0" |
 
   확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
 

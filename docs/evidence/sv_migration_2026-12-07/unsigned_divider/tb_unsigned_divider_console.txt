@@ -1,0 +1,19 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 22:06:52 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_unsigned_divider_sv/xsim_script.tcl
+# xsim {tb_unsigned_divider_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+TEST PASS tb_unsigned_divider reset, 32-clock timing, divide by zero, boundaries, encoder numerator over 10 periods, start during busy (first, middle, last clock), start held, reset at bits 0/15/31, 8-bit and 2-bit exhaustive, 64-bit boundaries and 500 random, 3000 random 32-bit; divisions width 32 3067, width 8 65536, width 2 19, width 64 508 (divide by zero 108 / 256 / 4 / 9)
+$finish called at time : 7874790 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/unit/tb_unsigned_divider.sv" Line 399
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:10 . Memory (MB): peak = 1333.617 ; gain = 0.000 ; free physical = 414 ; free virtual = 39491
+exit
+INFO: xsimkernel Simulation Memory Usage: 268368 KB (Peak: 320832 KB), Simulation CPU Usage: 10990 ms
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 22:07:05 2026...

@@ -1,0 +1,23 @@
+
+****** xsim v2024.2 (64-bit)
+  **** SW Build 5239630 on Fri Nov 08 22:34:34 MST 2024
+  **** IP Build 5239520 on Sun Nov 10 16:12:51 MST 2024
+  **** SharedData Build 5239561 on Fri Nov 08 14:39:27 MST 2024
+  **** Start of session at: Tue Dec  8 22:07:11 2026
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+
+source xsim.dir/tb_unsigned_divider_equivalence_sv/xsim_script.tcl
+# xsim {tb_unsigned_divider_equivalence_sv} -autoloadwcfg -runall
+Time resolution is 1 ps
+run -all
+tb_unsigned_divider_equivalence before first reset: busy x done x quotient xxxxxxxx (three versions equal in all widths)
+tb_unsigned_divider_equivalence width 8: 46851 starts (6031 divide by zero), 46549 done, 279527 ignored starts, 39566 back-to-back, 302 resets during division
+tb_unsigned_divider_equivalence width 2: 141729 starts (39753 divide by zero), 141554 done, 184649 ignored starts, 127772 back-to-back, 175 resets during division
+tb_unsigned_divider_equivalence width 64: 7175 starts (933 divide by zero), 6806 done, 319203 ignored starts, 5577 back-to-back, 368 resets during division
+TEST PASS tb_unsigned_divider_equivalence: SV, Verilog reference and VHDL equal signal by signal in 4 widths (8, 2, 64, default 32) at 400002 checks (before reset, every clock of 400000 cycles); 376 resets; starts 46851 / 141729 / 7175 / 13730, divide by zero 6031 / 39753 / 933 / 1786, done 46549 / 141554 / 6806 / 13370, ignored starts 279527 / 184649 / 319203, back-to-back 39566 / 127772 / 5577, resets during division 302 / 175 / 368
+$finish called at time : 4000020 ns : File "/home/dlgus0630/Downloads/fpga_fourier_pid_v4/Project07_VibrationNPU/fourier/tb/equivalence/tb_unsigned_divider_equivalence.sv" Line 336
+run: Time (s): cpu = 00:00:00 ; elapsed = 00:00:12 . Memory (MB): peak = 1333.617 ; gain = 0.000 ; free physical = 722 ; free virtual = 39546
+exit
+INFO: xsimkernel Simulation Memory Usage: 272340 KB (Peak: 320704 KB), Simulation CPU Usage: 13660 ms
+INFO: [Common 17-206] Exiting xsim at Tue Dec  8 22:07:28 2026...
