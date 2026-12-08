@@ -147,3 +147,29 @@
   | SPI done을 AXI 쓰기 뒤에 반영 | "TC10 SPI command in SPI done clock lost to done (status 000300c3)" | "fast SPI s_axi_rdata cycle 45944" (sv `00030055`, ref·vhd `00010055`) |
 
   처음 돌렸을 때(오류 5개, TC10·빠른 설정 전)는 넷째 오류가 단위 시험을 통과했고, 다섯째 오류는 두 시험을 모두 통과했다. 둘 다 한 클럭에만 드러나는 오류인데, 단위 시험에는 그 클럭에 맞춘 사건이 없었고, 동등성 시험은 SPI 전송이 2,400클럭까지 걸려 SPI start 펄스 클럭에 상태를 읽는 일이 없었다. 그래서 단위 시험에 TC10(사건을 정확한 클럭에 넣고, DUT 내부 신호로 그 클럭이 맞는지 먼저 확인)을, 동등성 시험에 빠른 SPI 설정과 상태 레지스터 쪽으로 기운 읽기 주소, 같은 클럭 사건 횟수 확인을 더했다. 같은 종류의 오류 둘(여섯째·일곱째)을 더해 모두 일곱 개를 최종 시험으로 다시 돌렸고, 모두 두 시험에서 실패했다. 동등성 시험을 신호별 비교 형태로 다시 쓴 뒤 일곱 개를 그 시험으로 한 번 더 돌렸고, 모두 앞과 같은 cycle에서 실패했다(위 표의 메시지). 확인한 뒤 원래대로 되돌리고(파일 비교로 확인) 다시 돌린 결과가 위 PASS다.
+
+## 동등성 시험을 신호별 비교로 정리
+
+- 실행일 : 2026-12-08 KST (`validation.json`의 UTC 시각은 2026-12-08T11:19). 파일 : `equivalence_by_signal/validation.json`, `equivalence_by_signal/*_console.txt`
+- npu_2pe, fft64_features, vibration_core, mpu_reg_spi의 동등성 시험은 출력을 판마다 한 벡터로 이어 붙여 한 번에 비교했다. axi_vibration_top과 같은 형태로 바꿨다. 출력은 판마다 한 줄에 하나씩 선언하고, 인스턴스는 포트마다 한 줄로 연결하고, `check_signal` 한 줄에 신호 하나씩 이름을 붙여 비교한다. 리셋 전 예외(VHDL integer 상태, `always_comb`의 시각 0 계산)도 비트 마스크 대신 비교에서 빼는 신호를 줄마다 적었다.
+- mpu_reg_spi는 generate 반복 대신 분주 설정 넷을 보조 모듈 `mpu_reg_spi_three_way`의 인스턴스 넷(`u_half_10`, `u_half_17`, `u_half_2`, `u_half_1`)으로 두고, parameter 기본값 설정은 parameter를 넘기지 않은 세 인스턴스로 TB에 직접 적었다.
+- 입력 순서, 난수 seed, 비교 시각은 그대로라 네 시험의 결과 수치(비교 횟수, 처리·리셋 횟수 등)는 바꾸기 전과 같다.
+- 오류 주입 : 모듈마다 앞에서 넣었던 오류를 바꾼 시험에 다시 넣었다. 모두 앞과 같은 cycle에서 실패했고, 실패 메시지에 신호 이름이 나온다. 확인한 뒤 원래대로 되돌렸다(파일 비교로 확인).
+
+  | 모듈 | 바꾼 곳 | 동등성 시험 실패 메시지 |
+  |---|---|---|
+  | npu_2pe | class를 부호 없는 비교로 | "class_id cycle 19" (sv 0, ref·vhd 1) |
+  | npu_2pe | 은닉층 ReLU 제거 | "hidden cycle 7" (sv `00008080`, ref·vhd `00000000`) |
+  | npu_2pe | start 수락 때 cycles를 0으로 되돌리지 않음 | "cycles cycle 20" (sv 18, ref·vhd 0) |
+  | fft64_features | 회전값 허수부의 더하기를 빼기로 | "internal bin 1 cycle 801" (sv 1290 -2230, ref 1370 -2735) |
+  | fft64_features | 대역 경계 `BAND1_LAST_BIN` + 1 (RTL의 비교식에서) | "features cycle 5607" (sv `04020101`, ref·vhd `04030101`) |
+  | fft64_features | 포화 하한 -32768 → -32767 | "saturate_half(-4789478972) sv -32767 ref -32768" |
+  | vibration_core | logit 결과 word를 0 확장 | "bram_wdata cycle 2482" (sv `000000c3`, ref·vhd `ffffffc3`) |
+  | vibration_core | 결과 기록 끝 `RESULT_LAST - 1` | "busy cycle 2484" (sv 0, ref·vhd 1) |
+  | vibration_core | start 수락 때 cycles를 0으로 되돌리지 않음 | "cycles cycle 2506" (sv `341`, ref·vhd 0) |
+  | mpu_reg_spi | MISO를 SCLK 하강에서 받음 | "half period 1 rdata cycle 54" |
+  | mpu_reg_spi | 첫 MOSI 비트를 0으로 | "half period 1 mosi cycle 61" |
+  | mpu_reg_spi | 1바이트 전송에도 rdata16 갱신 | "half period 1 rdata16 cycle 93" |
+  | mpu_reg_spi | 분주 계산 올림을 내림으로 | "half period 17 half period sv 16 ref 17 expected 17" (리셋 전) |
+
+  대역 경계 오류는 처음에는 package 값을 바꿔 넣었는데, 지금은 그 값이 생성 상수라 회귀 실행기가 생성 파일 불일치로 실행을 멈춘다. 그래서 RTL의 대역 비교식에서 같은 경계를 하나 늘렸다.

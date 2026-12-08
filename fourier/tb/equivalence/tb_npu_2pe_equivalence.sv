@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // TB: tb_npu_2pe_equivalence
 // SystemVerilog(npu_2pe), Verilog 참조(npu_2pe_ref), VHDL(npu_2pe_vhd)에 같은 입력을 넣고
-// busy, done, hidden, logits, class_id, cycles를 비교한다.
+// busy, done, hidden, logits, class_id, cycles를 신호마다 따로 비교한다(check_signal 한 줄에 신호 하나).
 // 1단계 리셋 전 : 첫 상승 에지(5 ns) 전에 한 번 비교한다.
 // 2단계 무작위 : 입력은 하강 에지에서 바꾸고, 다음 하강 에지에서 비교한다(매 클럭).
 //               start는 한 클럭 펄스 또는 여러 클럭 유지, rst는 가끔(처리 중 리셋 포함), features는 매 클럭 무작위.
@@ -22,7 +22,7 @@ module tb_npu_2pe_equivalence;
     localparam int unsigned HOLD_MAX     = 40;     // 유지 길이 1~40클럭 (두 번 이상 처리 가능)
     localparam realtime     CLK_HALF     = 5ns;
     localparam realtime     PRE_RESET    = 1ns;
-    localparam int unsigned OUT_W        = 2 + NPU_HIDDEN_W + NPU_LOGITS_W + 1 + NPU_CYCLES_W;
+    localparam int unsigned VALUE_W      = INT32_W;  // 비교 task의 값 폭 (가장 넓은 출력 hidden, cycles)
     localparam logic [INT8_W-1:0] BYTE_MAX = 8'h7F;
     localparam logic [INT8_W-1:0] BYTE_MIN = 8'h80;
 
@@ -31,13 +31,29 @@ module tb_npu_2pe_equivalence;
     logic                     start    = 1'b0;
     logic [NPU_FEATURE_W-1:0] features = '0;
 
-    logic busy_sv,  done_sv,  class_sv;
-    logic busy_ref, done_ref, class_ref;
-    logic busy_vhd, done_vhd, class_vhd;
-    logic [NPU_HIDDEN_W-1:0] hidden_sv, hidden_ref, hidden_vhd;
-    logic [NPU_LOGITS_W-1:0] logits_sv, logits_ref, logits_vhd;
-    logic [NPU_CYCLES_W-1:0] cycles_sv, cycles_ref, cycles_vhd;
-    logic [OUT_W-1:0]        out_sv, out_ref, out_vhd;
+    // SystemVerilog판 출력
+    logic                    busy_sv;
+    logic                    done_sv;
+    logic [NPU_HIDDEN_W-1:0] hidden_sv;
+    logic [NPU_LOGITS_W-1:0] logits_sv;
+    logic                    class_sv;
+    logic [NPU_CYCLES_W-1:0] cycles_sv;
+
+    // Verilog 참조 출력
+    logic                    busy_ref;
+    logic                    done_ref;
+    logic [NPU_HIDDEN_W-1:0] hidden_ref;
+    logic [NPU_LOGITS_W-1:0] logits_ref;
+    logic                    class_ref;
+    logic [NPU_CYCLES_W-1:0] cycles_ref;
+
+    // VHDL 출력
+    logic                    busy_vhd;
+    logic                    done_vhd;
+    logic [NPU_HIDDEN_W-1:0] hidden_vhd;
+    logic [NPU_LOGITS_W-1:0] logits_vhd;
+    logic                    class_vhd;
+    logic [NPU_CYCLES_W-1:0] cycles_vhd;
 
     int          seed = SEED;
     int unsigned hold_left        = 0;
@@ -97,24 +113,37 @@ module tb_npu_2pe_equivalence;
         .cycles   (cycles_vhd)
     );
 
-    assign out_sv  = {busy_sv,  done_sv,  hidden_sv,  logits_sv,  class_sv,  cycles_sv};
-    assign out_ref = {busy_ref, done_ref, hidden_ref, logits_ref, class_ref, cycles_ref};
-    assign out_vhd = {busy_vhd, done_vhd, hidden_vhd, logits_vhd, class_vhd, cycles_vhd};
-
     always begin : clock_gen_proc
         #CLK_HALF clk = ~clk;
     end
 
+    // 신호 하나를 세 판에서 비교한다. 다르면 신호 이름과 세 값을 보이고 멈춘다.
+    task automatic check_signal(input string                name,
+                                input int unsigned          cycle,
+                                input logic [VALUE_W-1:0]   value_sv,
+                                input logic [VALUE_W-1:0]   value_ref,
+                                input logic [VALUE_W-1:0]   value_vhd);
+        if (value_sv !== value_ref || value_sv !== value_vhd) begin
+            $display("TEST FAIL tb_npu_2pe_equivalence %s cycle %0d at %0t ps: sv=%h ref=%h vhd=%h",
+                     name, cycle, $realtime, value_sv, value_ref, value_vhd);
+            $finish;
+        end
+    endtask
+
     task automatic compare(input int unsigned cycle);
         checks++;
-        if (out_sv !== out_ref || out_sv !== out_vhd) begin
-            $display("TEST FAIL tb_npu_2pe_equivalence cycle %0d at %0t ps", cycle, $realtime);
-            $display("  sv : busy %b done %b hidden %h logits %h class %b cycles %0d",
-                     busy_sv, done_sv, hidden_sv, logits_sv, class_sv, cycles_sv);
-            $display("  ref: busy %b done %b hidden %h logits %h class %b cycles %0d",
-                     busy_ref, done_ref, hidden_ref, logits_ref, class_ref, cycles_ref);
-            $display("  vhd: busy %b done %b hidden %h logits %h class %b cycles %0d",
-                     busy_vhd, done_vhd, hidden_vhd, logits_vhd, class_vhd, cycles_vhd);
+        check_signal("busy",     cycle, busy_sv,   busy_ref,   busy_vhd);
+        check_signal("done",     cycle, done_sv,   done_ref,   done_vhd);
+        check_signal("hidden",   cycle, hidden_sv, hidden_ref, hidden_vhd);
+        check_signal("logits",   cycle, logits_sv, logits_ref, logits_vhd);
+        check_signal("class_id", cycle, class_sv,  class_ref,  class_vhd);
+        check_signal("cycles",   cycle, cycles_sv, cycles_ref, cycles_vhd);
+    endtask
+
+    // 리셋 뒤 출력이 모두 0인지 확인한다(SystemVerilog판, 세 판이 같은 것은 compare가 확인).
+    task automatic check_reset_zero(input string name, input logic [VALUE_W-1:0] value_sv);
+        if (value_sv !== '0) begin
+            $display("TEST FAIL tb_npu_2pe_equivalence %s not cleared by reset at %0t ps: %h", name, $realtime, value_sv);
             $finish;
         end
     endtask
@@ -137,14 +166,17 @@ module tb_npu_2pe_equivalence;
         // 1단계 : 리셋 전
         #PRE_RESET;
         compare(0);
-        $display("tb_npu_2pe_equivalence before first reset: sv=%h ref=%h vhd=%h", out_sv, out_ref, out_vhd);
+        $display("tb_npu_2pe_equivalence before first reset: busy %b done %b hidden %h logits %h class %b cycles %h (three versions equal)",
+                 busy_sv, done_sv, hidden_sv, logits_sv, class_sv, cycles_sv);
 
         repeat (RESET_CYCLES) @(negedge clk);
         compare(0);
-        if (out_sv !== '0) begin
-            $display("TEST FAIL tb_npu_2pe_equivalence outputs not cleared by reset at %0t ps", $realtime);
-            $finish;
-        end
+        check_reset_zero("busy",     busy_sv);
+        check_reset_zero("done",     done_sv);
+        check_reset_zero("hidden",   hidden_sv);
+        check_reset_zero("logits",   logits_sv);
+        check_reset_zero("class_id", class_sv);
+        check_reset_zero("cycles",   cycles_sv);
 
         // 2단계 : 무작위. 이번 클럭 입력을 놓고, 다음 하강 에지에서 그 결과를 비교한다.
         for (int unsigned cycle = 1; cycle <= CYCLES; cycle++) begin

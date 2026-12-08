@@ -1,8 +1,9 @@
 //------------------------------------------------------------
 // TB: tb_vibration_core_equivalence
 // SystemVerilog(vibration_core), Verilog 참조(vibration_core_ref), VHDL(vibration_core_vhd)에 같은 입력을 넣고
-// 출력 12개(busy, done, cycles, npu_cycles, features, hidden, logits, class_id, bram_en, bram_we, bram_addr, bram_wdata)를 비교한다.
-// 1단계 리셋 전 : SystemVerilog와 Verilog 참조는 모든 출력을 비교한다. VHDL은 상태가 integer라 리셋 전에도 IDLE이어서
+// 출력 12개(busy, done, cycles, npu_cycles, features, hidden, logits, class_id, bram_en, bram_we, bram_addr, bram_wdata)를
+// 신호마다 따로 비교한다(check_signal 한 줄에 신호 하나).
+// 1단계 리셋 전 : SystemVerilog와 Verilog 참조는 bram_wdata를 뺀 모든 출력을 비교한다. VHDL은 상태가 integer라 리셋 전에도 IDLE이어서
 //                 BRAM 포트 출력(bram_en, bram_we, bram_addr, bram_wdata)이 X가 아닌 값이다. 리셋 전에는 이 넷을 빼고 비교하고 기록한다.
 // 2단계 무작위 : 입력은 하강 에지에서 바꾸고 다음 하강 에지에서 모든 출력을 세 판 모두 비교한다(매 클럭).
 //               bram_rdata는 처리를 시작할 때 고른 방식(무작위, 하위 16비트 ±최대, 작은 진폭, 상수)으로 매 클럭 바꾼다.
@@ -29,28 +30,54 @@ module tb_vibration_core_equivalence;
     localparam int unsigned SMALL_RANGE     = 256;
     localparam realtime     CLK_HALF        = 5ns;
     localparam realtime     PRE_RESET       = 1ns;
-    localparam int unsigned BRAM_OUT_W      = 1 + BRAM_WE_W + BRAM_ADDR_W + BRAM_DATA_W;
-    localparam int unsigned OUT_W           = 2 + CORE_CYCLES_W + NPU_CYCLES_W + FEATURE_W + NPU_HIDDEN_W
-                                            + NPU_LOGITS_W + 1 + BRAM_OUT_W;
+    localparam int unsigned VALUE_W         = INT32_W;  // 비교 task의 값 폭 (가장 넓은 출력이 32비트)
 
     logic                     clk        = 1'b0;
     logic                     rst        = 1'b1;
     logic                     start      = 1'b0;
     logic [BRAM_DATA_W-1:0]   bram_rdata = '0;
 
-    logic                     busy_sv, busy_ref, busy_vhd;
-    logic                     done_sv, done_ref, done_vhd;
-    logic [CORE_CYCLES_W-1:0] cycles_sv, cycles_ref, cycles_vhd;
-    logic [NPU_CYCLES_W-1:0]  npu_cycles_sv, npu_cycles_ref, npu_cycles_vhd;
-    logic [FEATURE_W-1:0]     features_sv, features_ref, features_vhd;
-    logic [NPU_HIDDEN_W-1:0]  hidden_sv, hidden_ref, hidden_vhd;
-    logic [NPU_LOGITS_W-1:0]  logits_sv, logits_ref, logits_vhd;
-    logic                     class_sv, class_ref, class_vhd;
-    logic                     bram_en_sv, bram_en_ref, bram_en_vhd;
-    logic [BRAM_WE_W-1:0]     bram_we_sv, bram_we_ref, bram_we_vhd;
-    logic [BRAM_ADDR_W-1:0]   bram_addr_sv, bram_addr_ref, bram_addr_vhd;
-    logic [BRAM_DATA_W-1:0]   bram_wdata_sv, bram_wdata_ref, bram_wdata_vhd;
-    logic [OUT_W-1:0]         out_sv, out_ref, out_vhd;
+    // SystemVerilog판 출력
+    logic                     busy_sv;
+    logic                     done_sv;
+    logic [CORE_CYCLES_W-1:0] cycles_sv;
+    logic [NPU_CYCLES_W-1:0]  npu_cycles_sv;
+    logic [FEATURE_W-1:0]     features_sv;
+    logic [NPU_HIDDEN_W-1:0]  hidden_sv;
+    logic [NPU_LOGITS_W-1:0]  logits_sv;
+    logic                     class_sv;
+    logic                     bram_en_sv;
+    logic [BRAM_WE_W-1:0]     bram_we_sv;
+    logic [BRAM_ADDR_W-1:0]   bram_addr_sv;
+    logic [BRAM_DATA_W-1:0]   bram_wdata_sv;
+
+    // Verilog 참조 출력
+    logic                     busy_ref;
+    logic                     done_ref;
+    logic [CORE_CYCLES_W-1:0] cycles_ref;
+    logic [NPU_CYCLES_W-1:0]  npu_cycles_ref;
+    logic [FEATURE_W-1:0]     features_ref;
+    logic [NPU_HIDDEN_W-1:0]  hidden_ref;
+    logic [NPU_LOGITS_W-1:0]  logits_ref;
+    logic                     class_ref;
+    logic                     bram_en_ref;
+    logic [BRAM_WE_W-1:0]     bram_we_ref;
+    logic [BRAM_ADDR_W-1:0]   bram_addr_ref;
+    logic [BRAM_DATA_W-1:0]   bram_wdata_ref;
+
+    // VHDL 출력
+    logic                     busy_vhd;
+    logic                     done_vhd;
+    logic [CORE_CYCLES_W-1:0] cycles_vhd;
+    logic [NPU_CYCLES_W-1:0]  npu_cycles_vhd;
+    logic [FEATURE_W-1:0]     features_vhd;
+    logic [NPU_HIDDEN_W-1:0]  hidden_vhd;
+    logic [NPU_LOGITS_W-1:0]  logits_vhd;
+    logic                     class_vhd;
+    logic                     bram_en_vhd;
+    logic [BRAM_WE_W-1:0]     bram_we_vhd;
+    logic [BRAM_ADDR_W-1:0]   bram_addr_vhd;
+    logic [BRAM_DATA_W-1:0]   bram_wdata_vhd;
 
     int          seed = SEED;
     int unsigned mode            = 0;
@@ -74,57 +101,139 @@ module tb_vibration_core_equivalence;
     endfunction
 
     vibration_core u_sv (
-        .clk (clk), .rst (rst), .start (start),
-        .busy (busy_sv), .done (done_sv), .cycles (cycles_sv), .npu_cycles (npu_cycles_sv),
-        .features (features_sv), .hidden (hidden_sv), .logits (logits_sv), .class_id (class_sv),
-        .bram_en (bram_en_sv), .bram_we (bram_we_sv), .bram_addr (bram_addr_sv),
-        .bram_wdata (bram_wdata_sv), .bram_rdata (bram_rdata)
+        .clk        (clk),
+        .rst        (rst),
+        .start      (start),
+        .busy       (busy_sv),
+        .done       (done_sv),
+        .cycles     (cycles_sv),
+        .npu_cycles (npu_cycles_sv),
+        .features   (features_sv),
+        .hidden     (hidden_sv),
+        .logits     (logits_sv),
+        .class_id   (class_sv),
+        .bram_en    (bram_en_sv),
+        .bram_we    (bram_we_sv),
+        .bram_addr  (bram_addr_sv),
+        .bram_wdata (bram_wdata_sv),
+        .bram_rdata (bram_rdata)
     );
 
     vibration_core_ref u_ref (
-        .clk (clk), .rst (rst), .start (start),
-        .busy (busy_ref), .done (done_ref), .cycles (cycles_ref), .npu_cycles (npu_cycles_ref),
-        .features (features_ref), .hidden (hidden_ref), .logits (logits_ref), .class_id (class_ref),
-        .bram_en (bram_en_ref), .bram_we (bram_we_ref), .bram_addr (bram_addr_ref),
-        .bram_wdata (bram_wdata_ref), .bram_rdata (bram_rdata)
+        .clk        (clk),
+        .rst        (rst),
+        .start      (start),
+        .busy       (busy_ref),
+        .done       (done_ref),
+        .cycles     (cycles_ref),
+        .npu_cycles (npu_cycles_ref),
+        .features   (features_ref),
+        .hidden     (hidden_ref),
+        .logits     (logits_ref),
+        .class_id   (class_ref),
+        .bram_en    (bram_en_ref),
+        .bram_we    (bram_we_ref),
+        .bram_addr  (bram_addr_ref),
+        .bram_wdata (bram_wdata_ref),
+        .bram_rdata (bram_rdata)
     );
 
     vibration_core_vhd u_vhd (
-        .clk (clk), .rst (rst), .start (start),
-        .busy (busy_vhd), .done (done_vhd), .cycles (cycles_vhd), .npu_cycles (npu_cycles_vhd),
-        .features (features_vhd), .hidden (hidden_vhd), .logits (logits_vhd), .class_id (class_vhd),
-        .bram_en (bram_en_vhd), .bram_we (bram_we_vhd), .bram_addr (bram_addr_vhd),
-        .bram_wdata (bram_wdata_vhd), .bram_rdata (bram_rdata)
+        .clk        (clk),
+        .rst        (rst),
+        .start      (start),
+        .busy       (busy_vhd),
+        .done       (done_vhd),
+        .cycles     (cycles_vhd),
+        .npu_cycles (npu_cycles_vhd),
+        .features   (features_vhd),
+        .hidden     (hidden_vhd),
+        .logits     (logits_vhd),
+        .class_id   (class_vhd),
+        .bram_en    (bram_en_vhd),
+        .bram_we    (bram_we_vhd),
+        .bram_addr  (bram_addr_vhd),
+        .bram_wdata (bram_wdata_vhd),
+        .bram_rdata (bram_rdata)
     );
-
-    assign out_sv  = {busy_sv, done_sv, cycles_sv, npu_cycles_sv, features_sv, hidden_sv, logits_sv, class_sv,
-                      bram_en_sv, bram_we_sv, bram_addr_sv, bram_wdata_sv};
-    assign out_ref = {busy_ref, done_ref, cycles_ref, npu_cycles_ref, features_ref, hidden_ref, logits_ref, class_ref,
-                      bram_en_ref, bram_we_ref, bram_addr_ref, bram_wdata_ref};
-    assign out_vhd = {busy_vhd, done_vhd, cycles_vhd, npu_cycles_vhd, features_vhd, hidden_vhd, logits_vhd, class_vhd,
-                      bram_en_vhd, bram_we_vhd, bram_addr_vhd, bram_wdata_vhd};
 
     always begin : clock_gen_proc
         #CLK_HALF clk = ~clk;
     end
 
-    task automatic report_mismatch(input int unsigned cycle, input string what);
-        $display("TEST FAIL tb_vibration_core_equivalence %s cycle %0d at %0t ps", what, cycle, $realtime);
-        $display("  sv : busy %b done %b cycles %0d npu %0d feat %h hid %h log %h cls %b en %b we %h addr %0d wdata %h",
-                 busy_sv, done_sv, cycles_sv, npu_cycles_sv, features_sv, hidden_sv, logits_sv, class_sv,
-                 bram_en_sv, bram_we_sv, bram_addr_sv, bram_wdata_sv);
-        $display("  ref: busy %b done %b cycles %0d npu %0d feat %h hid %h log %h cls %b en %b we %h addr %0d wdata %h",
-                 busy_ref, done_ref, cycles_ref, npu_cycles_ref, features_ref, hidden_ref, logits_ref, class_ref,
-                 bram_en_ref, bram_we_ref, bram_addr_ref, bram_wdata_ref);
-        $display("  vhd: busy %b done %b cycles %0d npu %0d feat %h hid %h log %h cls %b en %b we %h addr %0d wdata %h",
-                 busy_vhd, done_vhd, cycles_vhd, npu_cycles_vhd, features_vhd, hidden_vhd, logits_vhd, class_vhd,
-                 bram_en_vhd, bram_we_vhd, bram_addr_vhd, bram_wdata_vhd);
-        $finish;
+    // 신호 하나를 세 판에서 비교한다. 다르면 신호 이름과 세 값을 보이고 멈춘다.
+    task automatic check_signal(input string              name,
+                                input int unsigned        cycle,
+                                input logic [VALUE_W-1:0] value_sv,
+                                input logic [VALUE_W-1:0] value_ref,
+                                input logic [VALUE_W-1:0] value_vhd);
+        if (value_sv !== value_ref || value_sv !== value_vhd) begin
+            $display("TEST FAIL tb_vibration_core_equivalence %s cycle %0d at %0t ps: sv=%h ref=%h vhd=%h",
+                     name, cycle, $realtime, value_sv, value_ref, value_vhd);
+            $finish;
+        end
+    endtask
+
+    // 리셋 전 비교용 : 두 판만 비교한다.
+    task automatic check_pair(input string              name,
+                              input string              other,
+                              input logic [VALUE_W-1:0] value_sv,
+                              input logic [VALUE_W-1:0] value_other);
+        if (value_sv !== value_other) begin
+            $display("TEST FAIL tb_vibration_core_equivalence %s before reset (SystemVerilog vs %s) at %0t ps: sv=%h %s=%h",
+                     name, other, $realtime, value_sv, other, value_other);
+            $finish;
+        end
     endtask
 
     task automatic compare(input int unsigned cycle);
         checks++;
-        if (out_sv !== out_ref || out_sv !== out_vhd) report_mismatch(cycle, "outputs");
+        check_signal("busy",       cycle, busy_sv,       busy_ref,       busy_vhd);
+        check_signal("done",       cycle, done_sv,       done_ref,       done_vhd);
+        check_signal("cycles",     cycle, cycles_sv,     cycles_ref,     cycles_vhd);
+        check_signal("npu_cycles", cycle, npu_cycles_sv, npu_cycles_ref, npu_cycles_vhd);
+        check_signal("features",   cycle, features_sv,   features_ref,   features_vhd);
+        check_signal("hidden",     cycle, hidden_sv,     hidden_ref,     hidden_vhd);
+        check_signal("logits",     cycle, logits_sv,     logits_ref,     logits_vhd);
+        check_signal("class_id",   cycle, class_sv,      class_ref,      class_vhd);
+        check_signal("bram_en",    cycle, bram_en_sv,    bram_en_ref,    bram_en_vhd);
+        check_signal("bram_we",    cycle, bram_we_sv,    bram_we_ref,    bram_we_vhd);
+        check_signal("bram_addr",  cycle, bram_addr_sv,  bram_addr_ref,  bram_addr_vhd);
+        check_signal("bram_wdata", cycle, bram_wdata_sv, bram_wdata_ref, bram_wdata_vhd);
+    endtask
+
+    // 리셋 전 비교.
+    // Verilog 참조의 bram_wdata는 always @(*)라 입력이 바뀌기 전에는 한 번도 계산되지 않아 32비트 모두 X다.
+    // SystemVerilog always_comb는 시각 0에 한 번 계산되므로(IEEE 1800-2017 9.2.2.2.2) else 갈래 값 0000000X가 된다.
+    // 시뮬레이터의 시각 0 평가 차이일 뿐이므로 리셋 전에는 bram_wdata를 빼고, VHDL과는 BRAM 포트 넷 네 개를 빼고 비교한다.
+    task automatic check_before_reset();
+        checks++;
+        // SystemVerilog와 Verilog 참조 : bram_wdata만 뺀다.
+        check_pair("busy",       "ref", busy_sv,       busy_ref);
+        check_pair("done",       "ref", done_sv,       done_ref);
+        check_pair("cycles",     "ref", cycles_sv,     cycles_ref);
+        check_pair("npu_cycles", "ref", npu_cycles_sv, npu_cycles_ref);
+        check_pair("features",   "ref", features_sv,   features_ref);
+        check_pair("hidden",     "ref", hidden_sv,     hidden_ref);
+        check_pair("logits",     "ref", logits_sv,     logits_ref);
+        check_pair("class_id",   "ref", class_sv,      class_ref);
+        check_pair("bram_en",    "ref", bram_en_sv,    bram_en_ref);
+        check_pair("bram_we",    "ref", bram_we_sv,    bram_we_ref);
+        check_pair("bram_addr",  "ref", bram_addr_sv,  bram_addr_ref);
+        // SystemVerilog와 VHDL : BRAM 포트 넷(bram_en, bram_we, bram_addr, bram_wdata)을 뺀다.
+        check_pair("busy",       "vhd", busy_sv,       busy_vhd);
+        check_pair("done",       "vhd", done_sv,       done_vhd);
+        check_pair("cycles",     "vhd", cycles_sv,     cycles_vhd);
+        check_pair("npu_cycles", "vhd", npu_cycles_sv, npu_cycles_vhd);
+        check_pair("features",   "vhd", features_sv,   features_vhd);
+        check_pair("hidden",     "vhd", hidden_sv,     hidden_vhd);
+        check_pair("logits",     "vhd", logits_sv,     logits_vhd);
+        check_pair("class_id",   "vhd", class_sv,      class_vhd);
+        $display("tb_vibration_core_equivalence before first reset: bram_wdata sv=%h ref=%h (always_comb evaluates at time 0, always @(*) does not); BRAM port en/we/addr/wdata sv=%b/%h/%h/%h ref=%b/%h/%h/%h vhd=%b/%h/%h/%h (VHDL integer state starts at IDLE); other outputs all equal",
+                 bram_wdata_sv, bram_wdata_ref,
+                 bram_en_sv,  bram_we_sv,  bram_addr_sv,  bram_wdata_sv,
+                 bram_en_ref, bram_we_ref, bram_addr_ref, bram_wdata_ref,
+                 bram_en_vhd, bram_we_vhd, bram_addr_vhd, bram_wdata_vhd);
     endtask
 
     function automatic logic [BRAM_DATA_W-1:0] next_word();
@@ -139,25 +248,13 @@ module tb_vibration_core_equivalence;
     endfunction
 
     initial begin : stim_proc
-        logic [OUT_W-1:0] pre_reset_mask;
-        logic             late_phase;
+        logic late_phase;
 
         foreach (mode_runs[k]) mode_runs[k] = 0;
 
         // 1단계 : 리셋 전
-        // Verilog 참조의 bram_wdata는 always @(*)라 입력이 바뀌기 전에는 한 번도 계산되지 않아 32비트 모두 X다.
-        // SystemVerilog always_comb는 시각 0에 한 번 계산되므로(IEEE 1800-2017 9.2.2.2.2) else 갈래 값 0000000X가 된다.
-        // 시뮬레이터의 시각 0 평가 차이일 뿐이므로 리셋 전에는 bram_wdata만 빼고 비교하고 값을 기록한다.
         #PRE_RESET;
-        checks++;
-        pre_reset_mask = '1;
-        pre_reset_mask[BRAM_DATA_W-1:0] = '0;
-        if ((out_sv & pre_reset_mask) !== (out_ref & pre_reset_mask))
-            report_mismatch(0, "before reset (SystemVerilog vs Verilog reference)");
-        pre_reset_mask[BRAM_OUT_W-1:0] = '0;
-        if ((out_sv & pre_reset_mask) !== (out_vhd & pre_reset_mask)) report_mismatch(0, "before reset (VHDL)");
-        $display("tb_vibration_core_equivalence before first reset: bram_wdata sv=%h ref=%h (always_comb evaluates at time 0, always @(*) does not); BRAM port sv=%h ref=%h vhd=%h (VHDL integer state starts at IDLE); other outputs all equal",
-                 bram_wdata_sv, bram_wdata_ref, out_sv[BRAM_OUT_W-1:0], out_ref[BRAM_OUT_W-1:0], out_vhd[BRAM_OUT_W-1:0]);
+        check_before_reset();
 
         repeat (RESET_CYCLES) @(negedge clk);
         compare(0);

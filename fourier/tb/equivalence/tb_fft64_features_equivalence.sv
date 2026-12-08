@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // TB: tb_fft64_features_equivalence
 // SystemVerilog(fft64_features), Verilog 참조(fft64_features_ref), VHDL(fft64_features_vhd)에 같은 입력을 넣고
-// sample_en, sample_addr, busy, done, features를 비교한다.
+// sample_en, sample_addr, busy, done, features를 신호마다 따로 비교한다(check_signal 한 줄에 신호 하나).
 // 1단계 리셋 전 : 첫 상승 에지 전에 한 번 비교한다. SystemVerilog와 Verilog 참조는 모든 출력을 비교한다.
 //                 VHDL은 상태가 integer라 리셋 전에도 IDLE이어서 sample_en이 0이다(Verilog 참조는 X).
 //                 그래서 리셋 전에는 VHDL의 sample_en만 빼고 비교하고 그 값을 기록한다.
@@ -29,20 +29,33 @@ module tb_fft64_features_equivalence;
     localparam int unsigned FUNCTION_CHECKS = 100_000;
     localparam realtime     CLK_HALF     = 5ns;
     localparam realtime     PRE_RESET    = 1ns;
-    localparam int unsigned OUT_W        = 1 + FFT_ADDR_W + 1 + 1 + FEATURE_W;
-    localparam int unsigned SAMPLE_EN_BIT = OUT_W - 1;
+    localparam int unsigned VALUE_W      = INT32_W;  // 비교 task의 값 폭 (가장 넓은 출력 features 32비트)
 
     logic                  clk         = 1'b0;
     logic                  rst         = 1'b1;
     logic                  start       = 1'b0;
     int16_t                sample_data = '0;
 
-    logic                  sample_en_sv,   sample_en_ref,   sample_en_vhd;
-    logic [FFT_ADDR_W-1:0] sample_addr_sv, sample_addr_ref, sample_addr_vhd;
-    logic                  busy_sv,        busy_ref,        busy_vhd;
-    logic                  done_sv,        done_ref,        done_vhd;
-    logic [FEATURE_W-1:0]  features_sv,    features_ref,    features_vhd;
-    logic [OUT_W-1:0]      out_sv, out_ref, out_vhd;
+    // SystemVerilog판 출력
+    logic                  sample_en_sv;
+    logic [FFT_ADDR_W-1:0] sample_addr_sv;
+    logic                  busy_sv;
+    logic                  done_sv;
+    logic [FEATURE_W-1:0]  features_sv;
+
+    // Verilog 참조 출력
+    logic                  sample_en_ref;
+    logic [FFT_ADDR_W-1:0] sample_addr_ref;
+    logic                  busy_ref;
+    logic                  done_ref;
+    logic [FEATURE_W-1:0]  features_ref;
+
+    // VHDL 출력
+    logic                  sample_en_vhd;
+    logic [FFT_ADDR_W-1:0] sample_addr_vhd;
+    logic                  busy_vhd;
+    logic                  done_vhd;
+    logic [FEATURE_W-1:0]  features_vhd;
 
     int          seed = SEED;
     int unsigned mode           = 0;
@@ -104,25 +117,69 @@ module tb_fft64_features_equivalence;
         .features    (features_vhd)
     );
 
-    assign out_sv  = {sample_en_sv,  sample_addr_sv,  busy_sv,  done_sv,  features_sv};
-    assign out_ref = {sample_en_ref, sample_addr_ref, busy_ref, done_ref, features_ref};
-    assign out_vhd = {sample_en_vhd, sample_addr_vhd, busy_vhd, done_vhd, features_vhd};
-
     always begin : clock_gen_proc
         #CLK_HALF clk = ~clk;
     end
 
-    task automatic report_mismatch(input int unsigned cycle, input string what);
-        $display("TEST FAIL tb_fft64_features_equivalence %s cycle %0d at %0t ps", what, cycle, $realtime);
-        $display("  sv : en %b addr %0d busy %b done %b features %h", sample_en_sv, sample_addr_sv, busy_sv, done_sv, features_sv);
-        $display("  ref: en %b addr %0d busy %b done %b features %h", sample_en_ref, sample_addr_ref, busy_ref, done_ref, features_ref);
-        $display("  vhd: en %b addr %0d busy %b done %b features %h", sample_en_vhd, sample_addr_vhd, busy_vhd, done_vhd, features_vhd);
-        $finish;
+    // 신호 하나를 세 판에서 비교한다. 다르면 신호 이름과 세 값을 보이고 멈춘다.
+    task automatic check_signal(input string              name,
+                                input int unsigned        cycle,
+                                input logic [VALUE_W-1:0] value_sv,
+                                input logic [VALUE_W-1:0] value_ref,
+                                input logic [VALUE_W-1:0] value_vhd);
+        if (value_sv !== value_ref || value_sv !== value_vhd) begin
+            $display("TEST FAIL tb_fft64_features_equivalence %s cycle %0d at %0t ps: sv=%h ref=%h vhd=%h",
+                     name, cycle, $realtime, value_sv, value_ref, value_vhd);
+            $finish;
+        end
+    endtask
+
+    // 리셋 전 비교용 : 두 판만 비교한다.
+    task automatic check_pair(input string              name,
+                              input string              other,
+                              input logic [VALUE_W-1:0] value_sv,
+                              input logic [VALUE_W-1:0] value_other);
+        if (value_sv !== value_other) begin
+            $display("TEST FAIL tb_fft64_features_equivalence %s before reset (SystemVerilog vs %s) at %0t ps: sv=%h %s=%h",
+                     name, other, $realtime, value_sv, other, value_other);
+            $finish;
+        end
+    endtask
+
+    // 리셋 뒤 출력이 0인지 확인한다(SystemVerilog판, 세 판이 같은 것은 compare가 확인).
+    task automatic check_reset_zero(input string name, input logic [VALUE_W-1:0] value_sv);
+        if (value_sv !== '0) begin
+            $display("TEST FAIL tb_fft64_features_equivalence %s not cleared by reset at %0t ps: %h", name, $realtime, value_sv);
+            $finish;
+        end
     endtask
 
     task automatic compare(input int unsigned cycle);
         checks++;
-        if (out_sv !== out_ref || out_sv !== out_vhd) report_mismatch(cycle, "outputs");
+        check_signal("sample_en",   cycle, sample_en_sv,   sample_en_ref,   sample_en_vhd);
+        check_signal("sample_addr", cycle, sample_addr_sv, sample_addr_ref, sample_addr_vhd);
+        check_signal("busy",        cycle, busy_sv,        busy_ref,        busy_vhd);
+        check_signal("done",        cycle, done_sv,        done_ref,        done_vhd);
+        check_signal("features",    cycle, features_sv,    features_ref,    features_vhd);
+    endtask
+
+    // 리셋 전 비교. VHDL은 상태가 integer라 리셋 전에도 IDLE이어서 sample_en이 0이다(Verilog 참조는 X).
+    // 그래서 VHDL과는 sample_en만 빼고 비교하고 그 값을 기록한다.
+    task automatic check_before_reset();
+        checks++;
+        // SystemVerilog와 Verilog 참조 : 모든 출력
+        check_pair("sample_en",   "ref", sample_en_sv,   sample_en_ref);
+        check_pair("sample_addr", "ref", sample_addr_sv, sample_addr_ref);
+        check_pair("busy",        "ref", busy_sv,        busy_ref);
+        check_pair("done",        "ref", done_sv,        done_ref);
+        check_pair("features",    "ref", features_sv,    features_ref);
+        // SystemVerilog와 VHDL : sample_en을 뺀다.
+        check_pair("sample_addr", "vhd", sample_addr_sv, sample_addr_vhd);
+        check_pair("busy",        "vhd", busy_sv,        busy_vhd);
+        check_pair("done",        "vhd", done_sv,        done_vhd);
+        check_pair("features",    "vhd", features_sv,    features_vhd);
+        $display("tb_fft64_features_equivalence before first reset: sample_en sv=%b ref=%b vhd=%b (VHDL integer state starts at IDLE); sample_addr %h, busy %b, done %b, features %h in all three",
+                 sample_en_sv, sample_en_ref, sample_en_vhd, sample_addr_sv, busy_sv, done_sv, features_sv);
     endtask
 
     // done 때 내부 작업 메모리 64개 bin : SystemVerilog와 Verilog 참조
@@ -130,8 +187,9 @@ module tb_fft64_features_equivalence;
         for (int k = 0; k < FFT_POINTS; k++) begin
             bin_checks++;
             if (u_sv.bin_re[k] !== u_ref.re[k] || u_sv.bin_im[k] !== u_ref.im[k]) begin
-                $display("  bin %0d sv %0d %0d ref %0d %0d", k, u_sv.bin_re[k], u_sv.bin_im[k], u_ref.re[k], u_ref.im[k]);
-                report_mismatch(cycle, "internal bins");
+                $display("TEST FAIL tb_fft64_features_equivalence internal bin %0d cycle %0d at %0t ps: sv %0d %0d ref %0d %0d",
+                         k, cycle, $realtime, u_sv.bin_re[k], u_sv.bin_im[k], u_ref.re[k], u_ref.im[k]);
+                $finish;
             end
             bins_at_max += (u_sv.bin_re[k] == int16_t'(INT16_MAX)) + (u_sv.bin_im[k] == int16_t'(INT16_MAX));
             bins_at_min += (u_sv.bin_re[k] == int16_t'(INT16_MIN)) + (u_sv.bin_im[k] == int16_t'(INT16_MIN));
@@ -151,23 +209,19 @@ module tb_fft64_features_equivalence;
     endfunction
 
     initial begin : stim_proc
-        logic [OUT_W-1:0] pre_reset_mask;
-
         foreach (mode_runs[k]) mode_runs[k] = 0;
 
         // 1단계 : 리셋 전
         #PRE_RESET;
-        checks++;
-        pre_reset_mask = '1;
-        pre_reset_mask[SAMPLE_EN_BIT] = 1'b0;
-        if (out_sv !== out_ref) report_mismatch(0, "before reset (SystemVerilog vs Verilog reference)");
-        if ((out_sv & pre_reset_mask) !== (out_vhd & pre_reset_mask)) report_mismatch(0, "before reset (VHDL)");
-        $display("tb_fft64_features_equivalence before first reset: sv=%h ref=%h vhd=%h (VHDL sample_en=%b, integer state starts at IDLE)",
-                 out_sv, out_ref, out_vhd, sample_en_vhd);
+        check_before_reset();
 
         repeat (RESET_CYCLES) @(negedge clk);
         compare(0);
-        if (out_sv !== '0) report_mismatch(0, "outputs not cleared by reset");
+        check_reset_zero("sample_en",   sample_en_sv);
+        check_reset_zero("sample_addr", sample_addr_sv);
+        check_reset_zero("busy",        busy_sv);
+        check_reset_zero("done",        done_sv);
+        check_reset_zero("features",    features_sv);
 
         // 2단계 : 무작위
         for (int unsigned cycle = 1; cycle <= CYCLES; cycle++) begin
