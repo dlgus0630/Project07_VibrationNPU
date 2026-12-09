@@ -1,0 +1,9 @@
+RV32I 합성 비교 : d28488e(정리 전) ↔ 작업 폴더(정리 뒤), Vivado 2024.2, xc7a35tcpg236-1, out-of-context
+netlist = write_verilog -mode funcsim, '//' 머리 주석 제외 비교
+
+구분 top                    netlist  사용률  경고         LUT/FF(정리 뒤)
+ref   rv32_reference_core    같음   같음(날짜·경로 줄 제외) 15→15        1573/1240
+m2    rv32_pipeline_core     같음   같음(날짜·경로 줄 제외) 19→19        1615/1835
+df    rv32_pipeline_core     같음   같음(날짜·경로 줄 제외) 19→19        1670/1829
+m3    rv32im_pipeline_core   같음   같음(날짜·경로 줄 제외) 23→23        2462/2258
+bram  rv32_sync_bram         같음   같음(날짜·경로 줄 제외) 1→1          44/3

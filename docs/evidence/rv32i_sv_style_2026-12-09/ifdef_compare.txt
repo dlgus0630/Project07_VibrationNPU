@@ -1,0 +1,4 @@
+SAME+DECL+BLOCK 펼친 사본/tb_ppa_perf_none_after.sv : 1527 tokens, begin 14 -> 37  rv32i_soc/experiments/ppa/tb/tb_ppa_perf.sv [PPA_CORE_M2 미정의]
+SAME+DECL+BLOCK 펼친 사본/tb_ppa_perf_PPA_CORE_M2_after.sv : 2028 tokens, begin 17 -> 56  rv32i_soc/experiments/ppa/tb/tb_ppa_perf.sv [PPA_CORE_M2]
+SAME+DECL  펼친 사본/ppa_sys_top_none_after.sv : 316 canonical tokens  rv32i_soc/experiments/ppa/rtl/ppa_sys_top.sv [PPA_CORE_M2 미정의]
+SAME+DECL  펼친 사본/ppa_sys_top_PPA_CORE_M2_after.sv : 316 canonical tokens  rv32i_soc/experiments/ppa/rtl/ppa_sys_top.sv [PPA_CORE_M2]

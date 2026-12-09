@@ -1,0 +1,44 @@
+SAME+DECL+BLOCK rv32i_soc/experiments/alt_direct_fwd/rtl/rv32_forwarding_df.sv : 264 tokens, begin 1 -> 7	rv32i_soc/experiments/alt_direct_fwd/rtl/rv32_forwarding_df.sv
+SAME+DECL+BLOCK rv32i_soc/experiments/alt_direct_fwd/rtl/rv32_pipeline_core.sv : 2244 tokens, begin 23 -> 29	rv32i_soc/experiments/alt_direct_fwd/rtl/rv32_pipeline_core.sv
+SAME+DECL+BLOCK rv32i_soc/experiments/alt_direct_fwd/verification/df_checker.sv : 943 tokens, begin 6 -> 17	rv32i_soc/experiments/alt_direct_fwd/verification/df_checker.sv
+SAME+DECL+BLOCK rv32i_soc/experiments/alt_direct_fwd/verification/load_use_probe.sv : 332 tokens, begin 4 -> 9	rv32i_soc/experiments/alt_direct_fwd/verification/load_use_probe.sv
+SAME+DECL+BLOCK rv32i_soc/experiments/alt_direct_fwd/verification/tb_forwarding_df.sv : 857 tokens, begin 3 -> 10	rv32i_soc/experiments/alt_direct_fwd/verification/tb_forwarding_df.sv
+SAME+DECL  rv32i_soc/experiments/ppa/rtl/ppa_sys_top.sv : 494 canonical tokens	rv32i_soc/experiments/ppa/rtl/ppa_sys_top.sv
+SAME+DECL+BLOCK rv32i_soc/experiments/ppa/tb/ppa_wait_gate.sv : 134 tokens, begin 1 -> 3	rv32i_soc/experiments/ppa/tb/ppa_wait_gate.sv
+DIFF       rv32i_soc/experiments/ppa/tb/tb_ppa_perf.sv : first difference at token 169: before ...= 0 ; `ifdef PPA_CORE_M2 rv32_pipeline_core dut ( . * ) ; `else rv32_reference_core dut (... after ...= 0 ; `ifdef PPA_CORE_M2 rv32_pipeline_core dut ( `else rv32_reference_core dut ( `endif . clk (... (lengths 2305 / 2472)	rv32i_soc/experiments/ppa/tb/tb_ppa_perf.sv
+SAME+DECL  rv32i_soc/rtl/cpu/rv32_alu.sv : 189 canonical tokens	rv32i_soc/rtl/cpu/rv32_alu.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/cpu/rv32_decoder.sv : 445 tokens, begin 15 -> 24	rv32i_soc/rtl/cpu/rv32_decoder.sv
+SAME       rv32i_soc/rtl/cpu/rv32_immediate.sv : 202 tokens	rv32i_soc/rtl/cpu/rv32_immediate.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/cpu/rv32_lsu.sv : 280 tokens, begin 4 -> 5	rv32i_soc/rtl/cpu/rv32_lsu.sv
+SAME       rv32i_soc/rtl/cpu/rv32_pkg.sv : 140 tokens	rv32i_soc/rtl/cpu/rv32_pkg.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/cpu/rv32_reference_core.sv : 1286 tokens, begin 22 -> 32	rv32i_soc/rtl/cpu/rv32_reference_core.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/cpu/rv32_regfile.sv : 140 tokens, begin 3 -> 4	rv32i_soc/rtl/cpu/rv32_regfile.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/machine/rv32_divider.sv : 427 tokens, begin 11 -> 13	rv32i_soc/rtl/machine/rv32_divider.sv
+SAME+DECL  rv32i_soc/rtl/machine/rv32_machine_csrs.sv : 582 canonical tokens	rv32i_soc/rtl/machine/rv32_machine_csrs.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/machine/rv32_machine_timer.sv : 402 tokens, begin 7 -> 14	rv32i_soc/rtl/machine/rv32_machine_timer.sv
+SAME+DECL  rv32i_soc/rtl/machine/rv32_muldiv.sv : 292 canonical tokens	rv32i_soc/rtl/machine/rv32_muldiv.sv
+SAME+DECL  rv32i_soc/rtl/machine/rv32_multiplier.sv : 513 canonical tokens	rv32i_soc/rtl/machine/rv32_multiplier.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/machine/rv32im_pipeline_core.sv : 3010 tokens, begin 29 -> 33	rv32i_soc/rtl/machine/rv32im_pipeline_core.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/memory/rv32_sync_bram.sv : 338 tokens, begin 9 -> 12	rv32i_soc/rtl/memory/rv32_sync_bram.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/pipeline/rv32_execute.sv : 397 tokens, begin 9 -> 10	rv32i_soc/rtl/pipeline/rv32_execute.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/pipeline/rv32_fetch.sv : 453 tokens, begin 9 -> 16	rv32i_soc/rtl/pipeline/rv32_fetch.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/pipeline/rv32_forwarding.sv : 218 tokens, begin 1 -> 5	rv32i_soc/rtl/pipeline/rv32_forwarding.sv
+SAME+DECL+BLOCK rv32i_soc/rtl/pipeline/rv32_pipeline_core.sv : 2206 tokens, begin 23 -> 29	rv32i_soc/rtl/pipeline/rv32_pipeline_core.sv
+SAME+DECL+BLOCK rv32i_soc/verification/isa/tb_reference_core.sv : 715 tokens, begin 6 -> 11	rv32i_soc/verification/isa/tb_reference_core.sv
+SAME+DECL+BLOCK rv32i_soc/verification/pipeline/tb_pipeline.sv : 1291 tokens, begin 10 -> 29	rv32i_soc/verification/pipeline/tb_pipeline.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_alu.sv : 297 tokens, begin 1 -> 4	rv32i_soc/verification/unit/tb_alu.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_decoder.sv : 326 tokens, begin 1 -> 2	rv32i_soc/verification/unit/tb_decoder.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_execute.sv : 275 tokens, begin 1 -> 7	rv32i_soc/verification/unit/tb_execute.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_fetch.sv : 426 tokens, begin 1 -> 10	rv32i_soc/verification/unit/tb_fetch.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_forwarding.sv : 304 tokens, begin 1 -> 2	rv32i_soc/verification/unit/tb_forwarding.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_immediate.sv : 178 tokens, begin 1 -> 2	rv32i_soc/verification/unit/tb_immediate.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_lsu.sv : 335 tokens, begin 1 -> 2	rv32i_soc/verification/unit/tb_lsu.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_machine_csrs.sv : 560 tokens, begin 1 -> 7	rv32i_soc/verification/unit/tb_machine_csrs.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_machine_timer.sv : 374 tokens, begin 2 -> 8	rv32i_soc/verification/unit/tb_machine_timer.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_muldiv.sv : 702 tokens, begin 6 -> 16	rv32i_soc/verification/unit/tb_muldiv.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_regfile.sv : 243 tokens, begin 1 -> 5	rv32i_soc/verification/unit/tb_regfile.sv
+SAME+DECL+BLOCK rv32i_soc/verification/unit/tb_sync_bram.sv : 478 tokens, begin 2 -> 7	rv32i_soc/verification/unit/tb_sync_bram.sv
+SAME+DECL+BLOCK rv32i_soc/verification/uvm/bram_uvm_test_pkg.sv : 1144 tokens, begin 8 -> 19	rv32i_soc/verification/uvm/bram_uvm_test_pkg.sv
+SAME+DECL+BLOCK rv32i_soc/verification/uvm/native_mem_agent_pkg.sv : 886 tokens, begin 9 -> 13	rv32i_soc/verification/uvm/native_mem_agent_pkg.sv
+SAME+DECL  rv32i_soc/verification/uvm/native_mem_if.sv : 118 canonical tokens	rv32i_soc/verification/uvm/native_mem_if.sv
+SAME+DECL  rv32i_soc/verification/uvm/tb_native_mem.sv : 243 canonical tokens	rv32i_soc/verification/uvm/tb_native_mem.sv

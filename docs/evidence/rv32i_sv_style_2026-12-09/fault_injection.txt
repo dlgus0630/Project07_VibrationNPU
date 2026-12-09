@@ -1,0 +1,169 @@
+RV32I 오류 주입 : 같은 RTL 오류를 정리 전 TB 사본(d28488e TB 23개)과 정리 뒤 TB 사본에 넣고 같은 시험을 돌렸다.
+RTL은 두 사본이 같다(정리 뒤 RTL). 시험 : M1 verify.py run, M2 verify_m2.py run, PPA perf.py run, E9는 M3 단위 시험도.
+결과 줄의 사본 경로는 TREE, 실행 폴더는 run_X, TB 줄 번호는 N으로 바꿨다.
+정리 전 TB 결과와 정리 뒤 TB 결과 : 모든 줄이 같다 (diff 차이 없음).
+
+E1 rtl/cpu/rv32_alu.sv            ALU_SUB : lhs - rhs → lhs + rhs
+E2 rtl/cpu/rv32_alu.sv            ALU_SRA : $signed(lhs) >>> rhs[4:0] → lhs >> rhs[4:0]
+E3 rtl/cpu/rv32_immediate.sv      IMM_S 부호 확장 {20{instruction[31]}} → {20{1'b0}}
+E4 rtl/cpu/rv32_regfile.sv        write_enable && rd != 0 → write_enable
+E5 rtl/cpu/rv32_lsu.sv            LB 부호 확장 {24{shifted_word[7] && !funct3[2]}} → {24{1'b0}}
+E6 rtl/pipeline/rv32_forwarding.sv load_use_stall = mem_load && (mem_a || mem_b) → mem_load && mem_a
+E7 rtl/pipeline/rv32_execute.sv   3'd5 (BGE) : !less_signed → !less_unsigned
+E8 rtl/memory/rv32_sync_bram.sv   req_wstrb[lane] → req_wstrb[0]
+E9 rtl/machine/rv32_machine_timer.sv timer_irq = mtime >= mtimecmp → mtime > mtimecmp
+
+== E1 M1 exit 1
+   FAIL: xsim failed. See TREE/build/m1/run_X/tb_alu.log
+   Fatal: ALU op=1 a=00000000 b=00000001 expected=ffffffff actual=00000001
+== E1 M2 exit 1
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   FAIL: directed/native retire #15: actual (60, 1075840819, 0, 0, 14, 1, 0, 0, 0), expected (60, 1075840819, 0, 0, 14, 4294967295, 0, 0, 0)
+== E1 PPA exit 1
+== E2 M1 exit 1
+   FAIL: xsim failed. See TREE/build/m1/run_X/tb_alu.log
+   Fatal: ALU op=7 a=80000000 b=0000003f expected=ffffffff actual=00000001
+== E2 M2 exit 1
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   FAIL: directed/native retire #16: actual (64, 1075959731, 0, 0, 15, 1073741824, 0, 0, 0), expected (64, 1075959731, 0, 0, 15, 3221225472, 0, 0, 0)
+== E2 PPA exit 1
+== E3 M1 exit 1
+   PASS unit alu
+   FAIL: xsim failed. See TREE/build/m1/run_X/tb_immediate.log
+   Fatal: Immediate format=2 insn=fe102e23 expected=fffffffc got=00000ffc
+== E3 M2 exit 1
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   FAIL: directed/native retire #36: actual (144, 4263153571, 1, 7, 0, 0, 0, 0, 0), expected (144, 4263153571, 0, 0, 0, 0, 268439548, 4278190080, 8)
+== E3 PPA exit 1
+== E4 M1 exit 0
+   PASS ISA fence_i (1 trace events)
+   PASS ISA branch_align (1 trace events)
+   PASS ISA untaken_unaligned (2 trace events)
+   PASS ISA jal_align (1 trace events)
+   PASS ISA jalr_align (1 trace events)
+   PASS ISA load_align (2 trace events)
+   PASS ISA store_align (2 trace events)
+   PASS ISA load_access (2 trace events)
+   PASS ISA x0_load_access (2 trace events)
+   PASS ISA store_access (2 trace events)
+   PASS ISA fetch_access (2 trace events)
+   PASS gate M1: 6 unit tests, 17 architectural programs. TREE/build/m1/pass.json
+== E4 M2 exit 0
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   PASS 67 ISA/profile runs, 1558 trace events
+   PASS UVM BRAM scoreboard, 51 responses
+   PASS M2 gate: TREE/build/m2/pass.json
+== E4 PPA exit 0
+   PASS m1: 75 runs match the golden model (build/ppa/sim/base/m1/perf_xsim.log)
+   PASS m2: 75 runs match the golden model (build/ppa/sim/base/m2/perf_xsim.log)
+   Wrote experiments/ppa/results/perf.csv (150 rows)
+== E5 M1 exit 1
+   PASS unit alu
+   PASS unit immediate
+   PASS unit decoder
+   PASS unit regfile
+   FAIL: xsim failed. See TREE/build/m1/run_X/tb_lsu.log
+   Fatal: LSU funct3=000 lane=2 mask=0100 write=00cd0000 read=00000081
+== E5 M2 exit 1
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   FAIL: directed/native retire #30: actual (120, 1704707, 0, 0, 6, 255, 0, 0, 0), expected (120, 1704707, 0, 0, 6, 4294967295, 0, 0, 0)
+== E5 PPA exit 1
+== E6 M1 exit 0
+   PASS ISA fence_i (1 trace events)
+   PASS ISA branch_align (1 trace events)
+   PASS ISA untaken_unaligned (2 trace events)
+   PASS ISA jal_align (1 trace events)
+   PASS ISA jalr_align (1 trace events)
+   PASS ISA load_align (2 trace events)
+   PASS ISA store_align (2 trace events)
+   PASS ISA load_access (2 trace events)
+   PASS ISA x0_load_access (2 trace events)
+   PASS ISA store_access (2 trace events)
+   PASS ISA fetch_access (2 trace events)
+   PASS gate M1: 6 unit tests, 17 architectural programs. TREE/build/m1/pass.json
+== E6 M2 exit 1
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   FAIL: random_42/native retire #83: actual (332, 1078002099, 0, 0, 3, 4294965438, 0, 0, 0), expected (332, 1078002099, 0, 0, 3, 4294965510, 0, 0, 0)
+== E6 PPA exit 1
+   PASS m1: 75 runs match the golden model (build/ppa/sim/base/m1/perf_xsim.log)
+== E7 M1 exit 0
+   PASS ISA fence_i (1 trace events)
+   PASS ISA branch_align (1 trace events)
+   PASS ISA untaken_unaligned (2 trace events)
+   PASS ISA jal_align (1 trace events)
+   PASS ISA jalr_align (1 trace events)
+   PASS ISA load_align (2 trace events)
+   PASS ISA store_align (2 trace events)
+   PASS ISA load_access (2 trace events)
+   PASS ISA x0_load_access (2 trace events)
+   PASS ISA store_access (2 trace events)
+   PASS ISA fetch_access (2 trace events)
+   PASS gate M1: 6 unit tests, 17 architectural programs. TREE/build/m1/pass.json
+== E7 M2 exit 1
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   FAIL: directed/native retire #49: actual (208, 1712675, 0, 0, 0, 0, 268435460, 4294967295, 15), expected (212, 2151523, 0, 0, 0, 0, 0, 0, 0)
+== E7 PPA exit 1
+   PASS m1: 75 runs match the golden model (build/ppa/sim/base/m1/perf_xsim.log)
+== E8 M1 exit 1
+   PASS unit alu
+   PASS unit immediate
+   PASS unit decoder
+   PASS unit regfile
+   PASS unit lsu
+   FAIL: xsim failed. See TREE/build/m1/run_X/tb_sync_bram.log
+   Fatal: Synchronous BRAM response at 10000010
+== E8 M2 exit 1
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   FAIL: invalid literal for int() with base 16: '000000xx'
+== E8 PPA exit 1
+== E9 M1 exit 0
+   PASS ISA fence_i (1 trace events)
+   PASS ISA branch_align (1 trace events)
+   PASS ISA untaken_unaligned (2 trace events)
+   PASS ISA jal_align (1 trace events)
+   PASS ISA jalr_align (1 trace events)
+   PASS ISA load_align (2 trace events)
+   PASS ISA store_align (2 trace events)
+   PASS ISA load_access (2 trace events)
+   PASS ISA x0_load_access (2 trace events)
+   PASS ISA store_access (2 trace events)
+   PASS ISA fetch_access (2 trace events)
+   PASS gate M1: 6 unit tests, 17 architectural programs. TREE/build/m1/pass.json
+== E9 M2 exit 0
+   PASS unit forwarding
+   PASS unit fetch
+   PASS unit execute
+   PASS 67 ISA/profile runs, 1558 trace events
+   PASS UVM BRAM scoreboard, 51 responses
+   PASS M2 gate: TREE/build/m2/pass.json
+== E9 PPA exit 0
+   PASS m1: 75 runs match the golden model (build/ppa/sim/base/m1/perf_xsim.log)
+   PASS m2: 75 runs match the golden model (build/ppa/sim/base/m2/perf_xsim.log)
+   Wrote experiments/ppa/results/perf.csv (150 rows)
+== E9 M3 exit 0
+   xvlog warnings 0
+   xelab tb_machine_csrs warnings 0
+   xelab tb_machine_timer warnings 0
+   xelab tb_muldiv warnings 0
+   xelab rv32im_pipeline_core warnings 0
+   m_vectors 1160
+   tb_machine_csrs : PASS tb_machine_csrs 
+   tb_machine_timer : Fatal: IRQ missing at equality 
+   tb_muldiv : PASS tb_muldiv 
+== done
