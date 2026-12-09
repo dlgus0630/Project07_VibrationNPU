@@ -5,7 +5,8 @@
 // 목적 : BRAM의 진동 샘플 64개를 FFT하고, 주파수 대역 네 개의 크기 합을 특징 4바이트로 낸다.
 // 순서 : IDLE → 입력 64개(LREQ → LWAIT → LSTORE, bit-reverse 자리에 저장)
 //        → butterfly 6단 × 32개(READ → MULT → WRITE) → 특징 누적(FACC, bin 1 ~ 31) → FINISH
-// 수치 : butterfly마다 /2 (산술 시프트 뒤 INT16 포화), 최종 결과는 FFT(x) / 64.
+// 수치 : butterfly마다 /2 (산술 시프트 뒤 INT16 포화), 최종 결과 ≈ FFT(x) / 64
+//        (단마다 버리는 시프트와 Q1.15 twiddle 때문의 근삿값).
 //        특징은 대역별 (|re| + |im|) 합을 >> 5 하고 127에서 포화한다.
 // 입력 : 샘플은 외부 BRAM에서 읽는다. sample_en 다음 클럭에 sample_data가 오고, 그다음 클럭(LSTORE)에 저장한다.
 // 기준 : reference/verilog_2026-09/rtl/fft64_features.v와 포트 동작이 클럭 단위로 같다.
