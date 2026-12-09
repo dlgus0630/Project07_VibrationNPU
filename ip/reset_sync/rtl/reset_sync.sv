@@ -1,32 +1,59 @@
 //------------------------------------------------------------
 // reset_sync : 비동기 인가, 동기 해제 리셋 동기화기
-// 영역 : 공통 IP (다른 설계에서 그대로 쓸 수 있음)
+//------------------------------------------------------------
+// 영역 : 공통 IP (ip/reset_sync). 다른 설계에서 그대로 쓸 수 있다.
+// 목적 : 비동기 리셋 입력을 clk 도메인에서 안전하게 풀리는 리셋으로 바꾼다.
+// 동작 : async_reset이 '1'이 되는 즉시 sync_reset = '1' (비동기 인가)
+//        async_reset이 '0'이 된 뒤 두 번째 clk 상승 에지에서 sync_reset = '0' (동기 해제)
+//        전원 투입 직후에도 '1'로 시작한다.
 // 기준 : reference/verilog_2026-09/rtl/reset_sync.v와 포트 동작이 클럭 단위로 같다.
-// 동작 : async_reset이 1이 되는 즉시 sync_reset = 1. async_reset이 0이 된 뒤
-//        두 번째 clk 상승 에지에서 sync_reset = 0. 전원 투입 직후에도 1로 시작한다.
 //------------------------------------------------------------
 `timescale 1ns/1ps
+
+//------------------------------------------------------------
+// 입출력 포트
+//------------------------------------------------------------
 module reset_sync (
-    input  logic clk,
-    input  logic async_reset,
-    output logic sync_reset
+   // 입력 신호
+   input  logic clk,           // 클럭
+   input  logic async_reset,   // 비동기 리셋 입력 (active high)
+
+   // 출력 신호
+   output logic sync_reset     // 동기 해제된 리셋 (active high)
 );
 
-    localparam int unsigned STAGES = 2;
+   //---------------------------------------------------------
+   // 내부 상수
+   //---------------------------------------------------------
+   localparam int unsigned STAGES = 2;   // 동기화 단수 = 해제까지 클럭 수
 
-    // 전원 투입 값 1 : FPGA 구성 직후에도 리셋 상태로 시작한다(INIT = 1).
-    (* ASYNC_REG = "TRUE" *) logic [STAGES-1:0] reset_pipe = '1;
+   //---------------------------------------------------------
+   // 내부 신호
+   //---------------------------------------------------------
+   // 전원 투입 값 '1' : FPGA 구성 직후에도 리셋 상태로 시작한다 (INIT = 1).
+   // ASYNC_REG로 동기화 플립플롭임을 표시한다.
+   (* ASYNC_REG = "TRUE" *) logic [STAGES-1:0] reset_pipe = '1;
 
-    // 설계 규칙 예외 : 순차 논리는 clk 에지만 쓰지만, 비동기 인가가 이 모듈의 기능이므로
-    // async_reset 에지를 감지 목록에 둔다. 이 예외는 이 모듈에만 허용한다.
-    always_ff @(posedge clk or posedge async_reset) begin : reset_pipe_proc
-        if (async_reset) begin
-            reset_pipe <= '1;
-        end else begin
-            reset_pipe <= {reset_pipe[STAGES-2:0], 1'b0};
-        end
-    end
 
-    assign sync_reset = reset_pipe[STAGES-1];
+   //---------------------------------------------------------
+   // 순차 논리 : 리셋 파이프
+   // 설계 규칙 예외 : 순차 논리는 clk 에지만 쓰지만, 비동기 인가가 이 모듈의 기능이므로
+   // async_reset 에지를 감지 목록에 둔다. 이 예외는 이 모듈에만 허용한다.
+   // async_reset이 '1'이면 모든 단 '1', 아니면 매 클럭 '0'을 한 단씩 밀어 넣는다.
+   //---------------------------------------------------------
+   always_ff @(posedge clk or posedge async_reset) begin : reset_pipe_proc
+      if (async_reset) begin
+         reset_pipe <= '1;
+      end
+      else begin
+         reset_pipe <= {reset_pipe[STAGES-2:0], 1'b0};
+      end
+   end
+
+
+   //---------------------------------------------------------
+   // 출력 처리 : 마지막 단을 sync_reset으로 낸다
+   //---------------------------------------------------------
+   assign sync_reset = reset_pipe[STAGES-1];
 
 endmodule : reset_sync
