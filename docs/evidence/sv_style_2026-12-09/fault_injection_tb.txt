@@ -1,0 +1,62 @@
+R1 sv tb_reset_sync | DETECTED | SAME
+   new : TEST FAIL tb_reset_sync TC2 not released on second clock at 25000
+R1 sv tb_reset_sync_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_reset_sync_equivalence sv=1 ref=0 vhd=0 at 15250 ps
+M1 sv tb_mac | DETECTED | SAME
+   new : TEST FAIL tb_mac TC3 signed product at 30000 ps
+M1 sv tb_mac_pe_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_mac_pe_equivalence cycle 2 sv=80001677 ref=7fffe989 vhd=7fffe989 at 40000 ps
+N1 sv tb_npu_2pe | DETECTED | SAME
+   new : TEST FAIL tb_npu_2pe TC2 case 0 logits at 230000 ps
+N1 sv tb_npu_2pe_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_npu_2pe_equivalence logits cycle 19 at 210000 ps: sv=0000c33c ref=00003cc3 vhd=00003cc3
+F1 sv tb_fft64_features | DETECTED | SAME
+   new : TEST FAIL tb_fft64_features TC2 case 0 features at 8050000 ps
+F1 sv tb_fft64_features_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_fft64_features_equivalence features cycle 5607 at 56090000 ps: sv=7f7f7f7f ref=04030101 vhd=04030101
+V1 sv tb_vibration_core | DETECTED | SAME
+   new : TEST FAIL tb_vibration_core TC2 case 0 BRAM class at 8390000 ps
+V1 sv tb_vibration_core_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_vibration_core_equivalence class_id cycle 1643 at 16450000 ps: sv=00000000 ref=00000001 vhd=00000001
+P1 sv tb_mpu_reg_spi | DETECTED | SAME
+   new : Time: 11425 ns Started: 11325 ns Scope: /tb_mpu_reg_spi / TEST FAIL tb_mpu_reg_spi A6 first SCLK low phase length at 11425000 ps
+P1 sv tb_mpu_reg_spi_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_mpu_reg_spi_equivalence half period 10 mosi cycle 10 at 120000 ps: sv=0001 ref=0000 vhd=0000
+A1 sv tb_axi_vibration_top | DETECTED | SAME
+   new : TEST FAIL tb_axi_vibration_top TC2 unaligned write AXI B (bresp 0 expected 2) at 300000 ps
+A1 sv tb_axi_vibration_top_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_axi_vibration_top_equivalence default s_axi_bresp cycle 3 at 51000 ps: sv=00000000 ref=00000002 vhd=00000002
+Q1 sv tb_encoder_quadrature | DETECTED | SAME
+   new : TEST FAIL tb_encoder_quadrature TC2 three clocks after input change position ffffffff expected 1 at 110000 ps
+Q1 sv tb_encoder_quadrature_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_encoder_quadrature_equivalence timeout 100 position cycle 3 at 50000 ps: sv=ffffffff ref=00000001 vhd=00000001
+D1 sv tb_unsigned_divider | DETECTED | SAME
+   new : TEST FAIL tb_unsigned_divider width 32 TC2 1000000 / 3 000f4240 / 00000003 quotient 0003ffff expected 00051615 at 790000 ps
+D1 sv tb_unsigned_divider_equivalence | DETECTED | SAME
+   new : TEST FAIL tb_unsigned_divider_equivalence width 2 quotient cycle 16 at 180000 ps: sv=0 ref=1 vhd=1
+H1 vhdl tb_mac | DETECTED | SAME
+   new : TEST FAIL signed MAC        -128        -128
+H1 vhdl tb_fft_npu_vhdl | DETECTED | DIFF
+   new : Fatal: hidden case 0 channel 0 got 2c expected 07 / Time: 8250 ns  Iteration: 0  Process: /tb_fft_npu_vhdl/Initial99_2  Scope: tb_fft_npu_vhdl.stim_proc
+   old : Fatal: hidden case 0 channel 0 got 2c expected 07 / Time: 8250 ns  Iteration: 0  Process: /tb_fft_npu_vhdl/Initial71_2  Scope: tb_fft_npu_vhdl.stim_proc
+H2 vhdl tb_fault_latch | DETECTED | SAME
+   new : TEST FAIL fault_latch broken run
+H3 vhdl tb_safety_supervisor | DETECTED | SAME
+   new : TEST FAIL safety heartbeat hold
+H4 vhdl tb_spi | DETECTED | SAME
+   new : TEST FAIL SPI single byte
+H5 vhdl tb_fft_npu_vhdl | DETECTED | DIFF
+   new : Fatal: hidden case 0 channel 0 got 03 expected 07 / Time: 8250 ns  Iteration: 0  Process: /tb_fft_npu_vhdl/Initial99_2  Scope: tb_fft_npu_vhdl.stim_proc
+   old : Fatal: hidden case 0 channel 0 got 03 expected 07 / Time: 8250 ns  Iteration: 0  Process: /tb_fft_npu_vhdl/Initial71_2  Scope: tb_fft_npu_vhdl.stim_proc
+H6 vhdl tb_core | DETECTED | SAME
+   new : TEST FAIL BRAM results
+H6 vhdl tb_core_equivalence | DETECTED | SAME
+   new : Fatal: class mismatch at 8277000: actual=00000000 expected=00000001 / Time: 8277 ns  Iteration: 0  Process: /tb_core_equivalence/check_signal  Scope: tb_core_equivalence.check_signal
+H7 vhdl tb_pid_equivalence | DETECTED | SAME
+   new : Fatal: int mismatch at 120000: actual=00000009 expected=00000012 / Time: 120 ns  Iteration: 0  Process: /tb_pid_equivalence/check_signal  Scope: tb_pid_equivalence.check_signal
+H8 vhdl tb_motor_equivalence | MISSED | SAME
+   new : TEST PASS tb_motor_equivalence: cycle-by-cycle motor/safety/telemetry
+H9 vhdl tb_axi | DETECTED | SAME
+   new : TEST FAIL AXI B
+summary : detected 28, missed 1, same 27, diff 2
+restored identical

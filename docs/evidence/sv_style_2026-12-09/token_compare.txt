@@ -1,0 +1,47 @@
+SAME       fourier/rtl/accel/fft64_features.sv : 1538 tokens
+SAME       fourier/rtl/accel/mac_pe.sv : 110 tokens
+SAME       fourier/rtl/accel/npu_2pe.sv : 752 tokens
+SAME       fourier/rtl/accel/vibration_core.sv : 757 tokens
+SAME       fourier/rtl/io/axi_vibration_top.sv : 2310 tokens
+SAME       fourier/rtl/io/mpu_reg_spi.sv : 501 tokens
+SAME       fourier/rtl/motor/encoder_quadrature.sv : 790 tokens
+DIFF       fourier/rtl/motor/encoder_speed_hybrid.sv : first difference at token 319: before ...SPEED_W - 1 : 0 ] window_speed ; always_comb pulse = sync [ ENCODER_SYNC_STAGES - 1... after ...SPEED_W - 1 : 0 ] window_speed ; unsigned_divider # ( . WIDTH ( SPEED_COUNT_W )... (lengths 974 / 974)
+SAME       fourier/rtl/motor/unsigned_divider.sv : 405 tokens
+SAME       fourier/rtl/pkg/axi_regs_pkg.sv : 111 tokens
+SAME       fourier/rtl/pkg/core_pkg.sv : 141 tokens
+SAME       fourier/rtl/pkg/divider_pkg.sv : 24 tokens
+SAME       fourier/rtl/pkg/encoder_pkg.sv : 329 tokens
+SAME       fourier/rtl/pkg/fft_pkg.sv : 224 tokens
+SAME       fourier/rtl/pkg/npu_pkg.sv : 244 tokens
+SAME       fourier/rtl/pkg/spi_pkg.sv : 152 tokens
+SAME       fourier/rtl/pkg/vibration_types_pkg.sv : 125 tokens
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_axi_vibration_top_equivalence.sv : 5326 tokens, begin 40 -> 54
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_encoder_quadrature_equivalence.sv : 2948 tokens, begin 16 -> 19
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_encoder_speed_hybrid_equivalence.sv : 3054 tokens, begin 34 -> 51
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_fft64_features_equivalence.sv : 1737 tokens, begin 22 -> 26
+SAME       fourier/tb/equivalence/tb_mac_pe_equivalence.sv : 753 tokens
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_mpu_reg_spi_equivalence.sv : 2503 tokens, begin 15 -> 22
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_npu_2pe_equivalence.sv : 1122 tokens, begin 12 -> 16
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_reset_sync_equivalence.sv : 454 tokens, begin 10 -> 12
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_unsigned_divider_equivalence.sv : 1682 tokens, begin 17 -> 18
+SAME+DECL+BLOCK fourier/tb/equivalence/tb_vibration_core_equivalence.sv : 1854 tokens, begin 14 -> 19
+SAME+DECL+BLOCK fourier/tb/unit/tb_axi_vibration_top.sv : 7324 tokens, begin 37 -> 127
+SAME+DECL+BLOCK fourier/tb/unit/tb_encoder_quadrature.sv : 3207 tokens, begin 16 -> 25
+SAME+DECL+BLOCK fourier/tb/unit/tb_fft64_features.sv : 2753 tokens, begin 30 -> 60
+SAME+DECL+BLOCK fourier/tb/unit/tb_mac.sv : 793 tokens, begin 8 -> 19
+SAME+DECL+BLOCK fourier/tb/unit/tb_mpu_reg_spi.sv : 2431 tokens, begin 14 -> 42
+SAME+DECL+BLOCK fourier/tb/unit/tb_npu_2pe.sv : 2088 tokens, begin 20 -> 51
+SAME+DECL+BLOCK fourier/tb/unit/tb_unsigned_divider.sv : 2552 tokens, begin 14 -> 30
+SAME+DECL+BLOCK fourier/tb/unit/tb_vibration_core.sv : 1973 tokens, begin 18 -> 51
+SAME+DECL+BLOCK fourier/tb_vhdl/tb_axi.sv : 1845 tokens, begin 50 -> 51
+SAME       fourier/tb_vhdl/tb_core.sv : 1089 tokens
+SAME       fourier/tb_vhdl/tb_core_equivalence.sv : 900 tokens
+SAME       fourier/tb_vhdl/tb_fault_latch.sv : 759 tokens
+SAME       fourier/tb_vhdl/tb_fft_npu_vhdl.sv : 714 tokens
+SAME       fourier/tb_vhdl/tb_mac.sv : 316 tokens
+SAME       fourier/tb_vhdl/tb_motor_equivalence.sv : 1629 tokens
+SAME       fourier/tb_vhdl/tb_pid_equivalence.sv : 631 tokens
+SAME       fourier/tb_vhdl/tb_safety_supervisor.sv : 660 tokens
+SAME+DECL+BLOCK fourier/tb_vhdl/tb_spi.sv : 601 tokens, begin 19 -> 20
+SAME       ip/reset_sync/rtl/reset_sync.sv : 94 tokens
+SAME+DECL+BLOCK ip/reset_sync/tb/tb_reset_sync.sv : 440 tokens, begin 5 -> 16

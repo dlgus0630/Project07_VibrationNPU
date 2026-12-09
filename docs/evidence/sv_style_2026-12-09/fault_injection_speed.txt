@@ -1,0 +1,17 @@
+S1 tb_encoder_speed_hybrid | TEST FAIL tb_encoder_speed_hybrid errors 6
+S1 tb_encoder_speed_hybrid_equivalence | TEST FAIL tb_encoder_speed_hybrid_equivalence timeout 34 speed cycle 2888 at 28900000 ps: sv=0999 ref=0ccc vhd=0ccc
+S2 tb_encoder_speed_hybrid | TEST FAIL tb_encoder_speed_hybrid errors 11
+S2 tb_encoder_speed_hybrid_equivalence | TEST FAIL tb_encoder_speed_hybrid_equivalence numerator wrap speed cycle 7949 at 79510000 ps: sv=0c0e ref=0c10 vhd=0c10
+S3 tb_encoder_speed_hybrid | TEST FAIL tb_encoder_speed_hybrid errors 87
+S3 tb_encoder_speed_hybrid_equivalence | TEST FAIL tb_encoder_speed_hybrid_equivalence fast speed cycle 99 at 1010000 ps: sv=0400 ref=1000 vhd=1000
+S4 tb_encoder_speed_hybrid | TEST FAIL tb_encoder_speed_hybrid errors 10
+S4 tb_encoder_speed_hybrid_equivalence | TEST FAIL tb_encoder_speed_hybrid_equivalence fast speed cycle 51514 at 515160000 ps: sv=009f ref=0000 vhd=0000
+S5 tb_encoder_speed_hybrid | TEST FAIL tb_encoder_speed_hybrid errors 11
+S5 tb_encoder_speed_hybrid_equivalence | TEST FAIL tb_encoder_speed_hybrid_equivalence fast speed_valid cycle 3 at 50000 ps: sv=0001 ref=0000 vhd=0000
+S6 tb_encoder_speed_hybrid | TEST FAIL tb_encoder_speed_hybrid errors 2
+S6 tb_encoder_speed_hybrid_equivalence | TEST FAIL tb_encoder_speed_hybrid_equivalence numerator wrap speed cycle 33773 at 337750000 ps: sv=0de3 ref=0900 vhd=0900
+S7 tb_encoder_speed_hybrid | TEST FAIL tb_encoder_speed_hybrid errors 55
+S7 tb_encoder_speed_hybrid_equivalence | TEST FAIL tb_encoder_speed_hybrid_equivalence timeout 34 speed cycle 99 at 1010000 ps: sv=0cf8 ref=03e2 vhd=03e2
+S8 tb_encoder_speed_hybrid | TEST FAIL tb_encoder_speed_hybrid errors 9
+S8 tb_encoder_speed_hybrid_equivalence | TEST FAIL tb_encoder_speed_hybrid_equivalence timeout 34 speed cycle 371698 at 3717000000 ps: sv=031b ref=0000 vhd=0000
+restored identical
