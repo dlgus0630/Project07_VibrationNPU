@@ -24,7 +24,7 @@ Analog Devices HDL Coding Guidelines를 참고했고, Project07 SystemVerilog �
 
 | 적용 범위 | 파일 |
 |---|---|
-| 대상 RTL | `fourier/vhdl/*.vhd` 18개, `common/reset_sync.vhd` |
+| 대상 RTL | `fourier/vhdl/*.vhd` 19개 (Package 2개 포함), `common/reset_sync.vhd` |
 | 대상 TB | `fourier/tb_vhdl/*.vhd` 4개 |
 | 제외 (생성물) | `fourier/vhdl/axi_vibration_top.vhd`, `fourier/vhdl/fourier_motor_control.vhd` (`tools/generate_vhdl_wrappers.py` 출력) |
 | 제외 (보관본) | `docs/evidence/` 아래 VHDL 사본, `reference/` |
@@ -203,6 +203,7 @@ TB 영역 순서 : 머리말 → 시간·시험 상수 → DUT 연결 신호(`�
 - architecture 선언부 안에서 신호 선언을 경로별로 다시 묶기 (속성 지정은 대상 선언 뒤에 둔다)
 - if·elsif 조건 전체를 괄호로 감싸기
 - 식별자의 대소문자를 선언 표기에 맞추기 (VHDL은 대소문자를 구분하지 않는다)
+- 닫는 줄에 이름 붙이기 (`end entity;` → `end entity <이름>;`), 선택 키워드 `is` 붙이기 (`process (clk) is`)
 - 공백, 정렬, 빈 줄, 주석
 
 process의 위치는 옮기지 않는다. 기존 배치가 7절 순서와 다르면 영역 제목을 실제 process 위치에 붙이고,
@@ -214,7 +215,8 @@ process의 위치는 옮기지 않는다. 기존 배치가 7절 순서와 다르
 
 1. 바꾸기 전 기준선 (회귀 실행, 합성 netlist)
 2. 토큰 비교 : 주석과 공백을 빼고 대소문자를 접은 토큰이 같은지, 다르면 8절의 허용 변경으로만 다른지.
-   문자열과 문자 리터럴은 대소문자를 그대로 비교한다.
+   문자열과 문자 리터럴은 대소문자를 그대로 비교한다. `python3 -I tools/vhdl_semantic_compare.py <정리 전> <정리 뒤>`가
+   `SAME` 또는 `SAME+<허용 차이>`(DECL, PAREN, CLOSE, IS, REORDER)를 내야 한다. 닫는 줄 이름의 값은 4번 compile이 확인한다.
 3. port·generic 연결 비교, 생성 래퍼의 연결 목록 비교
 4. compile과 elaboration (`xvhdl --2008`, `xelab`)
 5. 기능 시험 (`tools/run_vhdl_validation.py`, 러너 밖 VHDL TB `tb_pwm_scope_vhdl`)

@@ -1,0 +1,16 @@
+VHDL 대표 파일 의미 비교 : python3 -I tools/vhdl_semantic_compare.py <72e5d0f 파일> <77ee98f 파일>
+
+SAME+DECL+PAREN(23→27)+REORDER(31개 중 26자리)  encoder_speed_rtl.vhd
+SAME+DECL  fourier_motor_struct.vhd
+SAME  tb_reset_sync_vhdl.vhd
+
+도구 자기 시험 : 사본을 한 곳씩 바꿔 비교한다. m1 ~ m5는 encoder_speed_rtl.vhd, m6은 tb_pwm_scope_vhdl.vhd,
+m7은 unsigned_divider_rtl.vhd를 바꿨다. m6을 뺀 나머지는 DIFF여야 한다.
+m1  period_divisor 폭 32 → 31비트 : DIFF
+m2  async_reg 속성 지정을 대상 sync_reg 선언 앞으로 : DIFF (속성 지정이 대상 sync_reg 선언보다 앞)
+m3  if 조건 일부만 괄호 (8절 허용 형태가 아님) : DIFF
+m4  period_count_proc 안 if 문 하나를 뒤로 옮김 : DIFF
+m5  속성 문자열 "TRUE" → "true" : DIFF
+m6  닫는 줄 이름을 틀리게 (end entity tb_pwm_scope_x) : SAME+DECL+PAREN(0→1)+CLOSE(0→7)+IS(0→3)
+    도구는 이름 값을 비교하지 않는다. xvhdl --2008이 VRFC 10-9165 mismatch on label 오류로 잡는다.
+m7  divide_proc 감지 목록 (clk) → (clk, rst) : DIFF

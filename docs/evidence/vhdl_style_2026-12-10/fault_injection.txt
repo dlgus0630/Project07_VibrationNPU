@@ -1,0 +1,37 @@
+VHDL 대표 파일 결함 주입 (정리 전 72e5d0f 사본 before, 3차본 사본 after)
+
+결함마다 두 사본의 같은 파일에 같은 치환을 한 번 넣고 같은 시험을 돌려 결과 줄을 비교했다.
+결과 줄 : TEST …, Note/Error/Failure/Fatal, Time: … (File·Process 앞까지).
+after 사본의 encoder_speed_rtl.vhd는 지금 파일과 주석만 다르다 (의미 비교 SAME).
+
+V1  encoder_speed_rtl.vhd       저속 필터 difference := new_speed - previous_speed + 2 → + 1
+V2  encoder_speed_rtl.vhd       경로 선택 (window_total_snap >= HIGH_COUNT_THRESHOLD) → >
+V3  fourier_motor_struct.vhd    U_PWM 주기 CLK_HZ / 20000 → CLK_HZ / 10000
+V4  fourier_motor_struct.vhd    controller_reset <= rst or not enabled → rst
+V5  reset_sync.vhd              reset_pipe <= reset_pipe(0) & '0' → "00"
+V6  reset_sync.vhd              reset_pipe 초기값 "11" → "00"
+
+결함 6개, 결함·시험 쌍 10건. 1·2·3차 실행 모두 10건 중 8건 검출, 결과 줄이 before와 같다 (SAME).
+V1·V2는 tb_motor_equivalence가 놓치고 tb_encoder_speed_hybrid_equivalence가 검출한다 (정리 전에도 같다).
+
+3차 실행 결과 :
+V1 sv tb_encoder_speed_hybrid_equivalence | DETECTED | SAME
+   after  : TEST FAIL tb_encoder_speed_hybrid_equivalence numerator wrap speed cycle 7949 at 79510000 ps: sv=0c10 ref=0c10 vhd=0c0f
+V1 vhdl tb_motor_equivalence | MISSED | SAME
+   after  : TEST PASS tb_motor_equivalence: cycle-by-cycle motor/safety/telemetry
+V2 sv tb_encoder_speed_hybrid_equivalence | DETECTED | SAME
+   after  : TEST FAIL tb_encoder_speed_hybrid_equivalence numerator wrap speed cycle 33695 at 336970000 ps: sv=0c00 ref=0c00 vhd=0c3f
+V2 vhdl tb_motor_equivalence | MISSED | SAME
+   after  : TEST PASS tb_motor_equivalence: cycle-by-cycle motor/safety/telemetry
+V3 vhdl tb_motor_equivalence | DETECTED | SAME
+   after  : Fatal: pwm mismatch at 10287000: actual=00000001 expected=00000000 / Time: 10287 ns  Iteration: 0
+V3 pwm tb_pwm_scope_vhdl | DETECTED | SAME
+   after  : Failure: PWM HIGH clock count mismatch / Time: 153020 ns  Iteration: 1
+V4 vhdl tb_motor_equivalence | DETECTED | SAME
+   after  : Fatal: duty mismatch at 104627000: actual=000004a3 expected=00000000 / Time: 104627 ns  Iteration: 0
+V5 vhdl tb_reset_sync_vhdl | DETECTED | SAME
+   after  : Failure: TC2 FAIL: released on first clock / Time: 15001 ps  Iteration: 0
+V5 sv tb_reset_sync_equivalence | DETECTED | SAME
+   after  : TEST FAIL tb_reset_sync_equivalence sv=1 ref=1 vhd=0 at 5250 ps
+V6 vhdl tb_reset_sync_vhdl | DETECTED | SAME
+   after  : Failure: TC1 FAIL: power-on reset missing / Time: 1 ps  Iteration: 0
