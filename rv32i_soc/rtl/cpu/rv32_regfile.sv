@@ -1,21 +1,54 @@
+//------------------------------------------------------------
+// rv32_regfile : 정수 레지스터 파일 x0 ~ x31 (읽기 2, 쓰기 1)
+//------------------------------------------------------------
+// 영역 : RV32I SoC CPU (rv32i_soc/rtl/cpu)
+// 동작 : 읽기   조합 논리. x0은 항상 0이다.
+//               쓰기 값은 쓰는 클럭의 상승 에지 뒤부터 읽힌다 (같은 클럭 안의 우회 경로 없음).
+//        쓰기   write_enable이 '1'이고 rd가 0이 아닐 때 상승 에지에서 쓴다.
+//        리셋   x1 ~ x31을 모두 0으로 한다.
+//------------------------------------------------------------
+
+//------------------------------------------------------------
+// 입출력 포트
+//------------------------------------------------------------
 module rv32_regfile (
-    input  logic clk, reset,
-    input  logic [4:0] rs1, rs2, rd,
-    input  logic write_enable,
-    input  logic [31:0] write_data,
-    output logic [31:0] rs1_data, rs2_data
+   // 입력 신호
+   input  logic        clk,            // 클럭
+   input  logic        reset,          // 동기 리셋 (active high : '1' = 리셋)
+   input  logic [4:0]  rs1,            // 읽기 레지스터 번호 1
+   input  logic [4:0]  rs2,            // 읽기 레지스터 번호 2
+   input  logic [4:0]  rd,             // 쓰기 레지스터 번호
+   input  logic        write_enable,   // 쓰기 허가
+   input  logic [31:0] write_data,     // 쓰기 데이터
+
+   // 출력 신호
+   output logic [31:0] rs1_data,       // rs1 값
+   output logic [31:0] rs2_data        // rs2 값
 );
-    logic [31:0] registers [1:31];
 
-    assign rs1_data = (rs1 == 0) ? 32'b0 : registers[rs1];
-    assign rs2_data = (rs2 == 0) ? 32'b0 : registers[rs2];
+   //---------------------------------------------------------
+   // 내부 신호
+   //---------------------------------------------------------
+   logic [31:0] registers [1:31];   // x1 ~ x31 (x0은 저장하지 않는다)
 
-    always_ff @(posedge clk) begin : register_write_proc
-        if (reset) begin
-            for (int index = 1; index < 32; index++)
-                registers[index] <= 32'b0;
-        end else if (write_enable && rd != 0) begin
-            registers[rd] <= write_data;
-        end
-    end
+   //---------------------------------------------------------
+   // 조합 논리 : 읽기
+   //---------------------------------------------------------
+   assign rs1_data = (rs1 == 0) ? 32'b0 : registers[rs1];
+   assign rs2_data = (rs2 == 0) ? 32'b0 : registers[rs2];
+
+   //---------------------------------------------------------
+   // 순차 논리 : 쓰기
+   // 우선순위 : reset(모두 0) → 쓰기 (rd = 0이면 쓰지 않음)
+   //---------------------------------------------------------
+   always_ff @(posedge clk) begin : register_write_proc
+      if (reset) begin
+         for (int index = 1; index < 32; index++) begin
+            registers[index] <= 32'b0;
+         end
+      end
+      else if (write_enable && rd != 0) begin
+         registers[rd] <= write_data;
+      end
+   end
 endmodule
