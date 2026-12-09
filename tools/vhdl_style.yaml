@@ -1,10 +1,11 @@
-# 프로젝트 VHDL 읽기 규칙 : 예약어 대문자, 신호 이름 소문자, 3칸 들여쓰기.
+# 프로젝트 VHDL 읽기 규칙 : 예약어 소문자, 신호 이름 소문자, 3칸 들여쓰기 (docs/VHDL_CODING_STANDARD.md).
+# 검사 : vsg -f <파일> -c tools/vhdl_style.yaml --all_phases (VSG 3.36.0에서 확인)
 rule:
   global:
     indent_size: 3
   group:
     case::keyword:
-      case: upper
+      case: lower
   library_500:
     case: lower
   use_clause_500:
@@ -13,8 +14,15 @@ rule:
     case: upper
   generic_007:
     case: upper
+  # generic map 왼쪽도 선언 표기(대문자) 그대로 쓴다.
+  generic_map_002:
+    case: upper
   constant_004:
     case: upper
+  # 여러 줄 상수의 둘째 줄은 constant보다 한 단계 들여 쓴다.
+  constant_014:
+    align_left: 'yes'
+    align_paren: 'no'
   # 초기값은 원본 FPGA 기동 동작과 TB 자극을 보존한다.
   signal_007:
     disable: true
@@ -26,3 +34,24 @@ rule:
   # reference는 VHDL-2008에서 유효하며 기존 PID 포트 이름을 유지한다.
   reserved_001:
     disable: true
+  # 방향 뒤 간격 : in 두 칸, out 한 칸으로 자료형 열을 맞춘다.
+  port_007:
+    spaces_after: 2
+  port_008:
+    spaces_after: 1
+  # entity 바로 위의 머리말 주석 상자를 허용한다.
+  entity_003:
+    style: allow_comment
+  # 정렬 : 빈 줄이나 주석 줄로 나눈 기능 묶음 안에서는 같은 열에 맞춘다 (VSG 기본값).
+  #        compact_alignment 'no'로 그 열이 최소 위치보다 오른쪽이어도 허용한다.
+  #        그래서 묶음마다 따로 맞춘 목록과 목록 전체를 한 열에 맞춘 목록이 모두 통과한다.
+  entity_017:
+    compact_alignment: 'no'
+  entity_020:
+    compact_alignment: 'no'
+  instantiation_010:
+    compact_alignment: 'no'
+  architecture_026:
+    compact_alignment: 'no'
+  architecture_027:
+    compact_alignment: 'no'
