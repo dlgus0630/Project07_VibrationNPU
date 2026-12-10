@@ -1,0 +1,67 @@
+edge 1 start in = '0'
+edge 1 busy = 'U'
+edge 1 cs_n = 'U'
+edge 1 sclk fall after rise 0
+edge 1 done = 'U' rises 0 mosi bits                          rdata 0 rdata16 0
+edge 2 busy = '0'
+edge 2 cs_n = '1'
+edge 2 sclk fall after rise 0
+edge 2 done = '0' rises 0 mosi bits                          rdata 0 rdata16 0
+edge 6 start in = '1'
+edge 7 start in = '0'
+edge 7 busy = '1'
+edge 7 cs_n = '0'
+edge 11 first sclk rise
+edge 15 sclk fall after rise 1
+edge 23 sclk fall after rise 2
+edge 31 sclk fall after rise 3
+edge 39 sclk fall after rise 4
+edge 47 sclk fall after rise 5
+edge 55 sclk fall after rise 6
+edge 63 sclk fall after rise 7
+edge 71 sclk fall after rise 8
+edge 79 sclk fall after rise 9
+edge 87 sclk fall after rise 10
+edge 95 sclk fall after rise 11
+edge 103 sclk fall after rise 12
+edge 111 sclk fall after rise 13
+edge 119 sclk fall after rise 14
+edge 127 sclk fall after rise 15
+edge 135 busy = '0'
+edge 135 cs_n = '1'
+edge 135 sclk fall after rise 0
+edge 135 done = '1' rises 0 mosi bits 1011101110100101         rdata 170 rdata16 0
+edge 136 done = '0' rises 0 mosi bits 1011101110100101         rdata 170 rdata16 0
+edge 147 start in = '1'
+edge 148 start in = '0'
+edge 148 busy = '1'
+edge 148 cs_n = '0'
+edge 152 first sclk rise
+edge 156 sclk fall after rise 1
+edge 164 sclk fall after rise 2
+edge 172 sclk fall after rise 3
+edge 180 sclk fall after rise 4
+edge 188 sclk fall after rise 5
+edge 196 sclk fall after rise 6
+edge 204 sclk fall after rise 7
+edge 212 sclk fall after rise 8
+edge 220 sclk fall after rise 9
+edge 228 sclk fall after rise 10
+edge 236 sclk fall after rise 11
+edge 244 sclk fall after rise 12
+edge 252 sclk fall after rise 13
+edge 260 sclk fall after rise 14
+edge 268 sclk fall after rise 15
+edge 276 sclk fall after rise 16
+edge 284 sclk fall after rise 17
+edge 292 sclk fall after rise 18
+edge 300 sclk fall after rise 19
+edge 308 sclk fall after rise 20
+edge 316 sclk fall after rise 21
+edge 324 sclk fall after rise 22
+edge 332 sclk fall after rise 23
+edge 340 busy = '0'
+edge 340 cs_n = '1'
+edge 340 sclk fall after rise 0
+edge 340 done = '1' rises 0 mosi bits 101110110000000000000000 rdata 170 rdata16 43690
+edge 341 done = '0' rises 0 mosi bits 101110110000000000000000 rdata 170 rdata16 43690

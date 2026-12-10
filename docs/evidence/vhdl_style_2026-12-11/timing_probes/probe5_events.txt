@@ -1,0 +1,154 @@
+start high after edge 10 (sampled at next edge)
+after 11 f_en = '1' addr 0
+after 11 f_busy = '1'
+after 11 n_busy = '1'
+after 11 c_busy = '1'
+after 12 f_en = '0' addr 0
+after 12 bram read #1 addr 0
+after 14 f_en = '1' addr 1
+after 15 f_en = '0' addr 1
+after 17 f_en = '1' addr 2
+after 18 f_en = '0' addr 2
+after 20 f_en = '1' addr 3
+after 21 f_en = '0' addr 3
+after 23 f_en = '1' addr 4
+after 24 f_en = '0' addr 4
+after 26 f_en = '1' addr 5
+after 27 f_en = '0' addr 5
+after 29 f_en = '1' addr 6
+after 29 n_busy = '0'
+after 29 n_done = '1' cycles 18 hidden 00000000 logits 3CC3 class '1'
+after 30 f_en = '0' addr 6
+after 30 n_done = '0' cycles 18 hidden 00000000 logits 3CC3 class '1'
+after 32 f_en = '1' addr 7
+after 33 f_en = '0' addr 7
+after 35 f_en = '1' addr 8
+after 36 f_en = '0' addr 8
+after 38 f_en = '1' addr 9
+after 39 f_en = '0' addr 9
+after 41 f_en = '1' addr 10
+after 42 f_en = '0' addr 10
+after 44 f_en = '1' addr 11
+after 45 f_en = '0' addr 11
+after 47 f_en = '1' addr 12
+after 48 f_en = '0' addr 12
+after 50 f_en = '1' addr 13
+after 51 f_en = '0' addr 13
+after 53 f_en = '1' addr 14
+after 54 f_en = '0' addr 14
+after 56 f_en = '1' addr 15
+after 57 f_en = '0' addr 15
+after 59 f_en = '1' addr 16
+after 60 f_en = '0' addr 16
+after 62 f_en = '1' addr 17
+after 63 f_en = '0' addr 17
+after 65 f_en = '1' addr 18
+after 66 f_en = '0' addr 18
+after 68 f_en = '1' addr 19
+after 69 f_en = '0' addr 19
+after 71 f_en = '1' addr 20
+after 72 f_en = '0' addr 20
+after 74 f_en = '1' addr 21
+after 75 f_en = '0' addr 21
+after 77 f_en = '1' addr 22
+after 78 f_en = '0' addr 22
+after 80 f_en = '1' addr 23
+after 81 f_en = '0' addr 23
+after 83 f_en = '1' addr 24
+after 84 f_en = '0' addr 24
+after 86 f_en = '1' addr 25
+after 87 f_en = '0' addr 25
+after 89 f_en = '1' addr 26
+after 90 f_en = '0' addr 26
+after 92 f_en = '1' addr 27
+after 93 f_en = '0' addr 27
+after 95 f_en = '1' addr 28
+after 96 f_en = '0' addr 28
+after 98 f_en = '1' addr 29
+after 99 f_en = '0' addr 29
+after 101 f_en = '1' addr 30
+after 102 f_en = '0' addr 30
+after 104 f_en = '1' addr 31
+after 105 f_en = '0' addr 31
+after 107 f_en = '1' addr 32
+after 108 f_en = '0' addr 32
+after 110 f_en = '1' addr 33
+after 111 f_en = '0' addr 33
+after 113 f_en = '1' addr 34
+after 114 f_en = '0' addr 34
+after 116 f_en = '1' addr 35
+after 117 f_en = '0' addr 35
+after 119 f_en = '1' addr 36
+after 120 f_en = '0' addr 36
+after 122 f_en = '1' addr 37
+after 123 f_en = '0' addr 37
+after 125 f_en = '1' addr 38
+after 126 f_en = '0' addr 38
+after 128 f_en = '1' addr 39
+after 129 f_en = '0' addr 39
+after 131 f_en = '1' addr 40
+after 132 f_en = '0' addr 40
+after 134 f_en = '1' addr 41
+after 135 f_en = '0' addr 41
+after 137 f_en = '1' addr 42
+after 138 f_en = '0' addr 42
+after 140 f_en = '1' addr 43
+after 141 f_en = '0' addr 43
+after 143 f_en = '1' addr 44
+after 144 f_en = '0' addr 44
+after 146 f_en = '1' addr 45
+after 147 f_en = '0' addr 45
+after 149 f_en = '1' addr 46
+after 150 f_en = '0' addr 46
+after 152 f_en = '1' addr 47
+after 153 f_en = '0' addr 47
+after 155 f_en = '1' addr 48
+after 156 f_en = '0' addr 48
+after 158 f_en = '1' addr 49
+after 159 f_en = '0' addr 49
+after 161 f_en = '1' addr 50
+after 162 f_en = '0' addr 50
+after 164 f_en = '1' addr 51
+after 165 f_en = '0' addr 51
+after 167 f_en = '1' addr 52
+after 168 f_en = '0' addr 52
+after 170 f_en = '1' addr 53
+after 171 f_en = '0' addr 53
+after 173 f_en = '1' addr 54
+after 174 f_en = '0' addr 54
+after 176 f_en = '1' addr 55
+after 177 f_en = '0' addr 55
+after 179 f_en = '1' addr 56
+after 180 f_en = '0' addr 56
+after 182 f_en = '1' addr 57
+after 183 f_en = '0' addr 57
+after 185 f_en = '1' addr 58
+after 186 f_en = '0' addr 58
+after 188 f_en = '1' addr 59
+after 189 f_en = '0' addr 59
+after 191 f_en = '1' addr 60
+after 192 f_en = '0' addr 60
+after 194 f_en = '1' addr 61
+after 195 f_en = '0' addr 61
+after 197 f_en = '1' addr 62
+after 198 f_en = '0' addr 62
+after 200 f_en = '1' addr 63
+after 201 f_en = '0' addr 63
+after 201 bram read #64 addr 63
+after 811 f_busy = '0'
+after 811 f_done = '1' feat 03020101
+after 812 f_done = '0' feat 03020101
+after 833 bram write addr 256 data 00000001
+after 834 bram write addr 257 data 00000001
+after 835 bram write addr 258 data 00000002
+after 836 bram write addr 259 data 00000003
+after 837 bram write addr 260 data 00000007
+after 838 bram write addr 261 data 00000007
+after 839 bram write addr 262 data 0000000A
+after 840 bram write addr 263 data 00000009
+after 841 bram write addr 264 data FFFFFFFD
+after 842 bram write addr 265 data 00000001
+after 843 bram write addr 266 data 00000001
+after 844 c_busy = '0'
+after 844 c_done = '1' cycles 833 npu_cycles 18
+after 845 c_done = '0' cycles 833 npu_cycles 18

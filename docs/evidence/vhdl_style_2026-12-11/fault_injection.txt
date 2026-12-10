@@ -1,0 +1,56 @@
+VHDL 작성 표준 확대 적용 결함 주입 (같은 범위)
+
+방법
+  before : 38eed2a 사본 (확대 적용 전)
+  after  : 확대 적용 21개 파일을 넣은 작업 트리 사본
+  결함마다 두 사본의 같은 파일에 같은 정규식(대소문자 무시)을 적용한다. 정규식은 사본마다 정확히 한 번 맞아야 한다.
+  같은 시험을 두 사본에서 돌리고 결과 줄(TEST …, Failure/Fatal/Error, Time:)을 비교한다.
+  검출 : after 결과에 TEST PASS가 없음.  SAME : before와 after의 결과 줄이 같음.
+  실행 도구 : vhdl = tools/run_vhdl_validation.py --test, sv = tools/run_sv_regression.py --test,
+             pwm = tb_pwm_scope_vhdl 단독 실행 (회귀 러너 목록에 없음)
+
+결함 (파일마다 하나, 확대 적용한 RTL 16개와 Package 2개)
+  E1  common/reset_sync.vhd                 reset_pipe <= reset_pipe(0) & '0'  →  reset_pipe <= "00"
+  E2  fourier/vhdl/input_sync_rtl.vhd       sync_out <= sync_pipe(1)  →  sync_pipe(0)
+  E3  fourier/vhdl/mac_pe_rtl.vhd           acc + product  →  acc - product
+  E4  fourier/vhdl/fault_latch_rtl.vhd      consec_count >= CONSEC - 1  →  >= CONSEC
+  E5  fourier/vhdl/unsigned_divider_rtl.vhd 0 나누기 몫 (others => '1')  →  (others => '0')
+  E6  fourier/vhdl/pwm_period_rtl.vhd       count < threshold  →  count <= threshold
+  E7  fourier/vhdl/encoder_quadrature_rtl.vhd  timeout_count < TIMEOUT_CLOCKS - 1  →  - 2
+  E8  fourier/vhdl/motor_run_control_rtl.vhd   derate 조건 requested_duty > 1024  →  > 2048
+  E9  fourier/vhdl/safety_supervisor_rtl.vhd   consec_count >= TRIP_CONSEC - 1  →  >= TRIP_CONSEC
+  E10 fourier/vhdl/pid_controller_fsm.vhd   shift_right(filter_sum, 2)  →  1
+  E11 fourier/vhdl/axi_registers_rtl.vhd    NPU_CYCLES 읽기 값 npu_cycles  →  core_cycles
+  E12 fourier/vhdl/vibration_regs.vhd       ADDR_CLASS x"008"  →  x"018"
+  E13 fourier/vhdl/vibration_types.vhd      bit_if의 return '1'  →  return '0'
+  E14 fourier/vhdl/mpu_spi_fsm.vhd          sample_edge = clock_tick and not sclk  →  clock_tick and sclk
+  E15 fourier/vhdl/fft64_features_fsm.vhd   대역 0 경계 frequency_bin <= 6  →  <= 5
+  E16 fourier/vhdl/npu_2pe_fsm.vhd          출력층 PE0 양자화 layer_shifts(1)  →  layer_shifts(0)
+  E17 fourier/vhdl/vibration_core_fsm.vhd   결과 시작 주소 256  →  257
+  E18 fourier/vhdl/axi_vibration_struct.vhd m_bram_addr = word 주소 × 4  →  word 주소 그대로
+
+결과 (18건 중 17건 검출, 19번 실행 모두 SAME)
+  E1  vhdl tb_reset_sync_vhdl                 DETECTED  SAME  Failure: TC2 FAIL: released on first clock
+  E2  sv   tb_axi_vibration_top_equivalence   DETECTED  SAME  TEST FAIL … fast SPI s_axi_rdata cycle 200 (vhd=00020038, sv·ref=000200ab)
+  E3  vhdl tb_mac_pe_vhdl                     DETECTED  SAME  Failure: TC3 FAIL: signed product
+  E4  vhdl tb_fault_latch                     DETECTED  SAME  TEST FAIL fault_latch trip
+  E5  sv   tb_unsigned_divider_equivalence    DETECTED  SAME  TEST FAIL … width 8 quotient cycle 21 (vhd=00, sv·ref=ff)
+  E6  pwm  tb_pwm_scope_vhdl                  DETECTED  SAME  Failure: PWM HIGH clock count mismatch (103,020 ns)
+  E7  sv   tb_encoder_quadrature_equivalence  DETECTED  SAME  TEST FAIL … timeout 100 timeout_fault cycle 1978
+  E8  pwm  tb_pwm_scope_vhdl                  DETECTED  SAME  Failure: Assertion violation (354,040 ns, report 없는 TC2-1 assert)
+  E9  vhdl tb_safety_supervisor               DETECTED  SAME  TEST FAIL safety classifier trip
+  E10 vhdl tb_pid_equivalence                 DETECTED  SAME  Fatal: deriv mismatch at 70000
+  E11 sv   tb_axi_vibration_top_equivalence   DETECTED  SAME  TEST FAIL … default s_axi_rdata cycle 171 (vhd=0000006e, sv·ref=00000000)
+  E12 vhdl tb_axi                             MISSED    SAME  TEST PASS tb_axi … (tb_axi는 CLASS 레지스터를 읽지 않는다)
+  E12 sv   tb_axi_vibration_top_equivalence   DETECTED  SAME  TEST FAIL … default s_axi_rresp cycle 232 (vhd=0 OKAY, sv·ref=2 SLVERR)
+  E13 vhdl tb_fft_npu_native_vhdl             DETECTED  SAME  Failure: TC1 FAIL: features case 0 channel 0
+  E14 vhdl tb_spi                             DETECTED  SAME  TEST FAIL SPI single byte
+  E15 vhdl tb_fft_npu_native_vhdl             DETECTED  SAME  Failure: TC1 FAIL: features case 1 channel 1
+  E16 vhdl tb_fft_npu_native_vhdl             DETECTED  SAME  Failure: TC2 FAIL: logits case 0
+  E17 vhdl tb_core                            DETECTED  SAME  TEST FAIL illegal write
+  E18 sv   tb_axi_vibration_top_equivalence   DETECTED  SAME  TEST FAIL … default m_bram_addr cycle 64 (vhd=00000001, sv·ref=00000004)
+
+판단
+  모든 결함에서 before와 after의 시험 결과가 같다. 형식 정리로 결함 검출 능력이 바뀐 곳은 없다.
+  E12를 tb_axi가 놓친 것은 정리 전과 같은 기존 시험 범위다. 같은 결함을 SV 최상위 동등성 시험은 잡는다.
+  E8의 "Assertion violation"은 report 문자열이 없는 assert라 어느 TC인지 로그에 나오지 않는 예다 (docs/VHDL_FOLLOWUPS.md 3절).

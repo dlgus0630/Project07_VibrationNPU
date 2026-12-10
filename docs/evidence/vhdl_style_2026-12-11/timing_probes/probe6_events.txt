@@ -1,0 +1,8 @@
+start high after edge 10 (sampled at next edge)
+after 11 n_busy = '1'
+after 17 n_hidden = 00000707
+after 23 n_hidden = 090A0707
+after 29 n_logits = 01FD
+after 29 n_busy = '0'
+after 29 n_done = '1' cycles 18 hidden 090A0707 logits 01FD class '1'
+after 30 n_done = '0' cycles 18 hidden 090A0707 logits 01FD class '1'

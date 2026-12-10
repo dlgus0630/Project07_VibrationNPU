@@ -1,0 +1,38 @@
+VHDL 작성 표준 확대 적용 의미 비교 : python3 -I tools/vhdl_semantic_compare.py <38eed2a 파일> <정리 뒤 파일>
+
+비교 도구와 허용 표시는 작성 표준 9절과 docs/evidence/vhdl_style_2026-12-10/semantic_compare.txt를 따른다.
+  DECL      한 줄 여러 선언을 한 줄 한 선언으로 나눔
+  PAREN     if·elsif·assert 조건을 괄호로 감쌈 (괄호로 감싼 조건 수 전→후)
+  CLOSE     닫는 줄에 이름을 붙임 (end process 이름; 등)
+  IS        선택 키워드 is를 붙임 (process is 등)
+  REORDER   같은 영역 안 선언·문장의 순서만 바뀜 (n개 중 m자리). 집합은 같다.
+
+1차 (2d5c47c, RTL 11개와 Package 2개)
+SAME  reset_sync.vhd
+SAME  input_sync_rtl.vhd
+SAME  mac_pe_rtl.vhd
+SAME  fault_latch_rtl.vhd
+SAME+REORDER(9개 중 5자리)  unsigned_divider_rtl.vhd
+SAME+DECL+PAREN(4→7)  pwm_period_rtl.vhd
+SAME+DECL+REORDER(15개 중 12자리)  encoder_quadrature_rtl.vhd
+SAME+DECL+REORDER(11개 중 8자리)  motor_run_control_rtl.vhd
+SAME  safety_supervisor_rtl.vhd
+SAME+PAREN(24→29)  pid_controller_fsm.vhd
+SAME  axi_registers_rtl.vhd
+SAME  vibration_types.vhd
+SAME  vibration_regs.vhd
+
+2차 (ec4d444, RTL 5개와 TB 3개)
+SAME+DECL  mpu_spi_fsm.vhd
+SAME+DECL+PAREN(27→32)  fft64_features_fsm.vhd
+SAME+DECL  npu_2pe_fsm.vhd
+SAME+DECL  vibration_core_fsm.vhd
+SAME  axi_vibration_struct.vhd
+SAME+DECL  tb_mac_pe_vhdl.vhd
+SAME+DECL+PAREN(0→1)+CLOSE(0→7)+IS(0→3)  tb_pwm_scope_vhdl.vhd
+SAME+DECL+REORDER(30개 중 13자리)  tb_fft_npu_native_vhdl.vhd
+
+21개 모두 DIFF 없음 (종료 코드 0).
+같은 21개 : VSG(tools/vhdl_style.yaml, --all_phases) 위반 0건, 120자 넘는 줄 0줄.
+axi_vibration_struct.vhd의 U_SPI generic map 형식 이름 clk_hz → CLK_HZ는 대소문자만 달라 SAME이다.
+닫는 줄 이름의 값은 이 도구가 비교하지 않으며 xvhdl --2008 컴파일(회귀)이 확인한다.
