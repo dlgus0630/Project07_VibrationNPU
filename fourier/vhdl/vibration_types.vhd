@@ -1,159 +1,167 @@
 ------------------------------------------------------------
--- 공통 정수 형식과 ROM 초기값 읽기 함수
--- 기존 data/*.mem의 twiddle, 가중치, bias, shift를 그대로 읽는다.
+-- vibration_types : 공통 정수 형식과 ROM 초기값 읽기 함수
+------------------------------------------------------------
+-- 영역 : 공통 Package (fourier/vhdl)
+-- 근거 : DESIGN.md 수치 형식 (signed INT8 가중치·logit, signed INT16 샘플·FFT, signed INT32 누산·bias)
+-- 내용 : 정수 배열 형식, boolean → std_logic 변환(bit_if), data/*.mem 읽기 함수
+-- 파일 : load16·load8·load32는 한 줄에 16진수 값 하나(4·2·8자리)인 파일에서 앞의 count개를 읽는다.
+--        load_shifts는 8비트 값 두 개를 읽어 unsigned로 바꾼다.
+--        파일 이름은 작업 폴더 기준 상대 경로다 (tools/run_vhdl_validation.py는 data/*.mem을 실행 폴더로 복사한다).
+-- 사용 : fft64_features (tw_re.mem, tw_im.mem), npu_2pe (w0.mem, w1.mem, bias.mem, shift.mem),
+--        tb_fft_npu_native_vhdl (samples.mem과 기대값 파일)
 ------------------------------------------------------------
 
-LIBRARY ieee;
-   USE ieee.std_logic_1164.ALL;
-   USE ieee.numeric_std.ALL;
-   USE std.textio.ALL;
-   USE ieee.std_logic_textio.ALL;
+library ieee;
+   use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
+   use std.textio.all;
+   use ieee.std_logic_textio.all;
 
-PACKAGE vibration_types IS
+package vibration_types is
 
-   SUBTYPE word16 IS signed(15 DOWNTO 0);
+   subtype word16 is signed(15 downto 0);
 
-   SUBTYPE word8 IS signed(7 DOWNTO 0);
+   subtype word8 is signed(7 downto 0);
 
-   TYPE signed16_array IS ARRAY(natural RANGE <>) OF word16;
+   type signed16_array is array(natural range <>) of word16;
 
-   TYPE signed8_array IS ARRAY(natural RANGE <>) OF word8;
+   type signed8_array is array(natural range <>) of word8;
 
-   TYPE signed32_array IS ARRAY(natural RANGE <>) OF signed(31 DOWNTO 0);
+   type signed32_array is array(natural range <>) of signed(31 downto 0);
 
-   TYPE unsigned8_array IS ARRAY(natural RANGE <>) OF unsigned(7 DOWNTO 0);
+   type unsigned8_array is array(natural range <>) of unsigned(7 downto 0);
 
-   TYPE unsigned32_array IS ARRAY(natural RANGE <>) OF unsigned(31 DOWNTO 0);
+   type unsigned32_array is array(natural range <>) of unsigned(31 downto 0);
 
-   FUNCTION bit_if (
+   function bit_if (
       b : boolean
-   ) RETURN std_logic;
+   ) return std_logic;
 
-   IMPURE FUNCTION load16 (
+   impure function load16 (
       name : string;
       count : positive
-   ) RETURN signed16_array;
+   ) return signed16_array;
 
-   IMPURE FUNCTION load8 (
+   impure function load8 (
       name : string;
       count : positive
-   ) RETURN signed8_array;
+   ) return signed8_array;
 
-   IMPURE FUNCTION load32 (
+   impure function load32 (
       name : string;
       count : positive
-   ) RETURN signed32_array;
+   ) return signed32_array;
 
-   IMPURE FUNCTION load_shifts (
+   impure function load_shifts (
       name : string
-   ) RETURN unsigned8_array;
+   ) return unsigned8_array;
 
-END PACKAGE vibration_types;
+end package vibration_types;
 
-PACKAGE BODY vibration_types IS
+package body vibration_types is
 
-   FUNCTION bit_if (
+   function bit_if (
       b : boolean
-   ) RETURN std_logic IS
-   BEGIN
+   ) return std_logic is
+   begin
 
-      IF (b) THEN
-         RETURN '1';
-      ELSE
-         RETURN '0';
-      END IF;
+      if (b) then
+         return '1';
+      else
+         return '0';
+      end if;
 
-   END FUNCTION bit_if;
+   end function bit_if;
 
-   IMPURE FUNCTION load16 (
+   impure function load16 (
       name : string;
       count : positive
-   ) RETURN signed16_array IS
+   ) return signed16_array is
 
-      FILE     f : text OPEN READ_MODE IS name;
-      VARIABLE l : line;
-      VARIABLE v : std_logic_vector(15 DOWNTO 0);
-      VARIABLE a : signed16_array(0 TO count - 1);
+      file     f : text open read_mode is name;
+      variable l : line;
+      variable v : std_logic_vector(15 downto 0);
+      variable a : signed16_array(0 to count - 1);
 
-   BEGIN
+   begin
 
-      FOR k IN a'RANGE LOOP
+      for k in a'range loop
 
          readline(f, l);
          hread(l, v);
          a(k) := signed(v);
 
-      END LOOP;
+      end loop;
 
-      RETURN a;
+      return a;
 
-   END FUNCTION load16;
+   end function load16;
 
-   IMPURE FUNCTION load8 (
+   impure function load8 (
       name : string;
       count : positive
-   ) RETURN signed8_array IS
+   ) return signed8_array is
 
-      FILE     f : text OPEN READ_MODE IS name;
-      VARIABLE l : line;
-      VARIABLE v : std_logic_vector(7 DOWNTO 0);
-      VARIABLE a : signed8_array(0 TO count - 1);
+      file     f : text open read_mode is name;
+      variable l : line;
+      variable v : std_logic_vector(7 downto 0);
+      variable a : signed8_array(0 to count - 1);
 
-   BEGIN
+   begin
 
-      FOR k IN a'RANGE LOOP
+      for k in a'range loop
 
          readline(f, l);
          hread(l, v);
          a(k) := signed(v);
 
-      END LOOP;
+      end loop;
 
-      RETURN a;
+      return a;
 
-   END FUNCTION load8;
+   end function load8;
 
-   IMPURE FUNCTION load32 (
+   impure function load32 (
       name : string;
       count : positive
-   ) RETURN signed32_array IS
+   ) return signed32_array is
 
-      FILE     f : text OPEN READ_MODE IS name;
-      VARIABLE l : line;
-      VARIABLE v : std_logic_vector(31 DOWNTO 0);
-      VARIABLE a : signed32_array(0 TO count - 1);
+      file     f : text open read_mode is name;
+      variable l : line;
+      variable v : std_logic_vector(31 downto 0);
+      variable a : signed32_array(0 to count - 1);
 
-   BEGIN
+   begin
 
-      FOR k IN a'RANGE LOOP
+      for k in a'range loop
 
          readline(f, l);
          hread(l, v);
          a(k) := signed(v);
 
-      END LOOP;
+      end loop;
 
-      RETURN a;
+      return a;
 
-   END FUNCTION load32;
+   end function load32;
 
-   IMPURE FUNCTION load_shifts (
+   impure function load_shifts (
       name : string
-   ) RETURN unsigned8_array IS
+   ) return unsigned8_array is
 
-      VARIABLE a : unsigned8_array(0 TO 1);
-      VARIABLE s : signed8_array(0 TO 1) := load8(name, 2);
+      variable a : unsigned8_array(0 to 1);
+      variable s : signed8_array(0 to 1) := load8(name, 2);
 
-   BEGIN
+   begin
 
-      FOR k IN a'RANGE LOOP
+      for k in a'range loop
 
          a(k) := unsigned(s(k));
 
-      END LOOP;
+      end loop;
 
-      RETURN a;
+      return a;
 
-   END FUNCTION load_shifts;
+   end function load_shifts;
 
-END PACKAGE BODY vibration_types;
+end package body vibration_types;

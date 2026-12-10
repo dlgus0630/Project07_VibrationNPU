@@ -1,505 +1,543 @@
 ------------------------------------------------------------
--- AXI4-Lite 레지스터 블록
--- 역할 : AW/W 독립 수신, 쓰기 응답, 제어 레지스터, 읽기 응답
--- 근거 : DESIGN.md 주소/핸드셰이크 계약
--- 규칙 : 각 레지스터는 아래의 한 프로세스에서만 갱신한다.
+-- axi_registers : AXI4-Lite 레지스터 블록
+------------------------------------------------------------
+-- 영역 : 입출력 (fourier/vhdl)
+-- 근거 : DESIGN.md 주소·핸드셰이크 계약. 주소 상수는 vibration_regs, 주소와 필드 표는 config/constants.json.
+-- 클럭 : aclk 하나, aresetn은 동기 리셋 ('0' = 리셋). 입력은 모두 aclk 도메인이어야 한다.
+-- 쓰기 : AW와 W를 따로 받아 보관하고, 둘 다 모이면 write_commit = '1'이다. write_commit인 에지에
+--        레지스터를 쓰고 명령 펄스를 내며 BVALID = '1'이 된다. BVALID 동안은 AW·W를 받지 않는다.
+-- 읽기 : AR을 받은 에지에 그 주소의 값을 RDATA에 저장하고 RREADY까지 RVALID를 유지한다.
+--        RVALID 동안은 AR을 받지 않는다.
+-- SLVERR : 쓰기는 표에 없거나 읽기 전용인 주소, 바쁠 때 시작, SPI 명령의 부분 쓰기. 읽기는 표에 없는 주소.
+-- 명령 펄스 : core_start, spi_start, ps_heartbeat, quad_position_wr_en은 write_commit인 에지에 '1'이 되어 한 클럭 유지.
+-- 규칙 : 각 레지스터는 한 process에서만 갱신한다.
+-- 사용 : axi_vibration_struct의 U_REGS
+-- 기준 : tb_axi (axi_vibration_top VHDL 시험), tb_axi_vibration_top_equivalence (SV, Verilog 참조와 클럭 단위 비교)
+-- 구성 : port → 신호 → 조합 출력(ready, write_commit) → 쓰기 주소·데이터 보관 → 쓰기 응답 → 레지스터 쓰기
+--        → 완료·오류 상태 → 읽기
 ------------------------------------------------------------
 
-LIBRARY ieee;
-   USE ieee.std_logic_1164.ALL;
-   USE ieee.numeric_std.ALL;
-   USE work.vibration_regs.ALL;
+library ieee;
+   use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
+   use work.vibration_regs.all;
 
-ENTITY axi_registers IS
-   PORT (
-      -- AXI4-Lite 입력/응답
-      aclk          : IN    std_logic;
-      aresetn       : IN    std_logic;
-      s_axi_awaddr  : IN    std_logic_vector(11 DOWNTO 0);
-      s_axi_awvalid : IN    std_logic;
-      s_axi_awready : OUT   std_logic;
-      s_axi_wdata   : IN    std_logic_vector(31 DOWNTO 0);
-      s_axi_wstrb   : IN    std_logic_vector(3 DOWNTO 0);
-      s_axi_wvalid  : IN    std_logic;
-      s_axi_wready  : OUT   std_logic;
-      s_axi_bresp   : OUT   std_logic_vector(1 DOWNTO 0);
-      s_axi_bvalid  : OUT   std_logic;
-      s_axi_bready  : IN    std_logic;
-      s_axi_araddr  : IN    std_logic_vector(11 DOWNTO 0);
-      s_axi_arvalid : IN    std_logic;
-      s_axi_arready : OUT   std_logic;
-      s_axi_rdata   : OUT   std_logic_vector(31 DOWNTO 0);
-      s_axi_rresp   : OUT   std_logic_vector(1 DOWNTO 0);
-      s_axi_rvalid  : OUT   std_logic;
-      s_axi_rready  : IN    std_logic;
+entity axi_registers is
+   port (
+      -- AXI4-Lite 슬레이브 (입력과 응답)
+      aclk          : in  std_logic;
+      aresetn       : in  std_logic;                       -- 동기 리셋 ('0' = 리셋)
+      s_axi_awaddr  : in  std_logic_vector(11 downto 0);   -- byte 주소
+      s_axi_awvalid : in  std_logic;
+      s_axi_awready : out std_logic;
+      s_axi_wdata   : in  std_logic_vector(31 downto 0);
+      s_axi_wstrb   : in  std_logic_vector(3 downto 0);    -- byte lane 쓰기 허가
+      s_axi_wvalid  : in  std_logic;
+      s_axi_wready  : out std_logic;
+      s_axi_bresp   : out std_logic_vector(1 downto 0);
+      s_axi_bvalid  : out std_logic;
+      s_axi_bready  : in  std_logic;
+      s_axi_araddr  : in  std_logic_vector(11 downto 0);   -- byte 주소
+      s_axi_arvalid : in  std_logic;
+      s_axi_arready : out std_logic;
+      s_axi_rdata   : out std_logic_vector(31 downto 0);
+      s_axi_rresp   : out std_logic_vector(1 downto 0);
+      s_axi_rvalid  : out std_logic;
+      s_axi_rready  : in  std_logic;
 
-      -- FFT/NPU 코어 상태와 시작 명령
-      core_busy   : IN    std_logic;
-      core_done   : IN    std_logic;
-      core_class  : IN    std_logic;
-      core_cycles : IN    std_logic_vector(31 DOWNTO 0);
-      npu_cycles  : IN    std_logic_vector(31 DOWNTO 0);
-      features    : IN    std_logic_vector(31 DOWNTO 0);
-      logits      : IN    std_logic_vector(15 DOWNTO 0);
-      core_start  : OUT   std_logic;
-      irq         : OUT   std_logic;
+      -- FFT/NPU 코어 상태 (입력)와 시작 명령 (출력)
+      core_busy   : in  std_logic;
+      core_done   : in  std_logic;                       -- 한 클럭 '1'
+      core_class  : in  std_logic;
+      core_cycles : in  std_logic_vector(31 downto 0);
+      npu_cycles  : in  std_logic_vector(31 downto 0);
+      features    : in  std_logic_vector(31 downto 0);   -- 특징 4개 (8비트씩, 0번이 하위 바이트)
+      logits      : in  std_logic_vector(15 downto 0);   -- logit 2개 (signed 8비트씩)
+      core_start  : out std_logic;                       -- 한 클럭 '1'
+      irq         : out std_logic;                       -- 완료 sticky (레벨)
 
-      -- SPI 엔진 명령/결과
-      spi_busy     : IN    std_logic;
-      spi_done     : IN    std_logic;
-      spi_rdata    : IN    std_logic_vector(7 DOWNTO 0);
-      spi_rdata16  : IN    std_logic_vector(15 DOWNTO 0);
-      spi_start    : OUT   std_logic;
-      spi_read     : OUT   std_logic;
-      spi_read_two : OUT   std_logic;
-      spi_address  : OUT   std_logic_vector(6 DOWNTO 0);
-      spi_wdata    : OUT   std_logic_vector(7 DOWNTO 0);
+      -- SPI 엔진 결과 (입력)와 명령 (출력)
+      spi_busy     : in  std_logic;
+      spi_done     : in  std_logic;                       -- 한 클럭 '1'
+      spi_rdata    : in  std_logic_vector(7 downto 0);
+      spi_rdata16  : in  std_logic_vector(15 downto 0);
+      spi_start    : out std_logic;                       -- 한 클럭 '1'
+      spi_read     : out std_logic;                       -- '1' 읽기, '0' 쓰기
+      spi_read_two : out std_logic;                       -- '1'이면 두 바이트 읽기
+      spi_address  : out std_logic_vector(6 downto 0);
+      spi_wdata    : out std_logic_vector(7 downto 0);
 
-      -- 모터/안전 관측값과 제어 레지스터
-      motor_fault_latched    : IN    std_logic;
-      motor_warning          : IN    std_logic;
-      motor_derated          : IN    std_logic;
-      motor_watchdog_fault   : IN    std_logic;
-      motor_fault_cause      : IN    std_logic_vector(1 DOWNTO 0);
-      motor_fault_consec     : IN    std_logic_vector(7 DOWNTO 0);
-      motor_abnormal_count   : IN    std_logic_vector(15 DOWNTO 0);
-      motor_speed_reference  : IN    std_logic_vector(12 DOWNTO 0);
-      motor_measured_speed   : IN    std_logic_vector(12 DOWNTO 0);
-      motor_requested_duty   : IN    std_logic_vector(12 DOWNTO 0);
-      motor_pid_integral     : IN    std_logic_vector(31 DOWNTO 0);
-      motor_armed_status     : IN    std_logic;
-      motor_watchdog_count   : IN    std_logic_vector(31 DOWNTO 0);
-      ps_heartbeat           : OUT   std_logic;
-      open_loop_enable       : OUT   std_logic;
-      anti_windup_enable     : OUT   std_logic;
-      open_loop_duty         : OUT   std_logic_vector(12 DOWNTO 0);
-      kp_gain                : OUT   std_logic_vector(17 DOWNTO 0);
-      ki_gain                : OUT   std_logic_vector(17 DOWNTO 0);
-      quad_direction         : IN    std_logic;
-      quad_position          : IN    std_logic_vector(31 DOWNTO 0);
-      quad_illegal_fault     : IN    std_logic;
-      quad_illegal_count     : IN    std_logic_vector(15 DOWNTO 0);
-      quad_timeout_fault     : IN    std_logic;
-      quad_overflow_fault    : IN    std_logic;
-      quad_position_wr_en    : OUT   std_logic;
-      quad_position_wr_value : OUT   std_logic_vector(31 DOWNTO 0)
+      -- 모터·안전 관측값 (입력), 제어 레지스터 (출력), 직교 엔코더 (입력·출력)
+      motor_fault_latched    : in  std_logic;
+      motor_warning          : in  std_logic;
+      motor_derated          : in  std_logic;
+      motor_watchdog_fault   : in  std_logic;
+      motor_fault_cause      : in  std_logic_vector(1 downto 0);
+      motor_fault_consec     : in  std_logic_vector(7 downto 0);
+      motor_abnormal_count   : in  std_logic_vector(15 downto 0);
+      motor_speed_reference  : in  std_logic_vector(12 downto 0);
+      motor_measured_speed   : in  std_logic_vector(12 downto 0);
+      motor_requested_duty   : in  std_logic_vector(12 downto 0);
+      motor_pid_integral     : in  std_logic_vector(31 downto 0);
+      motor_armed_status     : in  std_logic;
+      motor_watchdog_count   : in  std_logic_vector(31 downto 0);
+      ps_heartbeat           : out std_logic;                       -- 한 클럭 '1'
+      open_loop_enable       : out std_logic;                       -- 리셋 '0'
+      anti_windup_enable     : out std_logic;                       -- 리셋 '1'
+      open_loop_duty         : out std_logic_vector(12 downto 0);   -- 리셋 0
+      kp_gain                : out std_logic_vector(17 downto 0);   -- 리셋 DEFAULT_KP
+      ki_gain                : out std_logic_vector(17 downto 0);   -- 리셋 DEFAULT_KI
+      quad_direction         : in  std_logic;
+      quad_position          : in  std_logic_vector(31 downto 0);
+      quad_illegal_fault     : in  std_logic;
+      quad_illegal_count     : in  std_logic_vector(15 downto 0);
+      quad_timeout_fault     : in  std_logic;
+      quad_overflow_fault    : in  std_logic;
+      quad_position_wr_en    : out std_logic;                       -- 한 클럭 '1'
+      quad_position_wr_value : out std_logic_vector(31 downto 0)
    );
-END ENTITY axi_registers;
+end entity axi_registers;
 
-ARCHITECTURE rtl OF axi_registers IS
+architecture rtl of axi_registers is
 
-   -- AW와 W가 다른 클럭에 도착해도 각각 보관한다.
-   SIGNAL address_pending : std_logic;
-   SIGNAL data_pending : std_logic;
-   SIGNAL write_address : register_address;
-   SIGNAL write_data : std_logic_vector(31 DOWNTO 0);
-   SIGNAL write_strobes : std_logic_vector(3 DOWNTO 0);
-   SIGNAL write_commit : std_logic;
-   SIGNAL visible_busy : std_logic;
-   SIGNAL sticky_done : std_logic;
-   SIGNAL sticky_error : std_logic;
-   SIGNAL spi_done_sticky : std_logic;
+   -- 쓰기 보관 : AW와 W가 다른 클럭에 와도 각각 보관한다.
+   signal address_pending : std_logic;
+   signal data_pending    : std_logic;
+   signal write_address   : register_address;
+   signal write_data      : std_logic_vector(31 downto 0);
+   signal write_strobes   : std_logic_vector(3 downto 0);
+   signal write_commit    : std_logic;                       -- 주소와 데이터가 모였고 BVALID가 없음
 
-BEGIN
+   -- 상태
+   signal visible_busy    : std_logic;                       -- 코어 바쁨 또는 시작 펄스 클럭
+   signal sticky_done     : std_logic;                       -- 코어 완료 (CONTROL bit1이나 새 시작으로 지움)
+   signal sticky_error    : std_logic;                       -- 바쁠 때 시작 요청
+   signal spi_done_sticky : std_logic;                       -- SPI 완료 (새 SPI 시작으로 지움)
 
-   s_axi_awready <= aresetn AND NOT address_pending AND NOT s_axi_bvalid;
-   s_axi_wready  <= aresetn AND NOT data_pending AND NOT s_axi_bvalid;
-   s_axi_arready <= aresetn AND NOT s_axi_rvalid;
-   write_commit  <= address_pending AND data_pending AND NOT s_axi_bvalid;
-   visible_busy  <= core_busy OR core_start;
+begin
+
+   ---------------------------------------------------------
+   -- 조합 출력 : ready, write_commit, 상태
+   ---------------------------------------------------------
+   s_axi_awready <= aresetn and not address_pending and not s_axi_bvalid;
+   s_axi_wready  <= aresetn and not data_pending and not s_axi_bvalid;
+   s_axi_arready <= aresetn and not s_axi_rvalid;
+   write_commit  <= address_pending and data_pending and not s_axi_bvalid;
+   visible_busy  <= core_busy or core_start;
    irq           <= sticky_done;
 
-   --------------------------------------------------------
-   -- 1. 쓰기 주소 보관 : address_pending, write_address
-   --------------------------------------------------------
-   write_address_proc : PROCESS (aclk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 쓰기 주소·데이터 보관 (순차)
+   ---------------------------------------------------------
+   -- AW를 받은 에지에 주소를 보관하고 write_commit 에지에 비운다.
+   write_address_proc : process (aclk) is
+   begin
 
-      IF rising_edge(aclk) THEN
-         IF (aresetn = '0') THEN
+      if rising_edge(aclk) then
+         if (aresetn = '0') then
             address_pending <= '0';
-            write_address   <= (OTHERS => '0');
-         ELSE
-            IF (s_axi_awready = '1' AND s_axi_awvalid = '1') THEN
+            write_address   <= (others => '0');
+         else
+            if (s_axi_awready = '1' and s_axi_awvalid = '1') then
                address_pending <= '1';
                write_address   <= s_axi_awaddr;
-            END IF;
-            IF (write_commit = '1') THEN
+            end if;
+            if (write_commit = '1') then
                address_pending <= '0';
-            END IF;
-         END IF;
-      END IF;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS write_address_proc;
+   end process write_address_proc;
 
-   --------------------------------------------------------
-   -- 2. 쓰기 데이터 보관 : data_pending, data, byte strobe
-   --------------------------------------------------------
-   write_data_proc : PROCESS (aclk) IS
-   BEGIN
+   -- W를 받은 에지에 데이터와 byte strobe를 보관하고 write_commit 에지에 비운다.
+   write_data_proc : process (aclk) is
+   begin
 
-      IF rising_edge(aclk) THEN
-         IF (aresetn = '0') THEN
+      if rising_edge(aclk) then
+         if (aresetn = '0') then
             data_pending  <= '0';
-            write_data    <= (OTHERS => '0');
-            write_strobes <= (OTHERS => '0');
-         ELSE
-            IF (s_axi_wready = '1' AND s_axi_wvalid = '1') THEN
+            write_data    <= (others => '0');
+            write_strobes <= (others => '0');
+         else
+            if (s_axi_wready = '1' and s_axi_wvalid = '1') then
                data_pending  <= '1';
                write_data    <= s_axi_wdata;
                write_strobes <= s_axi_wstrb;
-            END IF;
-            IF (write_commit = '1') THEN
+            end if;
+            if (write_commit = '1') then
                data_pending <= '0';
-            END IF;
-         END IF;
-      END IF;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS write_data_proc;
+   end process write_data_proc;
 
-   --------------------------------------------------------
-   -- 3. 쓰기 응답 : BREADY까지 BVALID/BRESP 유지
-   --------------------------------------------------------
-   write_response_proc : PROCESS (aclk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 쓰기 응답 (순차)
+   ---------------------------------------------------------
+   -- write_commit 에지에 BVALID = '1'과 BRESP. BREADY를 받은 에지에 BVALID = '0'.
+   -- SLVERR : CONTROL 시작(bit0)을 바쁠 때 요청, SPI 명령을 바쁠 때 요청하거나 4바이트가 아닌 쓰기,
+   --          쓰기 주소 표(CONTROL, SPI_COMMAND, HEARTBEAT, CONTROL_2, OPEN_LOOP_DUTY, KP·KI_GAIN,
+   --          QUAD_POSITION)에 없는 주소
+   write_response_proc : process (aclk) is
+   begin
 
-      IF rising_edge(aclk) THEN
-         IF (aresetn = '0') THEN
+      if rising_edge(aclk) then
+         if (aresetn = '0') then
             s_axi_bvalid <= '0';
             s_axi_bresp  <= AXI_OKAY;
-         ELSE
-            IF (s_axi_bvalid = '1' AND s_axi_bready = '1') THEN
+         else
+            if (s_axi_bvalid = '1' and s_axi_bready = '1') then
                s_axi_bvalid <= '0';
-            END IF;
-            IF (write_commit = '1') THEN
+            end if;
+            if (write_commit = '1') then
                s_axi_bvalid <= '1';
                s_axi_bresp  <= AXI_OKAY;
 
-               CASE write_address IS
+               case write_address is
 
-                  WHEN ADDR_CONTROL =>
+                  when ADDR_CONTROL =>
 
-                     IF (write_strobes(0) = '1' AND write_data(0) = '1' AND visible_busy = '1') THEN
+                     if (write_strobes(0) = '1' and write_data(0) = '1' and visible_busy = '1') then
                         s_axi_bresp <= AXI_SLVERR;
-                     END IF;
+                     end if;
 
-                  WHEN ADDR_SPI_COMMAND =>
+                  when ADDR_SPI_COMMAND =>
 
-                     IF (write_strobes = x"F" AND write_data(31) = '1') THEN
-                        IF (spi_busy = '1' OR spi_start = '1') THEN
+                     if (write_strobes = x"F" and write_data(31) = '1') then
+                        if (spi_busy = '1' or spi_start = '1') then
                            s_axi_bresp <= AXI_SLVERR;
-                        END IF;
-                     ELSIF (write_strobes /= x"0") THEN
+                        end if;
+                     elsif (write_strobes /= x"0") then
                         s_axi_bresp <= AXI_SLVERR;
-                     END IF;
+                     end if;
 
-                  WHEN ADDR_HEARTBEAT | ADDR_CONTROL_2 | ADDR_OPEN_LOOP_DUTY |
+                  when ADDR_HEARTBEAT | ADDR_CONTROL_2 | ADDR_OPEN_LOOP_DUTY |
                        ADDR_KP_GAIN | ADDR_KI_GAIN | ADDR_QUAD_POSITION =>
 
-                     NULL;
+                     null;
 
-                  WHEN OTHERS =>
+                  when others =>
 
                      s_axi_bresp <= AXI_SLVERR;
 
-               END CASE;
+               end case;
 
-            END IF;
-         END IF;
-      END IF;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS write_response_proc;
+   end process write_response_proc;
 
-   --------------------------------------------------------
-   -- 4. 제어 레지스터 쓰기와 1클럭 명령 펄스
-   --------------------------------------------------------
-   register_write_proc : PROCESS (aclk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 레지스터 쓰기와 명령 펄스 (순차)
+   ---------------------------------------------------------
+   -- 명령 펄스 네 개는 기본 '0'이다 (마지막 대입이 이김). write_commit 에지에 주소별로 쓴다.
+   --   CONTROL        bit0 = 1 (strobe 0) : 바쁘지 않으면 core_start
+   --   SPI_COMMAND    4바이트 쓰기, bit31 = 1, SPI 쉬는 중 : bit7 읽기, bit8 두 바이트, bit6:0 주소,
+   --                  bit23:16 쓰기 데이터를 저장하고 spi_start
+   --   HEARTBEAT      bit0 = 1 (strobe 0) : ps_heartbeat
+   --   CONTROL_2      strobe 0 : bit0 open_loop_enable, bit1 anti_windup_enable
+   --   OPEN_LOOP_DUTY strobe 0이나 1 : 13비트 전체를 쓴다 (strobe 하나만 있어도 두 바이트 모두 바뀐다)
+   --   KP·KI_GAIN     4바이트 쓰기만 : 18비트. 부분 쓰기는 OKAY 응답에 값은 그대로다
+   --   QUAD_POSITION  4바이트 쓰기만 : quad_position_wr_value와 quad_position_wr_en
+   register_write_proc : process (aclk) is
+   begin
 
-      IF rising_edge(aclk) THEN
+      if rising_edge(aclk) then
          core_start          <= '0';
          spi_start           <= '0';
          ps_heartbeat        <= '0';
          quad_position_wr_en <= '0';
 
-         IF (aresetn = '0') THEN
+         if (aresetn = '0') then
             spi_read               <= '0';
             spi_read_two           <= '0';
-            spi_address            <= (OTHERS => '0');
-            spi_wdata              <= (OTHERS => '0');
+            spi_address            <= (others => '0');
+            spi_wdata              <= (others => '0');
             open_loop_enable       <= '0';
             anti_windup_enable     <= '1';
-            open_loop_duty         <= (OTHERS => '0');
+            open_loop_duty         <= (others => '0');
             kp_gain                <= DEFAULT_KP;
             ki_gain                <= DEFAULT_KI;
-            quad_position_wr_value <= (OTHERS => '0');
-         ELSIF (write_commit = '1') THEN
+            quad_position_wr_value <= (others => '0');
+         elsif (write_commit = '1') then
 
-            CASE write_address IS
+            case write_address is
 
-               WHEN ADDR_CONTROL =>
+               when ADDR_CONTROL =>
 
-                  IF (write_strobes(0) = '1' AND write_data(0) = '1' AND visible_busy = '0') THEN
+                  if (write_strobes(0) = '1' and write_data(0) = '1' and visible_busy = '0') then
                      core_start <= '1';
-                  END IF;
+                  end if;
 
-               WHEN ADDR_SPI_COMMAND =>
+               when ADDR_SPI_COMMAND =>
 
-                  IF (write_strobes = x"F" AND write_data(31) = '1' AND
-                      spi_busy = '0' AND spi_start = '0') THEN
+                  if (write_strobes = x"F" and write_data(31) = '1' and
+                      spi_busy = '0' and spi_start = '0') then
                      spi_read     <= write_data(7);
                      spi_read_two <= write_data(8);
-                     spi_address  <= write_data(6 DOWNTO 0);
-                     spi_wdata    <= write_data(23 DOWNTO 16);
+                     spi_address  <= write_data(6 downto 0);
+                     spi_wdata    <= write_data(23 downto 16);
                      spi_start    <= '1';
-                  END IF;
+                  end if;
 
-               WHEN ADDR_HEARTBEAT =>
+               when ADDR_HEARTBEAT =>
 
-                  IF (write_strobes(0) = '1' AND write_data(0) = '1') THEN
+                  if (write_strobes(0) = '1' and write_data(0) = '1') then
                      ps_heartbeat <= '1';
-                  END IF;
+                  end if;
 
-               WHEN ADDR_CONTROL_2 =>
+               when ADDR_CONTROL_2 =>
 
-                  IF (write_strobes(0) = '1') THEN
+                  if (write_strobes(0) = '1') then
                      open_loop_enable   <= write_data(0);
                      anti_windup_enable <= write_data(1);
-                  END IF;
+                  end if;
 
-               WHEN ADDR_OPEN_LOOP_DUTY =>
+               when ADDR_OPEN_LOOP_DUTY =>
 
-                  IF (write_strobes(0) = '1' OR write_strobes(1) = '1') THEN
-                     open_loop_duty <= write_data(12 DOWNTO 0);
-                  END IF;
+                  if (write_strobes(0) = '1' or write_strobes(1) = '1') then
+                     open_loop_duty <= write_data(12 downto 0);
+                  end if;
 
-               WHEN ADDR_KP_GAIN =>
+               when ADDR_KP_GAIN =>
 
-                  IF (write_strobes = x"F") THEN
-                     kp_gain <= write_data(17 DOWNTO 0);
-                  END IF;
+                  if (write_strobes = x"F") then
+                     kp_gain <= write_data(17 downto 0);
+                  end if;
 
-               WHEN ADDR_KI_GAIN =>
+               when ADDR_KI_GAIN =>
 
-                  IF (write_strobes = x"F") THEN
-                     ki_gain <= write_data(17 DOWNTO 0);
-                  END IF;
+                  if (write_strobes = x"F") then
+                     ki_gain <= write_data(17 downto 0);
+                  end if;
 
-               WHEN ADDR_QUAD_POSITION =>
+               when ADDR_QUAD_POSITION =>
 
-                  IF (write_strobes = x"F") THEN
+                  if (write_strobes = x"F") then
                      quad_position_wr_en    <= '1';
                      quad_position_wr_value <= write_data;
-                  END IF;
+                  end if;
 
-               WHEN OTHERS =>
+               when others =>
 
-                  NULL;
+                  null;
 
-            END CASE;
+            end case;
 
-         END IF;
-      END IF;
+         end if;
+      end if;
 
-   END PROCESS register_write_proc;
+   end process register_write_proc;
 
-   --------------------------------------------------------
-   -- 5. 완료/오류 상태 보관
-   -- 같은 클럭의 완료 이벤트보다 뒤에 오는 SW clear/start가 우선한다.
-   --------------------------------------------------------
-   status_latch_proc : PROCESS (aclk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 완료·오류 상태 (순차)
+   ---------------------------------------------------------
+   -- core_done과 spi_done을 sticky로 보관한다. 같은 에지의 SW 쓰기가 완료보다 뒤에 있어 이긴다 (마지막 대입).
+   --   CONTROL bit1 = 1 : sticky_done, sticky_error를 지운다
+   --   CONTROL bit0 = 1 : 바쁘면 sticky_error = '1', 아니면 두 상태를 지운다 (새 시작)
+   --   SPI 시작이 받아들여지면 spi_done_sticky를 지운다
+   status_latch_proc : process (aclk) is
+   begin
 
-      IF rising_edge(aclk) THEN
-         IF (aresetn = '0') THEN
+      if rising_edge(aclk) then
+         if (aresetn = '0') then
             sticky_done     <= '0';
             sticky_error    <= '0';
             spi_done_sticky <= '0';
-         ELSE
-            IF (core_done = '1') THEN
+         else
+            if (core_done = '1') then
                sticky_done <= '1';
-            END IF;
-            IF (spi_done = '1') THEN
+            end if;
+            if (spi_done = '1') then
                spi_done_sticky <= '1';
-            END IF;
-            IF (write_commit = '1') THEN
-               IF (write_address = ADDR_CONTROL AND write_strobes(0) = '1') THEN
-                  IF (write_data(1) = '1') THEN
+            end if;
+            if (write_commit = '1') then
+               if (write_address = ADDR_CONTROL and write_strobes(0) = '1') then
+                  if (write_data(1) = '1') then
                      sticky_done  <= '0';
                      sticky_error <= '0';
-                  END IF;
-                  IF (write_data(0) = '1') THEN
-                     IF (visible_busy = '1') THEN
+                  end if;
+                  if (write_data(0) = '1') then
+                     if (visible_busy = '1') then
                         sticky_error <= '1';
-                     ELSE
+                     else
                         sticky_done  <= '0';
                         sticky_error <= '0';
-                     END IF;
-                  END IF;
-               ELSIF (write_address = ADDR_SPI_COMMAND AND write_strobes = x"F" AND
-                      write_data(31) = '1' AND spi_busy = '0' AND spi_start = '0') THEN
+                     end if;
+                  end if;
+               elsif (write_address = ADDR_SPI_COMMAND and write_strobes = x"F" and
+                      write_data(31) = '1' and spi_busy = '0' and spi_start = '0') then
                   spi_done_sticky <= '0';
-               END IF;
-            END IF;
-         END IF;
-      END IF;
+               end if;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS status_latch_proc;
+   end process status_latch_proc;
 
-   --------------------------------------------------------
-   -- 6. 레지스터 읽기 : AR 수신 시점의 값을 RREADY까지 유지
-   --------------------------------------------------------
-   register_read_proc : PROCESS (aclk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 읽기 (순차)
+   ---------------------------------------------------------
+   -- AR을 받은 에지의 값을 RREADY까지 유지한다. 표에 없는 주소는 RDATA 0과 SLVERR이다.
+   -- 비트 배치 (높은 비트부터) :
+   --   STATUS      watchdog_fault, derated, warning, fault_latched, sticky_error, sticky_done, visible_busy (bit6:0)
+   --   SPI_STATUS  done sticky (bit17), 바쁨 (bit16), 두 바이트 읽기면 rdata16, 아니면 rdata (bit7:0)
+   --   SAFETY      abnormal_count (31:16), 0 (15:12), fault_cause (11:10), derated, warning, consec (7:0)
+   --   QUAD_STATUS overflow, timeout, illegal, direction (bit3:0)
+   --   LOGIT·GAIN  signed 값을 32비트로 부호 확장
+   register_read_proc : process (aclk) is
+   begin
 
-      IF rising_edge(aclk) THEN
-         IF (aresetn = '0') THEN
+      if rising_edge(aclk) then
+         if (aresetn = '0') then
             s_axi_rvalid <= '0';
             s_axi_rresp  <= AXI_OKAY;
-            s_axi_rdata  <= (OTHERS => '0');
-         ELSE
-            IF (s_axi_rvalid = '1' AND s_axi_rready = '1') THEN
+            s_axi_rdata  <= (others => '0');
+         else
+            if (s_axi_rvalid = '1' and s_axi_rready = '1') then
                s_axi_rvalid <= '0';
-            END IF;
-            IF (s_axi_arready = '1' AND s_axi_arvalid = '1') THEN
+            end if;
+            if (s_axi_arready = '1' and s_axi_arvalid = '1') then
                s_axi_rvalid <= '1';
                s_axi_rresp  <= AXI_OKAY;
 
-               CASE s_axi_araddr IS
+               case s_axi_araddr is
 
-                  WHEN ADDR_CONTROL | ADDR_HEARTBEAT =>
+                  when ADDR_CONTROL | ADDR_HEARTBEAT =>
 
-                     s_axi_rdata <= (OTHERS => '0');
+                     s_axi_rdata <= (others => '0');
 
-                  WHEN ADDR_STATUS =>
+                  when ADDR_STATUS =>
 
                      s_axi_rdata <=
                      (
-                        31 DOWNTO 7 => '0'
+                        31 downto 7 => '0'
                      ) & motor_watchdog_fault &
                         motor_derated & motor_warning & motor_fault_latched & sticky_error & sticky_done & visible_busy;
 
-                  WHEN ADDR_CLASS =>
+                  when ADDR_CLASS =>
 
-                     s_axi_rdata <= (31 DOWNTO 1 => '0') & core_class;
+                     s_axi_rdata <= (31 downto 1 => '0') & core_class;
 
-                  WHEN ADDR_TOTAL_CYCLES =>
+                  when ADDR_TOTAL_CYCLES =>
 
                      s_axi_rdata <= core_cycles;
 
-                  WHEN ADDR_NPU_CYCLES =>
+                  when ADDR_NPU_CYCLES =>
 
                      s_axi_rdata <= npu_cycles;
 
-                  WHEN ADDR_FEATURE_0 =>
+                  when ADDR_FEATURE_0 =>
 
-                     s_axi_rdata <= x"000000" & features(7 DOWNTO 0);
+                     s_axi_rdata <= x"000000" & features(7 downto 0);
 
-                  WHEN ADDR_FEATURE_1 =>
+                  when ADDR_FEATURE_1 =>
 
-                     s_axi_rdata <= x"000000" & features(15 DOWNTO 8);
+                     s_axi_rdata <= x"000000" & features(15 downto 8);
 
-                  WHEN ADDR_FEATURE_2 =>
+                  when ADDR_FEATURE_2 =>
 
-                     s_axi_rdata <= x"000000" & features(23 DOWNTO 16);
+                     s_axi_rdata <= x"000000" & features(23 downto 16);
 
-                  WHEN ADDR_FEATURE_3 =>
+                  when ADDR_FEATURE_3 =>
 
-                     s_axi_rdata <= x"000000" & features(31 DOWNTO 24);
+                     s_axi_rdata <= x"000000" & features(31 downto 24);
 
-                  WHEN ADDR_LOGIT_0 =>
+                  when ADDR_LOGIT_0 =>
 
-                     s_axi_rdata <= std_logic_vector(resize(signed(logits(7 DOWNTO 0)), 32));
+                     s_axi_rdata <= std_logic_vector(resize(signed(logits(7 downto 0)), 32));
 
-                  WHEN ADDR_LOGIT_1 =>
+                  when ADDR_LOGIT_1 =>
 
-                     s_axi_rdata <= std_logic_vector(resize(signed(logits(15 DOWNTO 8)), 32));
+                     s_axi_rdata <= std_logic_vector(resize(signed(logits(15 downto 8)), 32));
 
-                  WHEN ADDR_SPI_STATUS =>
+                  when ADDR_SPI_STATUS =>
 
-                     IF (spi_read_two = '1') THEN
-                        s_axi_rdata <= (31 DOWNTO 18 => '0') & spi_done_sticky & (spi_busy OR spi_start) & spi_rdata16;
-                     ELSE
+                     if (spi_read_two = '1') then
+                        s_axi_rdata <= (31 downto 18 => '0') & spi_done_sticky & (spi_busy or spi_start) & spi_rdata16;
+                     else
                         s_axi_rdata <=
                         (
-                           31 DOWNTO 18 => '0'
+                           31 downto 18 => '0'
                         ) & spi_done_sticky &
-                           (spi_busy OR spi_start
+                           (spi_busy or spi_start
                            ) & x"00" & spi_rdata;
-                     END IF;
+                     end if;
 
-                  WHEN ADDR_SAFETY =>
+                  when ADDR_SAFETY =>
 
                      s_axi_rdata <= motor_abnormal_count & x"0" & motor_fault_cause &
                                     motor_derated & motor_warning & motor_fault_consec;
 
-                  WHEN ADDR_SPEED_TARGET =>
+                  when ADDR_SPEED_TARGET =>
 
-                     s_axi_rdata <= (31 DOWNTO 13 => '0') & motor_speed_reference;
+                     s_axi_rdata <= (31 downto 13 => '0') & motor_speed_reference;
 
-                  WHEN ADDR_SPEED_MEASURED =>
+                  when ADDR_SPEED_MEASURED =>
 
-                     s_axi_rdata <= (31 DOWNTO 13 => '0') & motor_measured_speed;
+                     s_axi_rdata <= (31 downto 13 => '0') & motor_measured_speed;
 
-                  WHEN ADDR_MOTOR_DUTY =>
+                  when ADDR_MOTOR_DUTY =>
 
-                     s_axi_rdata <= (31 DOWNTO 13 => '0') & motor_requested_duty;
+                     s_axi_rdata <= (31 downto 13 => '0') & motor_requested_duty;
 
-                  WHEN ADDR_PID_INTEGRAL =>
+                  when ADDR_PID_INTEGRAL =>
 
                      s_axi_rdata <= motor_pid_integral;
 
-                  WHEN ADDR_MOTOR_ARMED =>
+                  when ADDR_MOTOR_ARMED =>
 
-                     s_axi_rdata <= (31 DOWNTO 1 => '0') & motor_armed_status;
+                     s_axi_rdata <= (31 downto 1 => '0') & motor_armed_status;
 
-                  WHEN ADDR_WATCHDOG_COUNT =>
+                  when ADDR_WATCHDOG_COUNT =>
 
                      s_axi_rdata <= motor_watchdog_count;
 
-                  WHEN ADDR_CONTROL_2 =>
+                  when ADDR_CONTROL_2 =>
 
-                     s_axi_rdata <= (31 DOWNTO 2 => '0') & anti_windup_enable & open_loop_enable;
+                     s_axi_rdata <= (31 downto 2 => '0') & anti_windup_enable & open_loop_enable;
 
-                  WHEN ADDR_OPEN_LOOP_DUTY =>
+                  when ADDR_OPEN_LOOP_DUTY =>
 
-                     s_axi_rdata <= (31 DOWNTO 13 => '0') & open_loop_duty;
+                     s_axi_rdata <= (31 downto 13 => '0') & open_loop_duty;
 
-                  WHEN ADDR_KP_GAIN =>
+                  when ADDR_KP_GAIN =>
 
                      s_axi_rdata <= std_logic_vector(resize(signed(kp_gain), 32));
 
-                  WHEN ADDR_KI_GAIN =>
+                  when ADDR_KI_GAIN =>
 
                      s_axi_rdata <= std_logic_vector(resize(signed(ki_gain), 32));
 
-                  WHEN ADDR_QUAD_STATUS =>
+                  when ADDR_QUAD_STATUS =>
 
                      s_axi_rdata <=
                      (
-                        31 DOWNTO 4 => '0'
-                     ) & quad_overflow_fault &
-                        quad_timeout_fault & quad_illegal_fault & quad_direction;
+                        31 downto 4 => '0'
+                     ) & quad_overflow_fault & quad_timeout_fault & quad_illegal_fault & quad_direction;
 
-                  WHEN ADDR_QUAD_POSITION =>
+                  when ADDR_QUAD_POSITION =>
 
                      s_axi_rdata <= quad_position;
 
-                  WHEN ADDR_QUAD_ILLEGAL =>
+                  when ADDR_QUAD_ILLEGAL =>
 
                      s_axi_rdata <= x"0000" & quad_illegal_count;
 
-                  WHEN OTHERS =>
+                  when others =>
 
-                     s_axi_rdata <= (OTHERS => '0');
+                     s_axi_rdata <= (others => '0');
                      s_axi_rresp <= AXI_SLVERR;
 
-               END CASE;
+               end case;
 
-            END IF;
-         END IF;
-      END IF;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS register_read_proc;
+   end process register_read_proc;
 
-END ARCHITECTURE rtl;
+end architecture rtl;
