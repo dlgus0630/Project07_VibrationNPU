@@ -7,6 +7,11 @@
 // 확인 : TC1 → AW/W 순서, strobe와 backpressure
 //        TC2 → busy 거절, sticky 상태, SPI
 //        TC3 → 게인·모터·직교 인코더 레지스터
+//        TC4 → CLASS 레지스터(0x008)와 class_valid·class_id : 처리 결과, 쓰기 거절, 주변 빈 주소,
+//              처리 중 값 유지, 연속 처리 갱신, 리셋값
+// 근거 : TC4 기대값은 docs/modules/axi_vibration_top.md 3절 레지스터 표, 5절 A5, 7절 4·5와
+//        data/class.mem(tools/train_export.py의 정수 모델이 window별로 계산한 class)이다.
+//        DUT가 BRAM에 쓴 결과(word 266)는 기대값으로 쓰지 않는다.
 // 판정 : 처음 FAIL에서 "TEST FAIL …"를 출력하고 끝낸다. 모두 통과하면 "TEST PASS tb_axi …"
 //------------------------------------------------------------
 `timescale 1ns/1ps
@@ -63,14 +68,22 @@ module tb_axi;
    //---------------------------------------------------------
    reg [31:0] mem[0:1023];
    reg [15:0] samples[0:1279];
+   reg [7:0] classes[0:19];
 
    //---------------------------------------------------------
    // 판정·감시용 변수
    //---------------------------------------------------------
-   // heartbeat_seen : heartbeat 출력이 1이었던 클럭 수
+   // heartbeat_seen    : heartbeat 출력이 1이었던 클럭 수
+   // class_valid_count : class_valid가 1이었던 클럭 수
+   // class_id_at_valid : 마지막으로 class_valid가 1이었던 클럭의 class_id
+   // class_valid_prev  : 바로 앞 클럭에 class_valid가 1이었는지
    integer element_index;
    integer heartbeat_seen = 0;
+   integer class_valid_count = 0;
+   reg class_id_at_valid = 0;
+   reg class_valid_prev = 0;
    reg [31:0] readback_value;
+   reg [1:0] response;
 
    //---------------------------------------------------------
    // 모터 제어 설정 출력 감시선 (DUT → TB)
@@ -184,6 +197,21 @@ module tb_axi;
       end
    end
 
+   // class_valid가 1인 클럭을 세고 그 클럭의 class_id를 기록한다.
+   // 그다음 클럭에는 irq가 1이어야 한다 (done sticky, 모듈 문서 5절 A5).
+   always begin : class_valid_check_proc
+      @(posedge clk);
+      if (class_valid_prev && irq !== 1'b1) begin
+         $display("TEST FAIL TC4 class_valid monitor : irq is not 1 one clock after class_valid");
+         $finish;
+      end
+      class_valid_prev = (cv === 1'b1);
+      if (cv === 1'b1) begin
+         class_valid_count = class_valid_count + 1;
+         class_id_at_valid = ci;
+      end
+   end
+
 
    //---------------------------------------------------------
    // 공통 task
@@ -283,6 +311,48 @@ module tb_axi;
                $finish;
             end
          end
+         rready = 1;
+         @(negedge clk);
+         rready = 0;
+      end
+   endtask
+
+   // TC4용 쓰기 한 번 : AW 다음 W를 보내고 bresp를 돌려준다. 판정은 TC 본문에서 한다.
+   task axi_write;
+      input [11:0] a;
+      input [31:0] d;
+      input [3:0] st;
+      output [1:0] resp;
+      begin
+         send_write_address(a);
+         send_write_data(d, st);
+         wait (bvalid);
+         resp = bresp;
+         @(negedge clk);
+         bready = 1;
+         @(negedge clk);
+         bready = 0;
+      end
+   endtask
+
+   // TC4용 읽기 한 번 : rdata·rresp를 돌려준다. 판정은 TC 본문에서 한다.
+   task axi_read;
+      input [11:0] a;
+      output [31:0] data;
+      output [1:0] resp;
+      begin
+         @(negedge clk);
+         araddr = a;
+         arvalid = 1;
+         @(posedge clk);
+         while (!arready) begin
+            @(posedge clk);
+         end
+         @(negedge clk);
+         arvalid = 0;
+         wait (rvalid);
+         data = rdata;
+         resp = rresp;
          rready = 1;
          @(negedge clk);
          rready = 0;
@@ -445,7 +515,147 @@ module tb_axi;
          $display("TEST FAIL quad position write pulse did not clear");
          $finish;
       end
-      $display("TEST PASS tb_axi AW/W skew, backpressure, byte strobes, busy reject, SPI status, PI tuning regs, quad status");
+
+      // TC4 : CLASS 레지스터 (0x008, 읽기 전용, bit 0 = 마지막 class, 리셋 0)와 class_valid·class_id
+      //       기대 class는 window 0 = 1, window 2 = 0, window 19 = 1이다. 본문에는 이 값을 리터럴로 쓰고,
+      //       먼저 class.mem과 samples.mem이 이 전제와 맞는지 확인한다.
+      $readmemh("class.mem", classes);
+      if (classes[0] !== 8'h01 || classes[2] !== 8'h00 || classes[19] !== 8'h01) begin
+         $display("TEST FAIL TC4 class.mem does not match the windows chosen by this TB");
+         $finish;
+      end
+      for (element_index = 0; element_index < 64; element_index = element_index + 1) begin
+         if ((^samples[2 * 64 + element_index]) === 1'bx || (^samples[19 * 64 + element_index]) === 1'bx) begin
+            $display("TEST FAIL TC4 missing samples for window 2 or 19");
+            $finish;
+         end
+      end
+
+      // TC4-1 : TC1에서 시작한 window 0 처리 뒤 → CLASS 읽기 OKAY, 값 1, class_valid 1번, 그 클럭의 class_id 1
+      //         결과 레지스터는 done 뒤에 읽는다 (모듈 문서 7절 4). TC2에서 irq를 이미 기다렸다.
+      axi_read(12'h008, readback_value, response);
+      if (response !== 2'b00 || readback_value !== 32'h1) begin
+         $display("TEST FAIL TC4-1 : CLASS after window 0 read %h resp %0d, expected 00000001 resp 0",
+                  readback_value, response);
+         $finish;
+      end
+      if (class_valid_count != 1 || class_id_at_valid !== 1'b1) begin
+         $display("TEST FAIL TC4-1 : class_valid count %0d class_id %b, expected 1 and 1",
+                  class_valid_count, class_id_at_valid);
+         $finish;
+      end
+
+      // TC4-2 : CLASS에 쓰기 (strobe 1111, strobe 0000) → 두 번 모두 SLVERR, 그 뒤 읽은 값은 그대로 1
+      //         읽기 전용 주소에 쓰면 strobe와 관계없이 SLVERR이다 (모듈 문서 3절).
+      axi_write(12'h008, 32'h0, 4'hf, response);
+      if (response !== 2'b10) begin
+         $display("TEST FAIL TC4-2 : CLASS write with strobe 1111 resp %0d, expected 2", response);
+         $finish;
+      end
+      axi_write(12'h008, 32'h0, 4'h0, response);
+      if (response !== 2'b10) begin
+         $display("TEST FAIL TC4-2 : CLASS write with strobe 0000 resp %0d, expected 2", response);
+         $finish;
+      end
+      axi_read(12'h008, readback_value, response);
+      if (response !== 2'b00 || readback_value !== 32'h1) begin
+         $display("TEST FAIL TC4-2 : CLASS after write read %h resp %0d, expected 00000001 resp 0",
+                  readback_value, response);
+         $finish;
+      end
+
+      // TC4-3 : CLASS 주변의 정렬 안 된 주소 0x009, 빈 주소 0x014·0x018·0x01C 읽기 → SLVERR, 데이터 0
+      //         표에 없는 주소와 정렬되지 않은 주소는 SLVERR, 읽기 데이터 0이다 (모듈 문서 3절).
+      axi_read(12'h009, readback_value, response);
+      if (response !== 2'b10 || readback_value !== 32'h0) begin
+         $display("TEST FAIL TC4-3 : read 0x009 data %h resp %0d, expected 00000000 resp 2", readback_value, response);
+         $finish;
+      end
+      axi_read(12'h014, readback_value, response);
+      if (response !== 2'b10 || readback_value !== 32'h0) begin
+         $display("TEST FAIL TC4-3 : read 0x014 data %h resp %0d, expected 00000000 resp 2", readback_value, response);
+         $finish;
+      end
+      axi_read(12'h018, readback_value, response);
+      if (response !== 2'b10 || readback_value !== 32'h0) begin
+         $display("TEST FAIL TC4-3 : read 0x018 data %h resp %0d, expected 00000000 resp 2", readback_value, response);
+         $finish;
+      end
+      axi_read(12'h01c, readback_value, response);
+      if (response !== 2'b10 || readback_value !== 32'h0) begin
+         $display("TEST FAIL TC4-3 : read 0x01C data %h resp %0d, expected 00000000 resp 2", readback_value, response);
+         $finish;
+      end
+
+      // TC4-4 : window 2를 넣고 start → 처리 중 CLASS는 지난 값 1, done 뒤 CLASS 0, class_valid 2번, class_id 0
+      //         처리 중에는 지난 처리의 값이다 (모듈 문서 7절 4). FFT만 800클럭이라 읽기 한 번은 그 안에 끝난다.
+      //         1에서 0으로 바뀌어야 하므로 갱신 누락과 1 고정을 잡는다.
+      for (element_index = 0; element_index < 64; element_index = element_index + 1) begin
+         mem[element_index] = {16'd0, samples[2 * 64 + element_index]};
+      end
+      axi_write(12'h000, 32'h1, 4'h1, response);
+      if (response !== 2'b00) begin
+         $display("TEST FAIL TC4-4 : start for window 2 resp %0d, expected 0", response);
+         $finish;
+      end
+      axi_read(12'h008, readback_value, response);
+      if (response !== 2'b00 || readback_value !== 32'h1 || class_valid_count != 1) begin
+         $display("TEST FAIL TC4-4 : CLASS during window 2 read %h resp %0d count %0d,",
+                  readback_value, response, class_valid_count, " expected 00000001 resp 0 count 1");
+         $finish;
+      end
+      wait (irq);
+      axi_read(12'h008, readback_value, response);
+      if (response !== 2'b00 || readback_value !== 32'h0) begin
+         $display("TEST FAIL TC4-4 : CLASS after window 2 read %h resp %0d, expected 00000000 resp 0",
+                  readback_value, response);
+         $finish;
+      end
+      if (class_valid_count != 2 || class_id_at_valid !== 1'b0) begin
+         $display("TEST FAIL TC4-4 : class_valid count %0d class_id %b, expected 2 and 0",
+                  class_valid_count, class_id_at_valid);
+         $finish;
+      end
+
+      // TC4-5 : window 19를 넣고 start → done 뒤 CLASS 1, class_valid 3번, 그 클럭의 class_id 1 (0에서 1로 갱신)
+      //         start가 done을 지우므로 (모듈 문서 8절) irq는 다음 done에서 다시 1이 된다.
+      for (element_index = 0; element_index < 64; element_index = element_index + 1) begin
+         mem[element_index] = {16'd0, samples[19 * 64 + element_index]};
+      end
+      axi_write(12'h000, 32'h1, 4'h1, response);
+      if (response !== 2'b00) begin
+         $display("TEST FAIL TC4-5 : start for window 19 resp %0d, expected 0", response);
+         $finish;
+      end
+      wait (irq);
+      axi_read(12'h008, readback_value, response);
+      if (response !== 2'b00 || readback_value !== 32'h1) begin
+         $display("TEST FAIL TC4-5 : CLASS after window 19 read %h resp %0d, expected 00000001 resp 0",
+                  readback_value, response);
+         $finish;
+      end
+      if (class_valid_count != 3 || class_id_at_valid !== 1'b1) begin
+         $display("TEST FAIL TC4-5 : class_valid count %0d class_id %b, expected 3 and 1",
+                  class_valid_count, class_id_at_valid);
+         $finish;
+      end
+
+      // TC4-6 : aresetn을 4클럭 동안 0으로 둔 뒤 1 → CLASS 읽기 OKAY, 값 0 (리셋값, 직전 값 1)
+      @(negedge clk);
+      resetn = 0;
+      repeat (4) begin
+         @(negedge clk);
+      end
+      resetn = 1;
+      axi_read(12'h008, readback_value, response);
+      if (response !== 2'b00 || readback_value !== 32'h0) begin
+         $display("TEST FAIL TC4-6 : CLASS after reset read %h resp %0d, expected 00000000 resp 0",
+                  readback_value, response);
+         $finish;
+      end
+
+      $display("TEST PASS tb_axi AW/W skew, backpressure, byte strobes, busy reject, SPI status, PI tuning regs,",
+               " quad status, CLASS");
       $finish;
    end
 

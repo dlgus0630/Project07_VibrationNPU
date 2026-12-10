@@ -1,0 +1,92 @@
+CLASS 레지스터 검증 공백 보완 : 결함 주입 (2026-12-11, Vivado XSim 2024.2)
+
+방법
+  기준 소스 : main 87f6a6e 사본. RTL은 바꾸지 않았다.
+  결함마다 사본 하나를 만들고 정규식 한 곳을 바꾼다. 정규식은 정확히 한 번 맞아야 한다 (29개 모두 1번).
+  tb_axi 개선 전 : 87f6a6e의 fourier/tb_vhdl/tb_axi.sv (TC1 ~ TC3)
+  tb_axi 개선 후 : 작업 트리의 fourier/tb_vhdl/tb_axi.sv (TC1 ~ TC3 그대로, TC4 추가)
+  tb_axi 실행 : run_vhdl_validation.py와 같은 VHDL 컴파일 순서로 tb_axi 하나만 컴파일·실행한다.
+  지정 시험 : 2026-12-11 확대 적용 결함 주입에서 결함마다 정한 시험
+             (vhdl = tools/run_vhdl_validation.py --test, sv = tools/run_sv_regression.py --test,
+              pwm = tb_pwm_scope_vhdl 단독 실행)
+  회귀 : tools/run_vhdl_validation.py 전체, tools/run_sv_regression.py 전체. 두 러너는 처음 실패한 TB에서 멈춘다.
+  검출 : 출력에 TEST FAIL(또는 Failure, Fatal)이 있거나 TEST PASS가 없음.
+
+대조 (결함 없음)
+  tb_axi 개선 전 PASS (TEST PASS 26,600 ns), 개선 후 PASS (43,820 ns)
+  VHDL 회귀 13개 PASS (개선 후 tb_axi), SV 회귀 20개 PASS, tb_pwm_scope_vhdl PASS
+
+1. 기존 결함 18개 (2026-12-11 확대 적용 결함 주입과 같은 정규식)
+
+  번호  바꾼 것                                         지정 시험 (결과)                               tb_axi 전  tb_axi 후
+  E1   reset_sync reset_pipe <= "00"                     tb_reset_sync_vhdl (FAIL)                     PASS       PASS
+  E2   input_sync sync_out <= sync_pipe(0)               tb_axi_vibration_top_equivalence (FAIL)       PASS       PASS
+  E3   mac_pe acc + product → acc - product              tb_mac_pe_vhdl (FAIL)                         PASS       FAIL TC4-4
+  E4   fault_latch >= CONSEC - 1 → >= CONSEC             tb_fault_latch (FAIL)                         PASS       PASS
+  E5   unsigned_divider 0 나누기 몫 → 0                  tb_unsigned_divider_equivalence (FAIL)        PASS       PASS
+  E6   pwm_period count < threshold → <=                 tb_pwm_scope_vhdl (FAIL)                      PASS       PASS
+  E7   encoder_quadrature TIMEOUT_CLOCKS - 1 → - 2       tb_encoder_quadrature_equivalence (FAIL)      PASS       PASS
+  E8   motor_run_control derate > 1024 → > 2048          tb_pwm_scope_vhdl (FAIL)                      PASS       PASS
+  E9   safety_supervisor >= TRIP_CONSEC - 1 → >= TRIP    tb_safety_supervisor (FAIL)                   PASS       PASS
+  E10  pid_controller shift_right(filter_sum, 2) → 1     tb_pid_equivalence (FAIL)                     PASS       PASS
+  E11  axi_registers NPU_CYCLES 읽기 → core_cycles       tb_axi_vibration_top_equivalence (FAIL)       PASS       PASS
+  E12  vibration_regs ADDR_CLASS x"008" → x"018"         tb_axi 개선 전 (PASS, 놓침)                   PASS       FAIL TC4-1
+  E13  vibration_types bit_if return '1' → '0'           tb_fft_npu_native_vhdl (FAIL)                 FAIL       FAIL (timeout)
+  E14  mpu_spi sample_edge → clock_tick and sclk         tb_spi (FAIL)                                 PASS       PASS
+  E15  fft64_features frequency_bin <= 6 → <= 5          tb_fft_npu_native_vhdl (FAIL)                 PASS       PASS
+  E16  npu_2pe layer_shifts(1) → layer_shifts(0)         tb_fft_npu_native_vhdl (FAIL)                 PASS       PASS
+  E17  vibration_core 결과 시작 주소 256 → 257           tb_core (FAIL)                                FAIL       FAIL (AXI feature)
+  E18  axi_vibration_struct m_bram_addr word 그대로      tb_axi_vibration_top_equivalence (FAIL)       FAIL       FAIL (AXI feature)
+
+  집계
+    지정 시험 17 / 18. E12의 지정 시험은 개선 전 tb_axi라 놓친다 (2026-12-11 기록과 같다).
+    tb_axi 단독 : 개선 전 3 / 18 (E13, E17, E18), 개선 후 5 / 18 (E3, E12, E13, E17, E18).
+    지정 시험 + 개선 후 tb_axi : 18 / 18.
+    개선 전에 tb_axi가 잡던 3개는 개선 후에도 같은 줄에서 실패한다 (TC1 ~ TC3이 그대로라 처음 실패 위치가 같다).
+    E3은 의도한 직접 검출이 아니다. MAC 결함이 window 2의 class를 1로 바꿔 TC4-4가 잡은 간접 검출이다.
+    두 결함 집합의 검출률은 따로 읽는다. 어느 쪽도 설계 전체의 검증 커버리지를 나타내지 않는다.
+
+  E12 실패 로그 (개선 후 tb_axi, xsim 출력에서 판정 줄만 옮김)
+    TEST FAIL TC4-1 : CLASS after window 0 read 00000000 resp 2, expected 00000001 resp 0
+    $finish 26,630 ns
+  E12 개선 전 tb_axi
+    TEST PASS tb_axi AW/W skew, backpressure, byte strobes, busy reject, SPI status, PI tuning regs, quad status
+    $finish 26,600 ns
+
+2. CLASS 관련 신규 결함 11개
+
+  N1   axi_registers CLASS 읽기 & core_class → & '0'                  (CLASS 0 고정)
+  N2   axi_registers CLASS 읽기 & core_class → & '1'                  (CLASS 1 고정)
+  N3   axi_registers CLASS 읽기 → (31 downto 2 => '0') & core_class & '0'   (비트 위치 0 → 1)
+  N4   axi_registers 쓰기 decode의 null 가지에 ADDR_CLASS 추가        (읽기 전용 CLASS 쓰기를 OKAY로 받음)
+  N5   axi_registers 읽기 when others의 s_axi_rresp SLVERR → OKAY     (표에 없는 주소 읽기를 OKAY로 응답)
+  N6   vibration_core class_id <= npu_class → class_id <= class_id    (갱신 없음)
+  N7   vibration_core class_id <= npu_class → class_id or npu_class   (1 고착, 1 → 0 갱신 누락)
+  N8   vibration_core 리셋 class_id <= '0' → '1'                      (리셋값 1)
+  N9   vibration_core IDLE에서 start면 class_id <= '0' 추가           (처리 시작에서 지난 값을 지움)
+  N10  axi_vibration_struct class_id <= core_class → '0'              (class_id 핀 0 고정)
+  N11  axi_vibration_struct class_valid <= core_done → '0'            (class_valid 없음)
+
+  번호  tb_axi 전  tb_axi 후 (처음 실패)                                                    VHDL 회귀 전 tb_axi   VHDL 회귀 후 tb_axi  SV 회귀 전체
+  N1   PASS       TC4-1 : CLASS after window 0 read 00000000 resp 0, expected 00000001       PASS                  FAIL (tb_axi)        FAIL (top 동등성)
+  N2   PASS       TC4-4 : CLASS after window 2 read 00000001 resp 0, expected 00000000       PASS                  FAIL (tb_axi)        FAIL (top 동등성)
+  N3   PASS       TC4-1 : CLASS after window 0 read 00000002 resp 0, expected 00000001       PASS                  FAIL (tb_axi)        FAIL (top 동등성)
+  N4   PASS       TC4-2 : CLASS write with strobe 1111 resp 0, expected 2                    PASS                  FAIL (tb_axi)        FAIL (top 동등성)
+  N5   FAIL (AXI R)  FAIL (AXI R, TC1에서 먼저 실패)                                          FAIL (tb_axi)         FAIL (tb_axi)        FAIL (top 동등성)
+  N6   PASS       TC4-1 : CLASS after window 0 read 00000000 resp 0, expected 00000001       FAIL (tb_core)        FAIL (tb_core)       FAIL (core 동등성)
+  N7   PASS       TC4-4 : CLASS after window 2 read 00000001 resp 0, expected 00000000       FAIL (tb_core)        FAIL (tb_core)       FAIL (core 동등성)
+  N8   PASS       TC4-6 : CLASS after reset read 00000001 resp 0, expected 00000000          FAIL (tb_core_equivalence)  FAIL (tb_axi)  FAIL (core 동등성)
+  N9   PASS       TC4-4 : CLASS during window 2 read 00000000 resp 0 count 1, expected 00000001 ...  FAIL (tb_core_equivalence)  FAIL (tb_axi)  FAIL (core 동등성)
+  N10  PASS       TC4-1 : class_valid count 1 class_id 0, expected 1 and 1                   PASS                  FAIL (tb_axi)        FAIL (top 동등성, 리셋 전)
+  N11  PASS       TC4-1 : class_valid count 0 class_id 0, expected 1 and 1                   PASS                  FAIL (tb_axi)        FAIL (top 동등성, 리셋 전)
+
+  top 동등성 = tb_axi_vibration_top_equivalence, core 동등성 = tb_vibration_core_equivalence
+  VHDL 회귀는 처음 실패한 TB에서 멈춘다. tb_axi보다 앞에 tb_core가, 뒤에 tb_core_equivalence가 있다.
+
+  집계
+    tb_axi 단독 : 개선 전 1 / 11 (N5), 개선 후 11 / 11.
+    VHDL 회귀 : 개선 전 tb_axi로 5 / 11 (N5 ~ N9), 개선 후 tb_axi로 11 / 11.
+    SV 회귀 전체 : 11 / 11. 모두 참조 설계와 비교하는 동등성 시험으로 잡았다 (독립 기대값 아님).
+      N10, N11은 첫 리셋 전 클럭 0에서 SV·참조 X, VHDL 0이 달라 걸렸다. 기능 차이로 잡은 것이 아니다.
+      SV 최상위 동등성 시험만으로는 10 / 11이고 N7을 놓쳤다 (N7은 코어 동등성 시험이 잡는다).
+    개선 전 VHDL 회귀가 놓친 N1 ~ N4, N10, N11을 개선 후 tb_axi가 독립 기대값으로 잡는다.
