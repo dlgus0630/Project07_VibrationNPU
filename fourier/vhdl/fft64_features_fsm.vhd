@@ -1,462 +1,502 @@
 ------------------------------------------------------------
--- 64점 FFT와 4개 대역 특징 추출
--- 흐름 : bit-reverse 입력 → 6단 butterfly → 대역 누적 → 양자화
--- 수치 : twiddle Q1.15, 각 단 /2, 최종 FFT(x)/64
--- 근거 : DESIGN.md의 FFT 정수 연산 계약
+-- fft64_features : 64점 FFT와 4개 대역 특징
+------------------------------------------------------------
+-- 영역 : 가속기 (fourier/vhdl)
+-- 흐름 : 표본 64개를 bit-reverse 주소로 적재 → radix-2 DIT butterfly 6단 → bin 1 ~ 31 대역 누적 → 양자화
+-- 수치 : 표본·작업 메모리 signed INT16. twiddle W_k ≈ e^(-j2πk/64), Q1.15 (tw_re.mem·tw_im.mem, k = 0 ~ 31).
+--        butterfly마다 B × W를 15비트 산술 오른쪽 이동하고, A ± BW를 1비트 산술 오른쪽 이동(내림)한 뒤 INT16 포화.
+--        6단을 지난 결과는 FFT(x)/64이다 (단마다 내림).
+-- 특징 : bin 크기 |Re| + |Im|을 bin 1 ~ 6 / 7 ~ 12 / 13 ~ 20 / 21 ~ 31 대역별로 32비트 누적한다.
+--        특징 바이트 = 합을 5비트 오른쪽 이동한 값, 127에서 포화 (0 ~ 127). features(7:0)이 대역 0.
+-- 적재 : 표본 k (0 ~ 63)마다 3클럭. 에지 A + 3k 뒤 한 클럭 sample_en = '1', sample_addr = k.
+--        에지 A + 3k + 3에 sample_data를 저장한다 (sample_en을 받은 메모리 에지에서 두 클럭 뒤).
+-- 지연 : start를 받은 에지 A → 에지 A에 busy = '1'.
+--        적재 192클럭 + butterfly 6단 × 32개 × 3클럭 + 대역 누적 31클럭 + 마무리 1클럭
+--        → 에지 A + 800에 features 갱신, done = '1' (한 클럭), busy = '0'. busy 동안의 start는 무시한다.
+-- 알려진 동작 : rst는 작업 메모리를 지우지 않고 쓰기만 막는다. 매 실행이 64칸을 모두 다시 적재하므로 결과는 같다.
+-- 근거 : DESIGN.md 수치 형식 (FFT, twiddle, band sum)
+-- 사용 : vibration_core의 U_FFT (sample_data = BRAM 읽기 값 하위 16비트, BRAM 읽기 지연 1클럭)
+-- 기준 : SystemVerilog판 fourier/rtl/accel/fft64_features.sv, Verilog 참조와 출력이 클럭 단위로 같다
+--        (tb_fft64_features_equivalence). VHDL판 시험은 tb_fft_npu_vhdl, tb_fft_npu_native_vhdl.
 ------------------------------------------------------------
 
-LIBRARY ieee;
-   USE ieee.std_logic_1164.ALL;
-   USE ieee.numeric_std.ALL;
-   USE work.vibration_types.ALL;
+library ieee;
+   use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
+   use work.vibration_types.all;
 
-ENTITY fft64_features IS
-   PORT (
-      clk         : IN    std_logic;
-      rst         : IN    std_logic;
-      start       : IN    std_logic;
-      sample_en   : OUT   std_logic;
-      sample_addr : OUT   std_logic_vector(5 DOWNTO 0);
-      sample_data : IN    std_logic_vector(15 DOWNTO 0);
-      busy        : OUT   std_logic;
-      done        : OUT   std_logic;
-      features    : OUT   std_logic_vector(31 DOWNTO 0)
+entity fft64_features is
+   port (
+      clk         : in  std_logic;
+      rst         : in  std_logic;                       -- 동기 리셋 ('1' = 리셋, 실행 중이면 중단)
+      start       : in  std_logic;                       -- 실행 시작 (IDLE에서만 받음)
+      sample_en   : out std_logic;                       -- 표본 읽기 요청 (한 클럭)
+      sample_addr : out std_logic_vector(5 downto 0);    -- 표본 순번 0 ~ 63
+      sample_data : in  std_logic_vector(15 downto 0);   -- 표본 (signed INT16)
+      busy        : out std_logic;
+      done        : out std_logic;                       -- 완료 (한 클럭 '1')
+      features    : out std_logic_vector(31 downto 0)    -- 대역 3 ~ 0 특징 바이트 (done 에지에 갱신)
    );
-END ENTITY fft64_features;
+end entity fft64_features;
 
-ARCHITECTURE rtl OF fft64_features IS
+architecture rtl of fft64_features is
 
-   CONSTANT IDLE : integer := 0;
-   CONSTANT LREQ : integer := 1;
-   CONSTANT LWAIT : integer := 2;
-   CONSTANT LSTORE : integer := 3;
-   CONSTANT READ_STATE : integer := 4;
-   CONSTANT MULT : integer := 5;
-   CONSTANT WRITE_STATE : integer := 6;
-   CONSTANT FACC : integer := 7;
-   CONSTANT FINISH : integer := 8;
-   SIGNAL state, next_state : integer RANGE 0 TO 15;
+   ---------------------------------------------------------
+   -- 내부 상수·신호
+   ---------------------------------------------------------
+   -- 상태 : LREQ·LWAIT·LSTORE = 표본 하나 적재, READ·MULT·WRITE = butterfly 하나, FACC = bin 하나 누적
+   constant IDLE        : integer := 0;
+   constant LREQ        : integer := 1;   -- sample_en = '1'
+   constant LWAIT       : integer := 2;   -- 메모리 읽기 대기
+   constant LSTORE      : integer := 3;   -- 표본을 bit-reverse 주소에 저장
+   constant READ_STATE  : integer := 4;   -- 위·아래 입력과 twiddle을 레지스터에 읽기
+   constant MULT        : integer := 5;   -- B × W 회전 결과 저장
+   constant WRITE_STATE : integer := 6;   -- A ± BW를 작업 메모리에 쓰기
+   constant FACC        : integer := 7;   -- bin 하나 대역 누적
+   constant FINISH      : integer := 8;   -- 특징 출력, done
+   signal   state       : integer range 0 to 15;
+   signal   next_state  : integer range 0 to 15;
 
-   -- 작업 메모리. fft_memory_proc만 쓴다.
-   SIGNAL fft_real,    fft_imag : signed16_array(0 TO 63);
-   CONSTANT TWRE : signed16_array(0 TO 31) := load16("tw_re.mem", 32);
-   CONSTANT TWIM : signed16_array(0 TO 31) := load16("tw_im.mem", 32);
+   -- 작업 메모리 (fft_memory_proc만 쓴다)와 twiddle 표
+   signal   fft_real : signed16_array(0 to 63);
+   signal   fft_imag : signed16_array(0 to 63);
+   constant TWRE     : signed16_array(0 to 31) := load16("tw_re.mem", 32);
+   constant TWIM     : signed16_array(0 to 31) := load16("tw_im.mem", 32);
 
-   -- 입력 순번, butterfly 위치, 출력 bin
-   SIGNAL load_index : unsigned(5 DOWNTO 0);
-   SIGNAL group_base : unsigned(5 DOWNTO 0);
-   SIGNAL pair_index : unsigned(5 DOWNTO 0);
-   SIGNAL frequency_bin : unsigned(5 DOWNTO 0);
-   SIGNAL fft_stage : unsigned(2 DOWNTO 0);
-   SIGNAL group_span : unsigned(6 DOWNTO 0);
-   SIGNAL half_span : unsigned(5 DOWNTO 0);
-   SIGNAL upper_index : unsigned(5 DOWNTO 0);
-   SIGNAL lower_index : unsigned(5 DOWNTO 0);
-   SIGNAL twiddle_index : unsigned(5 DOWNTO 0);
+   -- 순번 : 적재 표본, butterfly 그룹 시작·그룹 안 쌍·단 (1 ~ 6), 누적 bin
+   signal load_index    : unsigned(5 downto 0);
+   signal group_base    : unsigned(5 downto 0);
+   signal pair_index    : unsigned(5 downto 0);
+   signal frequency_bin : unsigned(5 downto 0);
+   signal fft_stage     : unsigned(2 downto 0);
 
-   -- 위/아래 입력의 실수·허수, twiddle의 실수·허수를 각각 보관한다.
-   SIGNAL upper_real : signed(15 DOWNTO 0);
-   SIGNAL upper_imag : signed(15 DOWNTO 0);
-   SIGNAL lower_real : signed(15 DOWNTO 0);
-   SIGNAL lower_imag : signed(15 DOWNTO 0);
-   SIGNAL twiddle_real_value : signed(15 DOWNTO 0);
-   SIGNAL twiddle_imag_value : signed(15 DOWNTO 0);
-   SIGNAL real_product : signed(32 DOWNTO 0);
-   SIGNAL imag_product : signed(32 DOWNTO 0);
-   SIGNAL rotated_real : signed(32 DOWNTO 0);
-   SIGNAL rotated_imag : signed(32 DOWNTO 0);
-   SIGNAL band_sums : unsigned32_array(0 TO 3);
-   SIGNAL last_pair : boolean;
-   SIGNAL last_group : boolean;
-   SIGNAL last_stage : boolean;
-   SIGNAL next_upper_real : signed(15 DOWNTO 0);
-   SIGNAL next_upper_imag : signed(15 DOWNTO 0);
-   SIGNAL next_lower_real : signed(15 DOWNTO 0);
-   SIGNAL next_lower_imag : signed(15 DOWNTO 0);
+   -- butterfly 주소 (조합) : 그룹 크기 2^단, 위·아래 입력 주소, twiddle 순번
+   signal group_span    : unsigned(6 downto 0);
+   signal half_span     : unsigned(5 downto 0);
+   signal upper_index   : unsigned(5 downto 0);
+   signal lower_index   : unsigned(5 downto 0);
+   signal twiddle_index : unsigned(5 downto 0);
 
-   FUNCTION reverse6 (
-      value : unsigned(5 DOWNTO 0)
-   ) RETURN natural IS
+   -- butterfly 레지스터 : 위(A)·아래(B) 입력, twiddle(W), 15비트 이동한 B × W
+   signal upper_real         : signed(15 downto 0);
+   signal upper_imag         : signed(15 downto 0);
+   signal lower_real         : signed(15 downto 0);
+   signal lower_imag         : signed(15 downto 0);
+   signal twiddle_real_value : signed(15 downto 0);
+   signal twiddle_imag_value : signed(15 downto 0);
+   signal real_product       : signed(32 downto 0);       -- Re(B × W), 곱 두 개의 차라 33비트 (조합)
+   signal imag_product       : signed(32 downto 0);       -- Im(B × W) (조합)
+   signal rotated_real       : signed(32 downto 0);
+   signal rotated_imag       : signed(32 downto 0);
+   signal band_sums          : unsigned32_array(0 to 3);  -- 대역 합 (bin 11개 × 최대 65,536 < 2^20)
+   signal last_pair          : boolean;                   -- 그룹의 마지막 쌍 (조합)
+   signal last_group         : boolean;                   -- 단의 마지막 그룹 (조합)
+   signal last_stage         : boolean;                   -- 6단 (조합)
+   signal next_upper_real    : signed(15 downto 0);       -- butterfly 결과 (조합)
+   signal next_upper_imag    : signed(15 downto 0);
+   signal next_lower_real    : signed(15 downto 0);
+   signal next_lower_imag    : signed(15 downto 0);
 
-      VARIABLE reversed_bits : unsigned(5 DOWNTO 0);
+   -- 함수 : reverse6 = 6비트 순서 뒤집기 (적재 주소), sat16_half = 1비트 산술 오른쪽 이동 뒤 INT16 포화,
+   --        feature_q = 5비트 오른쪽 이동 뒤 127에서 포화
 
-   BEGIN
+   function reverse6 (
+      value : unsigned(5 downto 0)
+   ) return natural is
 
-      FOR n IN 0 TO 5 LOOP
+      variable reversed_bits : unsigned(5 downto 0);
+
+   begin
+
+      for n in 0 to 5 loop
 
          reversed_bits(n) := value(5 - n);
 
-      END LOOP;
+      end loop;
 
-      RETURN to_integer(reversed_bits);
+      return to_integer(reversed_bits);
 
-   END FUNCTION reverse6;
+   end function reverse6;
 
-   FUNCTION sat16_half (
-      value : signed(33 DOWNTO 0)
-   ) RETURN word16 IS
+   function sat16_half (
+      value : signed(33 downto 0)
+   ) return word16 is
 
-      VARIABLE scaled_value : signed(33 DOWNTO 0);
+      variable scaled_value : signed(33 downto 0);
 
-   BEGIN
+   begin
 
       scaled_value := shift_right(value, 1);
 
-      IF (scaled_value > 32767) THEN
-         RETURN to_signed(32767, 16);
-      ELSIF (scaled_value < -32768) THEN
-         RETURN to_signed(-32768, 16);
-      ELSE
-         RETURN scaled_value(15 DOWNTO 0);
-      END IF;
+      if (scaled_value > 32767) then
+         return to_signed(32767, 16);
+      elsif (scaled_value < -32768) then
+         return to_signed(-32768, 16);
+      else
+         return scaled_value(15 downto 0);
+      end if;
 
-   END FUNCTION sat16_half;
+   end function sat16_half;
 
-   FUNCTION feature_q (
-      value : unsigned(31 DOWNTO 0)
-   ) RETURN std_logic_vector IS
-   BEGIN
+   function feature_q (
+      value : unsigned(31 downto 0)
+   ) return std_logic_vector is
+   begin
 
-      IF (shift_right(value, 5) > 127) THEN
-         RETURN x"7F";
-      ELSE
-         RETURN std_logic_vector(value(12 DOWNTO 5));
-      END IF;
+      if (shift_right(value, 5) > 127) then
+         return x"7F";
+      else
+         return std_logic_vector(value(12 downto 5));
+      end if;
 
-   END FUNCTION feature_q;
+   end function feature_q;
 
-BEGIN
+begin
 
-   -- butterfly 주소와 반복 종료 조건. 원본의 stage/base/j 계산 순서를 유지한다.
-   address_select_comb_proc : PROCESS (ALL) IS
-      VARIABLE span_value : unsigned(6 DOWNTO 0);
-      VARIABLE half_value : unsigned(5 DOWNTO 0);
-      VARIABLE group_end : unsigned(6 DOWNTO 0);
-      VARIABLE twiddle_shift : natural;
-   BEGIN
-      span_value := shift_left(to_unsigned(1, 7), to_integer(fft_stage));
-      half_value := span_value(6 DOWNTO 1);
-      group_end := resize(group_base, 7) + span_value;
-      twiddle_shift := (6 - to_integer(fft_stage)) MOD 8;
+   ---------------------------------------------------------
+   -- 조합 논리 : butterfly 주소·연산과 표본 읽기 요청
+   ---------------------------------------------------------
+   -- 단 s에서 그룹 크기 2^s, 쌍 j의 위 입력 base + j, 아래 입력 base + j + 2^(s-1), twiddle 순번 j × 2^(6-s)
+   address_select_comb_proc : process (ALL) is
 
-      group_span <= span_value;
-      half_span <= half_value;
-      upper_index <= group_base + pair_index;
-      lower_index <= group_base + pair_index + half_value;
+      variable span_value    : unsigned(6 downto 0);
+      variable half_value    : unsigned(5 downto 0);
+      variable group_end     : unsigned(6 downto 0);
+      variable twiddle_shift : natural;
+
+   begin
+
+      span_value    := shift_left(to_unsigned(1, 7), to_integer(fft_stage));
+      half_value    := span_value(6 downto 1);
+      group_end     := resize(group_base, 7) + span_value;
+      twiddle_shift := (6 - to_integer(fft_stage)) mod 8;
+
+      group_span    <= span_value;
+      half_span     <= half_value;
+      upper_index   <= group_base + pair_index;
+      lower_index   <= group_base + pair_index + half_value;
       twiddle_index <= shift_left(pair_index, twiddle_shift);
-      last_pair <= pair_index = half_value - 1;
-      last_group <= group_end >= 64;
-      last_stage <= fft_stage = 6;
-   END PROCESS address_select_comb_proc;
+      last_pair     <= pair_index = half_value - 1;
+      last_group    <= group_end >= 64;
+      last_stage    <= fft_stage = 6;
+
+   end process address_select_comb_proc;
+
    sample_en   <= bit_if(state = LREQ);
    sample_addr <= std_logic_vector(load_index);
 
-   --------------------------------------------------------
-   -- 복소 곱 조합 연산 : B*W
-   --------------------------------------------------------
-   butterfly_math_proc : PROCESS (ALL) IS
+   -- B × W : 16 × 16비트 곱 네 개 (각 32비트)
+   butterfly_math_proc : process (ALL) is
 
-      VARIABLE real_times_real : signed(31 DOWNTO 0);
-      VARIABLE imag_times_imag : signed(31 DOWNTO 0);
-      VARIABLE real_times_imag : signed(31 DOWNTO 0);
-      VARIABLE imag_times_real : signed(31 DOWNTO 0);
+      variable real_times_real : signed(31 downto 0);
+      variable imag_times_imag : signed(31 downto 0);
+      variable real_times_imag : signed(31 downto 0);
+      variable imag_times_real : signed(31 downto 0);
 
-   BEGIN
+   begin
 
       real_times_real := lower_real * twiddle_real_value;
       imag_times_imag := lower_imag * twiddle_imag_value;
       real_times_imag := lower_real * twiddle_imag_value;
       imag_times_real := lower_imag * twiddle_real_value;
-      real_product <= resize(real_times_real, 33) - resize(imag_times_imag, 33);
-      imag_product <= resize(real_times_imag, 33) + resize(imag_times_real, 33);
+      real_product    <= resize(real_times_real, 33) - resize(imag_times_imag, 33);
+      imag_product    <= resize(real_times_imag, 33) + resize(imag_times_real, 33);
 
-   END PROCESS butterfly_math_proc;
+   end process butterfly_math_proc;
 
-   -- A ± 회전한 B를 34비트로 계산한 뒤 /2·INT16 포화를 적용한다.
-   butterfly_output_comb_proc : PROCESS (ALL) IS
-      VARIABLE upper_real_full : signed(33 DOWNTO 0);
-      VARIABLE upper_imag_full : signed(33 DOWNTO 0);
-      VARIABLE rotated_real_full : signed(33 DOWNTO 0);
-      VARIABLE rotated_imag_full : signed(33 DOWNTO 0);
-      VARIABLE sum_real : signed(33 DOWNTO 0);
-      VARIABLE sum_imag : signed(33 DOWNTO 0);
-      VARIABLE difference_real : signed(33 DOWNTO 0);
-      VARIABLE difference_imag : signed(33 DOWNTO 0);
-   BEGIN
-      upper_real_full := resize(upper_real, 34);
-      upper_imag_full := resize(upper_imag, 34);
+   -- A ± BW를 34비트로 계산한 뒤 1비트 산술 오른쪽 이동·INT16 포화
+   butterfly_output_comb_proc : process (ALL) is
+
+      variable upper_real_full   : signed(33 downto 0);
+      variable upper_imag_full   : signed(33 downto 0);
+      variable rotated_real_full : signed(33 downto 0);
+      variable rotated_imag_full : signed(33 downto 0);
+      variable sum_real          : signed(33 downto 0);
+      variable sum_imag          : signed(33 downto 0);
+      variable difference_real   : signed(33 downto 0);
+      variable difference_imag   : signed(33 downto 0);
+
+   begin
+
+      upper_real_full   := resize(upper_real, 34);
+      upper_imag_full   := resize(upper_imag, 34);
       rotated_real_full := resize(rotated_real, 34);
       rotated_imag_full := resize(rotated_imag, 34);
-      sum_real := upper_real_full + rotated_real_full;
-      sum_imag := upper_imag_full + rotated_imag_full;
-      difference_real := upper_real_full - rotated_real_full;
-      difference_imag := upper_imag_full - rotated_imag_full;
+      sum_real          := upper_real_full + rotated_real_full;
+      sum_imag          := upper_imag_full + rotated_imag_full;
+      difference_real   := upper_real_full - rotated_real_full;
+      difference_imag   := upper_imag_full - rotated_imag_full;
 
       next_upper_real <= sat16_half(sum_real);
       next_upper_imag <= sat16_half(sum_imag);
       next_lower_real <= sat16_half(difference_real);
       next_lower_imag <= sat16_half(difference_imag);
-   END PROCESS butterfly_output_comb_proc;
 
-   clocked_proc : PROCESS (clk) IS
-   BEGIN
+   end process butterfly_output_comb_proc;
 
-      IF rising_edge(clk) THEN
-         IF (rst = '1') THEN
+   ---------------------------------------------------------
+   -- 제어 경로 : 상태와 순번
+   ---------------------------------------------------------
+   clocked_proc : process (clk) is
+   begin
+
+      if rising_edge(clk) then
+         if (rst = '1') then
             state <= IDLE;
-         ELSE
+         else
             state <= next_state;
-         END IF;
-      END IF;
+         end if;
+      end if;
 
-   END PROCESS clocked_proc;
+   end process clocked_proc;
 
-   --------------------------------------------------------
-   -- 다음 상태 결정 : 데이터 레지스터는 여기서 쓰지 않는다.
-   --------------------------------------------------------
-   nextstate_proc : PROCESS (ALL) IS
-   BEGIN
+   -- 다음 상태 (조합). 데이터 레지스터는 여기서 쓰지 않는다.
+   nextstate_proc : process (ALL) is
+   begin
 
       next_state <= state;
 
-      CASE state IS
+      case state is
 
-         WHEN IDLE =>
+         when IDLE =>
 
-            IF (start = '1') THEN
+            if (start = '1') then
                next_state <= LREQ;
-            END IF;
+            end if;
 
-         WHEN LREQ =>
+         when LREQ =>
 
             next_state <= LWAIT;
 
-         WHEN LWAIT =>
+         when LWAIT =>
 
             next_state <= LSTORE;
 
-         WHEN LSTORE =>
+         when LSTORE =>
 
-            IF (load_index = 63) THEN
+            if (load_index = 63) then
                next_state <= READ_STATE;
-            ELSE
+            else
                next_state <= LREQ;
-            END IF;
+            end if;
 
-         WHEN READ_STATE =>
+         when READ_STATE =>
 
             next_state <= MULT;
 
-         WHEN MULT =>
+         when MULT =>
 
             next_state <= WRITE_STATE;
 
-         WHEN WRITE_STATE =>
+         when WRITE_STATE =>
 
-            IF last_pair AND last_group AND last_stage THEN
+            if (last_pair and last_group and last_stage) then
                next_state <= FACC;
-            ELSE
+            else
                next_state <= READ_STATE;
-            END IF;
+            end if;
 
-         WHEN FACC =>
+         when FACC =>
 
-            IF (frequency_bin = 31) THEN
+            if (frequency_bin = 31) then
                next_state <= FINISH;
-            END IF;
+            end if;
 
-         WHEN FINISH =>
-
-            next_state <= IDLE;
-
-         WHEN OTHERS =>
+         when FINISH =>
 
             next_state <= IDLE;
 
-      END CASE;
+         when others =>
 
-   END PROCESS nextstate_proc;
+            next_state <= IDLE;
 
-   load_index_proc : PROCESS (clk) IS
-   BEGIN
+      end case;
 
-      IF rising_edge(clk) THEN
-         IF (rst = '1') THEN
-            load_index <= (OTHERS => '0');
-         ELSIF (state = IDLE AND start = '1') THEN
-            load_index <= (OTHERS => '0');
-         ELSIF (state = LSTORE AND load_index /= 63) THEN
+   end process nextstate_proc;
+
+   -- 적재 순번 : start를 받으면 0, LSTORE마다 1 증가 (63에서 멈춤)
+   load_index_proc : process (clk) is
+   begin
+
+      if rising_edge(clk) then
+         if (rst = '1') then
+            load_index <= (others => '0');
+         elsif (state = IDLE and start = '1') then
+            load_index <= (others => '0');
+         elsif (state = LSTORE and load_index /= 63) then
             load_index <= load_index + 1;
-         END IF;
-      END IF;
+         end if;
+      end if;
 
-   END PROCESS load_index_proc;
+   end process load_index_proc;
 
-   --------------------------------------------------------
-   -- Butterfly 주소/단수 갱신
-   --------------------------------------------------------
-   butterfly_index_proc : PROCESS (clk) IS
-   BEGIN
+   -- butterfly 순번 : 적재가 끝나면 1단 처음으로. WRITE마다 쌍 → 그룹 → 단 순서로 넘긴다.
+   butterfly_index_proc : process (clk) is
+   begin
 
-      IF rising_edge(clk) THEN
-         IF (rst = '1') THEN
-            fft_stage <= to_unsigned(1, 3);
-            group_base  <= (OTHERS => '0');
-            pair_index     <= (OTHERS => '0');
-         ELSIF (state = LSTORE AND load_index = 63) THEN
-            fft_stage <= to_unsigned(1, 3);
-            group_base  <= (OTHERS => '0');
-            pair_index     <= (OTHERS => '0');
-         ELSIF (state = WRITE_STATE) THEN
-            IF last_pair THEN
-               pair_index <= (OTHERS => '0');
-               IF last_group THEN
-                  group_base <= (OTHERS => '0');
-                  IF NOT last_stage THEN
+      if rising_edge(clk) then
+         if (rst = '1') then
+            fft_stage  <= to_unsigned(1, 3);
+            group_base <= (others => '0');
+            pair_index <= (others => '0');
+         elsif (state = LSTORE and load_index = 63) then
+            fft_stage  <= to_unsigned(1, 3);
+            group_base <= (others => '0');
+            pair_index <= (others => '0');
+         elsif (state = WRITE_STATE) then
+            if (last_pair) then
+               pair_index <= (others => '0');
+               if (last_group) then
+                  group_base <= (others => '0');
+                  if (not last_stage) then
                      fft_stage <= fft_stage + 1;
-                  END IF;
-               ELSE
+                  end if;
+               else
                   group_base <= group_base + resize(group_span, 6);
-               END IF;
-            ELSE
+               end if;
+            else
                pair_index <= pair_index + 1;
-            END IF;
-         END IF;
-      END IF;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS butterfly_index_proc;
+   end process butterfly_index_proc;
 
-   --------------------------------------------------------
-   -- 작업 메모리 : 입력 로딩과 butterfly 저장을 한 writer로 유지
-   -- 기존 회로와 같이 reset에서 메모리 전체를 지우지 않는다.
-   --------------------------------------------------------
-   fft_memory_proc : PROCESS (clk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 데이터 경로 : 작업 메모리, butterfly 레지스터, 대역 누적
+   ---------------------------------------------------------
+   -- 작업 메모리의 유일한 쓰기 : LSTORE에 표본 (허수 0), WRITE에 butterfly 결과 두 칸
+   fft_memory_proc : process (clk) is
+   begin
 
-      IF rising_edge(clk) THEN
-         IF (rst = '0') THEN
-            IF (state = LSTORE) THEN
+      if rising_edge(clk) then
+         if (rst = '0') then
+            if (state = LSTORE) then
                fft_real(reverse6(load_index)) <= signed(sample_data);
-               fft_imag(reverse6(load_index)) <= (OTHERS => '0');
-            ELSIF (state = WRITE_STATE) THEN
+               fft_imag(reverse6(load_index)) <= (others => '0');
+            elsif (state = WRITE_STATE) then
                fft_real(to_integer(upper_index)) <= next_upper_real;
                fft_imag(to_integer(upper_index)) <= next_upper_imag;
                fft_real(to_integer(lower_index)) <= next_lower_real;
                fft_imag(to_integer(lower_index)) <= next_lower_imag;
-            END IF;
-         END IF;
-      END IF;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS fft_memory_proc;
+   end process fft_memory_proc;
 
-   butterfly_reg_proc : PROCESS (clk) IS
-   BEGIN
+   -- READ에 A·B·W를 읽고, MULT에 B × W를 15비트 산술 오른쪽 이동해 둔다.
+   butterfly_reg_proc : process (clk) is
+   begin
 
-      IF rising_edge(clk) THEN
-         IF (rst = '1') THEN
-            upper_real  <= (OTHERS => '0');
-            upper_imag  <= (OTHERS => '0');
-            lower_real  <= (OTHERS => '0');
-            lower_imag  <= (OTHERS => '0');
-            twiddle_real_value  <= (OTHERS => '0');
-            twiddle_imag_value  <= (OTHERS => '0');
-            rotated_real  <= (OTHERS => '0');
-            rotated_imag <= (OTHERS => '0');
-         ELSIF (state = READ_STATE) THEN
-            upper_real <= fft_real(to_integer(upper_index));
-            upper_imag <= fft_imag(to_integer(upper_index));
-            lower_real <= fft_real(to_integer(lower_index));
-            lower_imag <= fft_imag(to_integer(lower_index));
+      if rising_edge(clk) then
+         if (rst = '1') then
+            upper_real         <= (others => '0');
+            upper_imag         <= (others => '0');
+            lower_real         <= (others => '0');
+            lower_imag         <= (others => '0');
+            twiddle_real_value <= (others => '0');
+            twiddle_imag_value <= (others => '0');
+            rotated_real       <= (others => '0');
+            rotated_imag       <= (others => '0');
+         elsif (state = READ_STATE) then
+            upper_real         <= fft_real(to_integer(upper_index));
+            upper_imag         <= fft_imag(to_integer(upper_index));
+            lower_real         <= fft_real(to_integer(lower_index));
+            lower_imag         <= fft_imag(to_integer(lower_index));
             twiddle_real_value <= twre(to_integer(twiddle_index));
             twiddle_imag_value <= twim(to_integer(twiddle_index));
-         ELSIF (state = MULT) THEN
-            rotated_real  <= shift_right(real_product, 15);
+         elsif (state = MULT) then
+            rotated_real <= shift_right(real_product, 15);
             rotated_imag <= shift_right(imag_product, 15);
-         END IF;
-      END IF;
+         end if;
+      end if;
 
-   END PROCESS butterfly_reg_proc;
+   end process butterfly_reg_proc;
 
-   --------------------------------------------------------
-   -- 대역 누적 : bin 1..6 / 7..12 / 13..20 / 21..31
-   --------------------------------------------------------
-   band_sum_proc : PROCESS (clk) IS
+   -- 대역 누적 : 마지막 butterfly에 합을 비우고, FACC마다 bin 하나의 |Re| + |Im| (18비트)를 더한다.
+   band_sum_proc : process (clk) is
 
-      VARIABLE real_value, imag_value : signed(16 DOWNTO 0);
-      VARIABLE magnitude              : unsigned(17 DOWNTO 0);
-      VARIABLE band                   : natural RANGE 0 TO 3;
+      variable real_value : signed(16 downto 0);
+      variable imag_value : signed(16 downto 0);
+      variable magnitude  : unsigned(17 downto 0);
+      variable band       : natural range 0 to 3;
 
-   BEGIN
+   begin
 
-      IF rising_edge(clk) THEN
-         IF (rst = '1') THEN
-            frequency_bin    <= to_unsigned(1, 6);
-            band_sums <= (OTHERS => (OTHERS => '0'));
-         ELSIF state = WRITE_STATE AND last_pair AND last_group AND last_stage THEN
-            frequency_bin    <= to_unsigned(1, 6);
-            band_sums <= (OTHERS => (OTHERS => '0'));
-         ELSIF (state = FACC) THEN
+      if rising_edge(clk) then
+         if (rst = '1') then
+            frequency_bin <= to_unsigned(1, 6);
+            band_sums     <= (others => (others => '0'));
+         elsif (state = WRITE_STATE and last_pair and last_group and last_stage) then
+            frequency_bin <= to_unsigned(1, 6);
+            band_sums     <= (others => (others => '0'));
+         elsif (state = FACC) then
             real_value := resize(fft_real(to_integer(frequency_bin)), 17);
             imag_value := resize(fft_imag(to_integer(frequency_bin)), 17);
             magnitude  := resize(unsigned(abs(real_value)), 18) + resize(unsigned(abs(imag_value)), 18);
-            IF (frequency_bin <= 6) THEN
+            if (frequency_bin <= 6) then
                band := 0;
-            ELSIF (frequency_bin <= 12) THEN
+            elsif (frequency_bin <= 12) then
                band := 1;
-            ELSIF (frequency_bin <= 20) THEN
+            elsif (frequency_bin <= 20) then
                band := 2;
-            ELSE
+            else
                band := 3;
-            END IF;
+            end if;
             band_sums(band) <= band_sums(band) + resize(magnitude, 32);
-            IF (frequency_bin /= 31) THEN
+            if (frequency_bin /= 31) then
                frequency_bin <= frequency_bin + 1;
-            END IF;
-         END IF;
-      END IF;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS band_sum_proc;
+   end process band_sum_proc;
 
-   feature_out_proc : PROCESS (clk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 출력 처리
+   ---------------------------------------------------------
+   -- start를 받은 에지에 busy. FINISH에 특징 네 바이트를 내고 done을 한 클럭 낸다 (done 기본 '0').
+   feature_out_proc : process (clk) is
+   begin
 
-      IF rising_edge(clk) THEN
+      if rising_edge(clk) then
          done <= '0';
-         IF (rst = '1') THEN
+         if (rst = '1') then
             busy     <= '0';
-            features <= (OTHERS => '0');
-         ELSE
+            features <= (others => '0');
+         else
 
-            CASE state IS
+            case state is
 
-               WHEN IDLE =>
+               when IDLE =>
 
-                  IF (start = '1') THEN
+                  if (start = '1') then
                      busy <= '1';
-                  END IF;
+                  end if;
 
-               WHEN FINISH =>
+               when FINISH =>
 
-                  features(7 DOWNTO 0) <= feature_q(band_sums(0));
-                  features(15 DOWNTO 8) <= feature_q(band_sums(1));
-                  features(23 DOWNTO 16) <= feature_q(band_sums(2));
-                  features(31 DOWNTO 24) <= feature_q(band_sums(3));
-                  busy     <= '0';
-                  done     <= '1';
+                  features(7 downto 0)   <= feature_q(band_sums(0));
+                  features(15 downto 8)  <= feature_q(band_sums(1));
+                  features(23 downto 16) <= feature_q(band_sums(2));
+                  features(31 downto 24) <= feature_q(band_sums(3));
+                  busy                   <= '0';
+                  done                   <= '1';
 
-               WHEN LREQ | LWAIT | LSTORE | READ_STATE | MULT | WRITE_STATE | FACC =>
+               when LREQ | LWAIT | LSTORE | READ_STATE | MULT | WRITE_STATE | FACC =>
 
-                  NULL;
+                  null;
 
-               WHEN OTHERS =>
+               when others =>
 
                   busy <= '0';
 
-            END CASE;
+            end case;
 
-         END IF;
-      END IF;
+         end if;
+      end if;
 
-   END PROCESS feature_out_proc;
+   end process feature_out_proc;
 
-END ARCHITECTURE rtl;
+end architecture rtl;

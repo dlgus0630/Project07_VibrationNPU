@@ -1,50 +1,77 @@
 ------------------------------------------------------------
 -- mac_pe 모듈 단독 TB
--- DUT  : mac_pe_rtl.vhd
--- 근거 : DESIGN.md INT8 입력/weight, INT32 누산 계약
--- TC1 reset, TC2 clear 우선, TC3 signed 곱셈, TC4 hold
--- TC5 32비트 누산 wrap. 기대값은 기존 RTL 폭 규칙을 따른다.
+------------------------------------------------------------
+-- 목적 : MAC PE의 우선순위 (rst → clear → enable → 유지), signed 곱, INT32 wrap을 확인한다.
+-- DUT  : fourier/vhdl/mac_pe_rtl.vhd
+-- 근거 : DESIGN.md 수치 형식 (weight signed INT8, accumulator/bias signed INT32)
+-- 관련 : tb_mac (같은 DUT, signed INT8 65,536쌍 전수), tb_mac_pe_equivalence (SV · Verilog 참조 · VHDL 비교)
+-- 확인 : TC 5개, assert 5개 (TCn-m 하나가 assert 하나)
+--        TC1  리셋에서 누산기 0                         assert 1개
+--        TC2  clear와 enable이 같이 '1'이면 clear 우선   assert 1개
+--        TC3  signed 곱 누산 (-128 × 127)               assert 1개
+--        TC4  enable = '0'이면 유지                      assert 1개
+--        TC5  INT32 최댓값 + 1 → 최솟값 (wrap)           assert 1개
+-- 판정 : 각 assert는 severity failure로 처음 실패에서 끝낸다.
+--        끝까지 오면 "TEST PASS tb_mac_pe_vhdl: …"를 출력하고 stop으로 끝낸다.
 ------------------------------------------------------------
 
-LIBRARY ieee;
-   USE ieee.std_logic_1164.ALL;
-   USE ieee.numeric_std.ALL;
-   USE std.env.ALL;
+library ieee;
+   use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
+   use std.env.all;
 
-LIBRARY xil_defaultlib;
+library xil_defaultlib;
 
-ENTITY tb_mac_pe_vhdl IS
-END ENTITY tb_mac_pe_vhdl;
+entity tb_mac_pe_vhdl is
+end entity tb_mac_pe_vhdl;
 
-ARCHITECTURE sim OF tb_mac_pe_vhdl IS
+architecture sim of tb_mac_pe_vhdl is
 
-   CONSTANT CLK_PERIOD          : time                          := 10 ns;
-   SIGNAL   clk                 : std_logic                     := '0';
-   SIGNAL   rst                 : std_logic                     := '1';
-   SIGNAL   clear,       enable : std_logic                     := '0';
-   SIGNAL   input_value, weight : std_logic_vector(7 DOWNTO 0)  := (OTHERS => '0');
-   SIGNAL   bias                : std_logic_vector(31 DOWNTO 0) := (OTHERS => '0');
-   SIGNAL   accumulator         : std_logic_vector(31 DOWNTO 0);
+   ---------------------------------------------------------
+   -- 시간 상수
+   ---------------------------------------------------------
+   constant CLK_PERIOD : time := 10 ns;   -- 클럭 주기 (100 MHz)
 
-   COMPONENT mac_pe IS
-      PORT (
-         clk    : IN    std_logic;
-         rst    : IN    std_logic;
-         clear  : IN    std_logic;
-         enable : IN    std_logic;
-         x      : IN    std_logic_vector(7 DOWNTO 0);
-         weight : IN    std_logic_vector(7 DOWNTO 0);
-         bias   : IN    std_logic_vector(31 DOWNTO 0);
-         acc    : OUT   std_logic_vector(31 DOWNTO 0)
+   ---------------------------------------------------------
+   -- DUT 연결 신호
+   ---------------------------------------------------------
+   -- 넣는 선 (TB → DUT 입력)
+   signal clk         : std_logic                     := '0';
+   signal rst         : std_logic                     := '1';               -- 동기 리셋 ('1' = 리셋)
+   signal clear       : std_logic                     := '0';               -- 누산기 ← bias
+   signal enable      : std_logic                     := '0';               -- 누산기 += x × weight
+   signal input_value : std_logic_vector(7 downto 0)  := (others => '0');   -- x (signed INT8)
+   signal weight      : std_logic_vector(7 downto 0)  := (others => '0');   -- signed INT8
+   signal bias        : std_logic_vector(31 downto 0) := (others => '0');   -- signed INT32
+
+   -- 읽는 선 (DUT 출력 → TB), 값은 DUT가 정함
+   signal accumulator : std_logic_vector(31 downto 0);                      -- acc (signed INT32)
+
+   ---------------------------------------------------------
+   -- DUT 선언 : xil_defaultlib.mac_pe(rtl)에 연결한다.
+   ---------------------------------------------------------
+   component mac_pe is
+      port (
+         clk    : in  std_logic;
+         rst    : in  std_logic;
+         clear  : in  std_logic;
+         enable : in  std_logic;
+         x      : in  std_logic_vector(7 downto 0);
+         weight : in  std_logic_vector(7 downto 0);
+         bias   : in  std_logic_vector(31 downto 0);
+         acc    : out std_logic_vector(31 downto 0)
       );
-   END COMPONENT mac_pe;
+   end component mac_pe;
 
-    FOR ALL : mac_pe USE ENTITY xil_defaultlib.mac_pe(rtl);
+   for all : mac_pe use entity xil_defaultlib.mac_pe(rtl);
 
-BEGIN
+begin
 
-   U_DUT : COMPONENT mac_pe
-      PORT MAP (
+   ---------------------------------------------------------
+   -- DUT 인스턴스 (왼쪽 = 포트, 오른쪽 = TB 신호)
+   ---------------------------------------------------------
+   U_DUT : component mac_pe
+      port map (
          clk    => clk,
          rst    => rst,
          clear  => clear,
@@ -55,61 +82,94 @@ BEGIN
          acc    => accumulator
       );
 
-   clock_gen_proc : PROCESS IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 클럭 생성 : 0 ns에 '0', CLK_PERIOD / 2 뒤 '1'을 주기마다 반복한다 (첫 상승 에지 5 ns).
+   ---------------------------------------------------------
+   clock_gen_proc : process is
+   begin
 
-      clk <= '0', '1' AFTER CLK_PERIOD / 2;
-      WAIT FOR CLK_PERIOD;
+      clk <= '0', '1' after CLK_PERIOD / 2;
+      wait for CLK_PERIOD;
 
-   END PROCESS clock_gen_proc;
+   end process clock_gen_proc;
 
-   stim_proc : PROCESS IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 시험 순서
+   -- 입력은 하강 에지에서 바꾸고, 다음 상승 에지의 결과를 그다음 하강 에지에서 읽는다. [ ]는 읽는 시점이다.
+   ---------------------------------------------------------
+   stim_proc : process is
+   begin
 
-      WAIT UNTIL falling_edge(clk);
-      ASSERT signed(accumulator) = 0
-         REPORT "TC1 FAIL: reset"
-         SEVERITY FAILURE;
+      ------------------------------------------------------
+      -- TC1 : 리셋
+      ------------------------------------------------------
+      -- TC1-1 : rst = '1' → accumulator = 0 [하강 에지 1, 상승 에지 1의 리셋 결과]
+      wait until falling_edge(clk);
+      assert signed(accumulator) = 0
+         report "TC1 FAIL: reset"
+         severity failure;
       rst <= '0';
 
+      ------------------------------------------------------
+      -- TC2 : clear 우선
+      ------------------------------------------------------
+      -- TC2-1 : clear = '1', enable = '1', bias = 123,456 → accumulator = 123,456 [하강 에지 2]
+      --         곱(-128 × 127)을 더하지 않고 bias를 넣어야 한다.
       clear       <= '1';
       enable      <= '1';
       bias        <= std_logic_vector(to_signed(123456, 32));
       input_value <= std_logic_vector(to_signed(-128, 8));
       weight      <= std_logic_vector(to_signed(127, 8));
-      WAIT UNTIL falling_edge(clk);
-      ASSERT signed(accumulator) = 123456
-         REPORT "TC2 FAIL: clear priority"
-         SEVERITY FAILURE;
+      wait until falling_edge(clk);
+      assert signed(accumulator) = 123456
+         report "TC2 FAIL: clear priority"
+         severity failure;
 
-      clear  <= '0';
-      WAIT UNTIL falling_edge(clk);
-      ASSERT signed(accumulator) = 107200
-         REPORT "TC3 FAIL: signed product"
-         SEVERITY FAILURE;
+      ------------------------------------------------------
+      -- TC3 : signed 곱 누산
+      ------------------------------------------------------
+      -- TC3-1 : clear = '0', enable = '1' → accumulator = 123,456 + (-128 × 127) = 107,200 [하강 에지 3]
+      clear <= '0';
+      wait until falling_edge(clk);
+      assert signed(accumulator) = 107200
+         report "TC3 FAIL: signed product"
+         severity failure;
+
+      ------------------------------------------------------
+      -- TC4 : 유지
+      ------------------------------------------------------
+      -- TC4-1 : enable = '0' → accumulator = 107,200 유지 [하강 에지 4]
       enable <= '0';
-      WAIT UNTIL falling_edge(clk);
-      ASSERT signed(accumulator) = 107200
-         REPORT "TC4 FAIL: hold"
-         SEVERITY FAILURE;
+      wait until falling_edge(clk);
+      assert signed(accumulator) = 107200
+         report "TC4 FAIL: hold"
+         severity failure;
 
+      ------------------------------------------------------
+      -- TC5 : INT32 wrap
+      ------------------------------------------------------
+      -- TC5-1 : clear로 0x7FFFFFFF를 넣고 [하강 에지 5], 1 × 1을 한 번 누산
+      --         → accumulator = 0x80000000 [하강 에지 6]. 포화하지 않고 wrap해야 한다.
       clear       <= '1';
       bias        <= x"7FFFFFFF";
-      WAIT UNTIL falling_edge(clk);
+      wait until falling_edge(clk);
       clear       <= '0';
       enable      <= '1';
       input_value <= x"01";
       weight      <= x"01";
-      WAIT UNTIL falling_edge(clk);
-      ASSERT accumulator = x"80000000"
-         REPORT "TC5 FAIL: INT32 wrap"
-         SEVERITY FAILURE;
+      wait until falling_edge(clk);
+      assert accumulator = x"80000000"
+         report "TC5 FAIL: INT32 wrap"
+         severity failure;
 
-      REPORT "TEST PASS tb_mac_pe_vhdl: reset, clear priority, signed MAC, hold, wrap"
-         SEVERITY NOTE;
+      ------------------------------------------------------
+      -- 시험 종료
+      ------------------------------------------------------
+      report "TEST PASS tb_mac_pe_vhdl: reset, clear priority, signed MAC, hold, wrap"
+         severity note;
       stop;
-      WAIT;
+      wait;
 
-   END PROCESS stim_proc;
+   end process stim_proc;
 
-END ARCHITECTURE sim;
+end architecture sim;

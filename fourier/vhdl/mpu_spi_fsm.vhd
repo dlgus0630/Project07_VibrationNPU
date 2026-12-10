@@ -1,171 +1,201 @@
 ------------------------------------------------------------
--- 센서 SPI Mode-0 : 주소+데이터 16비트 또는 주소+데이터 24비트
--- 분주, 전송 제어, 수신 shift, 완료 결과를 별도 프로세스로 둔다.
--- read_two는 연속된 두 바이트를 CS 유지 상태에서 읽는다.
+-- mpu_reg_spi : 센서 레지스터 SPI 마스터 (Mode 0)
+------------------------------------------------------------
+-- 영역 : 입출력 (fourier/vhdl)
+-- 프레임 : MSB 먼저, CS 한 번에 N비트. N = 16 : rd, addr(6:0), wdata(7:0).
+--          read_two = '1'이면 N = 24 : rd, addr(6:0), 0 16개 (연속 두 바이트를 CS를 유지한 채 읽는다).
+-- Mode 0 : SCLK 쉬는 값 '0'. MISO는 SCLK를 '1'로 바꾸는 clk 에지에 받고, MOSI는 SCLK를 '0'으로 바꾸는 에지에 바꾼다.
+-- 분주 : SCLK 반주기 HALF_DIV = max(1, ⌈CLK_HZ / (2 × SPI_HZ)⌉)클럭. SCLK = CLK_HZ / (2 × HALF_DIV) ≤ SPI_HZ.
+--        기본 125 MHz / 1 MHz : HALF_DIV 63, SCLK ≈ 0.992 MHz.
+-- 지연 : start를 받은 에지 A → 에지 A에 busy = '1', cs_n = '0', mosi = 첫 비트.
+--        k번째 SCLK 상승은 에지 A + (2k - 1) × HALF_DIV, 하강은 A + 2k × HALF_DIV.
+--        에지 A + 2 × N × HALF_DIV에 done = '1' (한 클럭), busy = '0', cs_n = '1', rdata·rdata16 갱신.
+--        busy 동안의 start는 무시한다.
+-- 클럭 : clk 하나. miso는 이 모듈 밖에서 clk 도메인으로 동기화해 넣는다 (axi_vibration_struct의 U_MISO_SYNC).
+-- 사용 : axi_vibration_struct의 U_SPI (CLK_HZ만 넘기므로 SPI_HZ는 기본값 1 MHz. 100 MHz에서 HALF_DIV 50)
+-- 기준 : SystemVerilog판 fourier/rtl/io/mpu_reg_spi.sv, Verilog 참조와 출력이 클럭 단위로 같다
+--        (tb_mpu_reg_spi_equivalence). VHDL판 시험은 tb_spi.
+-- 구성 : generic·port → 함수·상수·신호 → 조합 논리(반주기 이벤트) → 분주 카운터 → 전송 제어 → 수신
 ------------------------------------------------------------
 
-LIBRARY ieee;
-   USE ieee.std_logic_1164.ALL;
-   USE ieee.numeric_std.ALL;
+library ieee;
+   use ieee.std_logic_1164.all;
+   use ieee.numeric_std.all;
 
-ENTITY mpu_reg_spi IS
-   GENERIC (
-      CLK_HZ : integer := 125000000;
-      SPI_HZ : integer := 1000000
+entity mpu_reg_spi is
+   generic (
+      CLK_HZ : integer := 125000000;   -- clk 주파수 (Hz)
+      SPI_HZ : integer := 1000000      -- 목표 SCLK 주파수 (Hz, 실제 값은 이하)
    );
-   PORT (
-      clk      : IN    std_logic;
-      rst      : IN    std_logic;
-      start    : IN    std_logic;
-      rd       : IN    std_logic;
-      read_two : IN    std_logic;
-      addr     : IN    std_logic_vector(6 DOWNTO 0);
-      wdata    : IN    std_logic_vector(7 DOWNTO 0);
-      rdata    : OUT   std_logic_vector(7 DOWNTO 0);
-      rdata16  : OUT   std_logic_vector(15 DOWNTO 0);
-      busy     : OUT   std_logic;
-      done     : OUT   std_logic;
-      sclk     : OUT   std_logic;
-      mosi     : OUT   std_logic;
-      miso     : IN    std_logic;
-      cs_n     : OUT   std_logic
+   port (
+      clk      : in  std_logic;
+      rst      : in  std_logic;                       -- 동기 리셋 ('1' = 리셋, 전송 중이면 중단)
+      start    : in  std_logic;                       -- 전송 시작 (busy = '0'일 때만 받음)
+      rd       : in  std_logic;                       -- 첫 비트 ('1' 읽기)
+      read_two : in  std_logic;                       -- '1'이면 24비트 프레임 (두 바이트 읽기)
+      addr     : in  std_logic_vector(6 downto 0);    -- 레지스터 주소
+      wdata    : in  std_logic_vector(7 downto 0);    -- 쓰기 데이터 (16비트 프레임)
+      rdata    : out std_logic_vector(7 downto 0);    -- 마지막 8비트 수신 값 (done 에지에 갱신)
+      rdata16  : out std_logic_vector(15 downto 0);   -- 마지막 16비트 수신 값 (24비트 프레임의 done 에지에 갱신)
+      busy     : out std_logic;
+      done     : out std_logic;                       -- 전송 끝 (한 클럭 '1')
+      sclk     : out std_logic;
+      mosi     : out std_logic;
+      miso     : in  std_logic;                       -- clk 도메인 값
+      cs_n     : out std_logic                        -- 칩 선택 ('0' = 선택)
    );
-END ENTITY mpu_reg_spi;
+end entity mpu_reg_spi;
 
-ARCHITECTURE rtl OF mpu_reg_spi IS
+architecture rtl of mpu_reg_spi is
 
-   FUNCTION maximum (
-      a,
+   function maximum (
+      a : integer;
       b : integer
-   ) RETURN integer IS
-   BEGIN
+   ) return integer is
+   begin
 
-      IF (a > b) THEN
-         RETURN a;
-      ELSE
-         RETURN b;
-      END IF;
+      if (a > b) then
+         return a;
+      else
+         return b;
+      end if;
 
-   END FUNCTION maximum;
+   end function maximum;
 
-   CONSTANT HALF_DIV : integer := maximum(1, (CLK_HZ + SPI_HZ * 2 - 1) / (SPI_HZ * 2));
-   SIGNAL divcnt : unsigned(31 DOWNTO 0);
-   SIGNAL bitcnt : unsigned(4 DOWNTO 0);
-   SIGNAL tx, rx : std_logic_vector(23 DOWNTO 0);
-   SIGNAL transaction_24 : std_logic;
-   SIGNAL start_accepted : std_logic;
-   SIGNAL clock_tick : std_logic;
-   SIGNAL sample_edge : std_logic;
-   SIGNAL transfer_complete : std_logic;
+   -- SCLK 반주기 클럭 수 (올림 나눗셈, 최소 1)
+   constant HALF_DIV : integer := maximum(1, (CLK_HZ + SPI_HZ * 2 - 1) / (SPI_HZ * 2));
 
-BEGIN
+   signal divcnt            : unsigned(31 downto 0);           -- 반주기 안 클럭 순번 (0 ~ HALF_DIV - 1)
+   signal bitcnt            : unsigned(4 downto 0);            -- 남은 비트 수 - 1 (N - 1 → 0)
+   signal tx                : std_logic_vector(23 downto 0);   -- 보낼 프레임 (16비트 프레임은 하위 16비트)
+   signal rx                : std_logic_vector(23 downto 0);   -- 받은 비트 (먼저 받은 비트가 위로 밀린다)
+   signal transaction_24    : std_logic;                       -- 이번 프레임이 24비트
 
-   -- 16비트/24비트 전송의 각 반주기 이벤트
-   start_accepted    <= '1' WHEN start = '1' AND busy = '0' ELSE
+   -- 반주기 이벤트 (조합)
+   signal start_accepted    : std_logic;                       -- start를 받는 클럭
+   signal clock_tick        : std_logic;                       -- 반주기 끝 : 이 에지에 SCLK가 바뀐다
+   signal sample_edge       : std_logic;                       -- SCLK가 '1'이 되는 에지 : MISO를 받는다
+   signal transfer_complete : std_logic;                       -- 마지막 하강 에지
+
+begin
+
+   ---------------------------------------------------------
+   -- 조합 논리 : 반주기 이벤트
+   ---------------------------------------------------------
+   start_accepted    <= '1' when start = '1' and busy = '0' else
                         '0';
-   clock_tick        <= '1' WHEN busy = '1' AND divcnt = HALF_DIV - 1 ELSE
+   clock_tick        <= '1' when busy = '1' and divcnt = HALF_DIV - 1 else
                         '0';
-   sample_edge       <= clock_tick AND NOT sclk;
-   transfer_complete <= '1' WHEN clock_tick = '1' AND sclk = '1' AND bitcnt = 0 ELSE
+   sample_edge       <= clock_tick and not sclk;
+   transfer_complete <= '1' when clock_tick = '1' and sclk = '1' and bitcnt = 0 else
                         '0';
 
-   -- 한 반주기마다 clock_tick을 발생시키는 분주 카운터.
-   spi_divider_proc : PROCESS (clk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 분주 카운터 (순차)
+   ---------------------------------------------------------
+   -- 우선순위 : rst·start 받음(0으로) → busy 동안 0 ~ HALF_DIV - 1 반복
+   spi_divider_proc : process (clk) is
+   begin
 
-      IF rising_edge(clk) THEN
-         IF (rst = '1' OR start_accepted = '1') THEN
-            divcnt <= (OTHERS => '0');
-         ELSIF (busy = '1') THEN
-            IF (divcnt = HALF_DIV - 1) THEN
-               divcnt <= (OTHERS => '0');
-            ELSE
+      if rising_edge(clk) then
+         if (rst = '1' or start_accepted = '1') then
+            divcnt <= (others => '0');
+         elsif (busy = '1') then
+            if (divcnt = HALF_DIV - 1) then
+               divcnt <= (others => '0');
+            else
                divcnt <= divcnt + 1;
-            END IF;
-         END IF;
-      END IF;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS spi_divider_proc;
+   end process spi_divider_proc;
 
-   --------------------------------------------------------
-   -- Mode-0 전송 제어 : 상승 에지에서 수신, 하강 에지에서 MOSI 변경
-   --------------------------------------------------------
-   transaction_proc : PROCESS (clk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 전송 제어 (순차)
+   ---------------------------------------------------------
+   -- 우선순위 : rst → start 받음(CS 내림, 첫 비트) → 반주기 끝(SCLK 뒤집기)
+   -- SCLK 하강 에지마다 다음 비트를 MOSI에 낸다. 마지막 비트의 하강 에지에 CS를 올리고 done.
+   -- done은 기본 '0'이다 (마지막 대입이 이김).
+   transaction_proc : process (clk) is
+   begin
 
-      IF rising_edge(clk) THEN
+      if rising_edge(clk) then
          done <= '0';
-         IF (rst = '1') THEN
+         if (rst = '1') then
             busy           <= '0';
             sclk           <= '0';
             mosi           <= '0';
             cs_n           <= '1';
-            bitcnt         <= (OTHERS => '0');
-            tx             <= (OTHERS => '0');
+            bitcnt         <= (others => '0');
+            tx             <= (others => '0');
             transaction_24 <= '0';
-         ELSIF (start_accepted = '1') THEN
+         elsif (start_accepted = '1') then
             busy <= '1';
             cs_n <= '0';
             sclk <= '0';
             mosi <= rd;
-            IF (read_two = '1') THEN
+            if (read_two = '1') then
                transaction_24 <= '1';
                bitcnt         <= to_unsigned(23, 5);
                tx             <= rd & addr & x"0000";
-            ELSE
+            else
                transaction_24 <= '0';
                bitcnt         <= to_unsigned(15, 5);
                tx             <= x"00" & rd & addr & wdata;
-            END IF;
-         ELSIF (clock_tick = '1') THEN
-            IF (sclk = '0') THEN
+            end if;
+         elsif (clock_tick = '1') then
+            if (sclk = '0') then
                sclk <= '1';
-            ELSE
+            else
                sclk <= '0';
-               IF (bitcnt = 0) THEN
+               if (bitcnt = 0) then
                   busy <= '0';
                   cs_n <= '1';
                   done <= '1';
-               ELSE
+               else
                   bitcnt <= bitcnt - 1;
                   mosi   <= tx(to_integer(bitcnt) - 1);
-               END IF;
-            END IF;
-         END IF;
-      END IF;
+               end if;
+            end if;
+         end if;
+      end if;
 
-   END PROCESS transaction_proc;
+   end process transaction_proc;
 
-   -- SCLK 상승 에지에 해당하는 클럭에서 MISO를 저장한다.
-   receive_shift_proc : PROCESS (clk) IS
-   BEGIN
+   ---------------------------------------------------------
+   -- 수신 (순차)
+   ---------------------------------------------------------
+   -- SCLK가 '1'이 되는 에지에 MISO를 밀어 넣는다. start를 받으면 비운다.
+   receive_shift_proc : process (clk) is
+   begin
 
-      IF rising_edge(clk) THEN
-         IF (rst = '1' OR start_accepted = '1') THEN
-            rx <= (OTHERS => '0');
-         ELSIF (sample_edge = '1') THEN
-            rx <= rx(22 DOWNTO 0) & miso;
-         END IF;
-      END IF;
+      if rising_edge(clk) then
+         if (rst = '1' or start_accepted = '1') then
+            rx <= (others => '0');
+         elsif (sample_edge = '1') then
+            rx <= rx(22 downto 0) & miso;
+         end if;
+      end if;
 
-   END PROCESS receive_shift_proc;
+   end process receive_shift_proc;
 
-   -- 마지막 하강 에지에서 완성된 수신값을 출력에 보관한다.
-   receive_result_proc : PROCESS (clk) IS
-   BEGIN
+   -- 마지막 하강 에지에 받은 값을 출력에 둔다. rdata16은 24비트 프레임일 때만 바뀐다.
+   receive_result_proc : process (clk) is
+   begin
 
-      IF rising_edge(clk) THEN
-         IF (rst = '1') THEN
-            rdata   <= (OTHERS => '0');
-            rdata16 <= (OTHERS => '0');
-         ELSIF (transfer_complete = '1') THEN
-            rdata <= rx(7 DOWNTO 0);
-            IF (transaction_24 = '1') THEN
-               rdata16 <= rx(15 DOWNTO 0);
-            END IF;
-         END IF;
-      END IF;
+      if rising_edge(clk) then
+         if (rst = '1') then
+            rdata   <= (others => '0');
+            rdata16 <= (others => '0');
+         elsif (transfer_complete = '1') then
+            rdata <= rx(7 downto 0);
+            if (transaction_24 = '1') then
+               rdata16 <= rx(15 downto 0);
+            end if;
+         end if;
+      end if;
 
-   END PROCESS receive_result_proc;
+   end process receive_result_proc;
 
-END ARCHITECTURE rtl;
+end architecture rtl;
