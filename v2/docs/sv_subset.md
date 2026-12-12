@@ -1,0 +1,187 @@
+# v2 코어 RTL의 SystemVerilog 사용 범위
+
+상태 : 승인 (2026-12-13). 0-1 SV 도구 호환 매트릭스의 14개 행(R01 ~ R14, 사례 17개)을 모두 시험한 결과다.
+
+## 1. 기준
+
+- 시험 방법, 열의 통과 기준, 결정은 `v2/flow/sv_matrix/README.md`에 있다(A·B·C는 7절, B 확장·D·E는 8절).
+- 판정 열 : xsim, viv_syn, vl_lint, vl_sim, ys_slang, sv2v_ys. ys_sv는 참고 열이다(결정 C).
+- 판정은 아래 도구 버전에만 해당한다. 버전이 바뀌면 매트릭스를 다시 돌린다.
+
+| 도구 | 버전 |
+|---|---|
+| Vivado (xsim, synth_design) | 2024.2 |
+| Verilator | 5.055 |
+| Yosys | 0.71+234 |
+| slang 플러그인 | slang 12.1.0+42710c788 |
+| sv2v | 0.0.13 |
+| SymbiYosys | v0.71-7 |
+
+## 2. 행별 판정
+
+최종 전체 실행 : `build/sv_matrix/run_sufasc62` (2026-12-13, 17개 사례). 칸 상태는 그 직전 전체 실행 `run_b3erc8pi`와 같다.
+
+칸 기호 : ○ 그대로 통과, △ 통과했지만 경고나 우회가 필요함, × 거부했거나 결과가 틀림, — 해당 없음 (README 4절).
+
+| 행 | 문법 | xsim | viv_syn | vl_lint | vl_sim | ys_slang | sv2v_ys | ys_sv (참고) | 판정 |
+|---|---|---|---|---|---|---|---|---|---|
+| R01 | `logic`, `always_ff`, `always_comb`, 이름 붙인 블록 | ○ | ○ | ○ | ○ | ○ | ○ | ○ | 사용 |
+| R02 | `package`, 모듈 머리 `import`, `localparam`, `typedef` (스칼라) | ○ | ○ | ○ | ○ | ○ | ○ | × | 사용 |
+| R03 | `typedef enum` 상태 기계 | ○ | ○ | ○ | ○ | ○ | ○ | × | 사용 |
+| R04a | `typedef struct packed`, 안쪽 모듈 사이 포트 | ○ | ○ | ○ | ○ | ○ | ○ | × | 사용 |
+| R04b | `typedef struct packed`, 최상위 포트 | ○ | △ | ○ | ○ | ○ | ○ | × | 최상위 포트에는 쓰지 않음 (결정 B) |
+| R05a | 다차원 packed `logic [3:0][7:0]`, 안쪽 모듈 사이 포트 | ○ | ○ | ○ | ○ | ○ | ○ | ○ | 사용 |
+| R05b | 다차원 packed `logic [3:0][7:0]`, 최상위 포트 | ○ | △ | ○ | ○ | ○ | ○ | ○ | 최상위 포트에는 쓰지 않음 (결정 B, 2026-12-13 확장) |
+| R06 | `generate` for·if, `$clog2`, `parameter int unsigned` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | 사용 |
+| R07 | `function automatic` (모듈 안, `return`) | ○ | ○ | ○ | ○ | ○ | ○ | × | 사용 |
+| R08 | `interface`, `modport` (안쪽 모듈 사이) | ○ | ○ | ○ | ○ | ○ | ○ | × | 금지 (결정 D) |
+| R09 | `unique case`, `priority case` | ○ | × | ○ | × | ○ | × | × | 금지 |
+| R10 | `'0`, `'1` 채움 / `'x` 대입 | ○ | ○ | ○ | ○ | ○ | ○ | ○ | `'0`·`'1` 사용, `'x` 대입 금지 (메모 참고) |
+| R14a | unpacked 배열 포트 (안쪽 모듈 사이) | ○ | ○ | ○ | ○ | ○ | ○ | × | 금지 (결정 E) |
+| R14b | unpacked 배열 포트 (최상위) | ○ | △ | ○ | ○ | × | × | × | 금지 |
+| R11 | 즉시 `assert`와 `$past` (`` `ifdef FORMAL`` 안) | ○ | ○ | ○ | ○ | ○ | ○ | ○ | 형식 검증 전용 (2026-12-13 확인) |
+| R12 | 동시 assertion `property … \|-> ##n` | ○ | ○ | ○ | ○ | ○ | ○ | ○ | 쓰지 않음, 즉시 `assert` + `$past`로 씀 (2026-12-13 확인). sby × |
+| R13 | `bind` (검사 모듈을 설계 밖에서 붙임) | ○ | ○ | ○ | ○ | ○ | ○ | ○ | 형식 검증 전용. sby ○ |
+
+### R01 메모
+
+- 실행 : `build/sv_matrix/run__o8uh819` (2026-12-12). TB `tb_r01_counter` TC1~TC6이 모든 열에서 같은 `TEST PASS` 줄을 냈다.
+- 경고 : viv_syn의 `WARNING: [Synth 8-7080] Parallel synthesis criteria is not met` 한 줄. 문법과 무관한 합성 진행 안내라 ○로 본다.
+- 음성 사례(결정 A) : `cases/negative/r01_implicit_net.sv`의 선언하지 않은 net 두 곳을 vl_lint가 모두 `%Warning-IMPLICIT`로 잡았다(연속 대입 왼쪽 29행, 인스턴스 포트 연결 37행).
+- 거짓 PASS 대조 : 저장소 밖 사본에서 `at_max` 비교값을 15에서 14로 바꾸자 xsim과 Verilator 모두 TC4에서만 FAIL을 냈다.
+
+### R02 ~ R04 공통
+
+- 실행 : `build/sv_matrix/run_hjahoptm` (2026-12-13, R01 ~ R04b 전체 실행).
+- 경고 : 행마다 viv_syn의 `Synth 8-7080` 한 줄뿐이다(R01과 같은 안내). 나머지 열의 경고는 0이다.
+- ys_sv × : 모두 모듈 머리 `import`에서 `syntax error, unexpected TOK_IMPORT`로 멈췄다. 참고 열이라 판정에 쓰지 않는다(결정 C).
+
+### R02 메모
+
+- 패키지의 `localparam int unsigned DATA_W`, `typedef logic [DATA_W-1:0] data_t`, `localparam data_t LIMIT_VALUE`를 포트와 비교에 썼다. 비교 상수를 `data_t` 형으로 두어 vl_lint 폭 경고가 없었다.
+- 거짓 PASS 대조 : 비교값을 45에서 44로 바꾸자 TC2·TC3만 FAIL.
+
+### R03 메모
+
+- Vivado는 상태 레지스터를 FSM으로 인식해 one-hot으로 다시 인코딩했다(`Synth 8-802`, `Synth 8-3354`, 00·01·10 → 001·010·100). 그래도 넷리스트 시뮬레이션의 `state_code`는 TC1 ~ TC7에서 RTL과 같았다.
+- Yosys(ys_slang, sv2v_ys)는 상태 레지스터가 포트로 나가므로 인코딩을 바꾸지 않았다.
+- TB는 패키지를 import하지 않고 `state_code`를 비트 값으로 확인한다. 다시 인코딩한 넷리스트가 같은 값을 내는지 직접 보려는 것이다.
+- 거짓 PASS 대조 : ST_DONE에서 ST_IDLE로 돌아가지 않게 하자 TC6(그리고 TC7의 사전 확인)이 FAIL.
+
+### R04 메모
+
+- R04a : 최상위 포트는 `logic [11:0]`이고, 안쪽 모듈 `r04a_struct_stage` 사이를 구조체 포트로 이었다. Vivado funcsim 넷리스트의 최상위 포트가 `input [11:0]in_bits;`, `output [11:0]out_bits;`로 나와 같은 TB가 그대로 붙었다. 거짓 PASS 대조 : tag 반전을 빼자 TC2 ~ TC4만 FAIL.
+- R04b viv_syn △ : 합성은 오류 없이 끝났다. 넷리스트가 구조체 포트를 `\in_sample[data]`, `\in_sample[tag]`, `\in_sample[valid]`처럼 필드별 포트로 나눠, 같은 TB가 `VRFC 10-3180 cannot find port 'in_sample'`로 붙지 못했다. 변환 모듈을 끼우면 TC1 ~ TC5가 통과한다는 것은 2026-12-12 저장소 밖 확인이며, 매트릭스 실행기에는 넣지 않았다.
+- R04b의 `r04_struct_port.sv`에는 R10 문법 `'0`이 남아 있다. 실패 원인이 포트 분해라 판정에는 영향이 없고, R10 결과를 본 뒤 다시 본다.
+
+### R05 ~ R07 공통
+
+- 실행 : `build/sv_matrix/run_6_01cfl7` (2026-12-13, R01 ~ R07 전체 실행). 경고는 행마다 viv_syn의 `Synth 8-7080` 한 줄뿐이다.
+
+### R05 메모
+
+- R05b viv_syn △ : 합성은 오류 없이 끝났지만, Vivado funcsim 넷리스트가 `logic [3:0][7:0]` 최상위 포트를 바깥 차원마다 `\word_in[3]` ~ `\word_in[0]`의 8비트 포트 네 개로 나눴다. 그래서 같은 TB가 `VRFC 10-3180 cannot find port 'word_in'`으로 붙지 못했다. R04b의 구조체 포트와 같은 현상이다.
+- Yosys 세 열의 넷리스트는 `input [31:0] word_in;`처럼 1차원 벡터로 냈다.
+- 저장소 밖에서 넷리스트 앞에 변환 모듈을 끼우면 같은 TB로 TC1 ~ TC6이 통과했다. 회로는 맞고 포트 모양만 다르다.
+- 거짓 PASS 대조 : 바이트 하나를 잘못 옮기자 TC5만 FAIL.
+
+### R06 메모
+
+- 포트 폭에 `$clog2(DEPTH)`를 바로 썼다(`input logic [$clog2(DEPTH)-1:0] tap_sel`). 본문의 localparam은 그보다 앞에 있는 ANSI 포트 목록에서 쓸 수 없기 때문이다.
+- 넷리스트의 `tap_sel`은 모든 합성 열에서 `[2:0]`이었다($clog2(5) = 3). 저장소 밖에서 폭을 2비트로 줄이자 TC4(tap 4)만 FAIL이었다.
+- 기본 parameter가 적용된 증거 : 플립플롭 수가 Vivado 40개(Slice Registers), Yosys 40개(`$_SDFF_PP0_`)로 8비트 × 5단과 같다. 두 도구 모두 parameter 값을 로그에 따로 적지는 않았다.
+- generate 반복마다 다른 `always_ff`가 packed 배열 `stage_data`의 다른 단을 쓴다. 모든 도구가 경고 없이 받았지만, 이 형식은 도구가 `stage_data[stage]`를 정적 접두사로 따로 보는 데 기댄다.
+
+### R07 메모
+
+- 기존 승인 코드처럼 데이터 경로 함수를 모듈 안에 두었다(`fft64_features.sv`의 `saturate_half`와 같은 형식, `return` 사용).
+- ys_sv × : `return` 문을 받지 않았다(`syntax error, unexpected TOK_CONSTVAL`). 저장소 밖에서 함수 이름에 대입하는 형식은 통과했다. 승인 코드도 `return`을 쓰므로 결정 C(slang 앞단)의 근거가 하나 늘었다.
+- 거짓 PASS 대조 : 포화를 없애자 TC3·TC5만 FAIL이었고, 경계값 TC4(128 + 127 = 255)는 통과했다.
+
+### R05a, R08 ~ R10, R14 공통
+
+- 실행 : `build/sv_matrix/run_149wuaz_` (2026-12-13, 14행 전체 실행). 행별 단독 실행과 칸 상태·경고 수가 같았다.
+- 경고 : 행마다 viv_syn의 `Synth 8-7080` 한 줄이 있고, 그 밖의 경고는 R09에만 있다.
+
+### R05a 메모
+
+- 최상위는 `logic [31:0]` 포트이고 안쪽 `r05_packed_bytes`를 `logic [3:0][7:0]` 포트로 이었다. Vivado funcsim 최상위 포트가 `input [31:0]word_bits;`, `output [31:0]swapped_bits;`로 나왔다. R04a와 함께 "최상위만 1차원 벡터" 규칙의 근거다.
+- 거짓 PASS 대조 : 바이트 하나를 잘못 옮기자 TC5만 FAIL.
+
+### R08 메모
+
+- 판정 열은 모두 받았다. ys_sv만 `endinterface : r08_link_if`의 끝 이름표에서 멈췄다.
+- Vivado funcsim은 인터페이스를 `\link\.data`, `\link\.valid` 같은 이름의 넷과 하위 모듈 포트로 펼쳤다.
+- 도구 한계로 금지할 근거는 없다. 설계 방침으로 금지한다(결정 D) : 결정 B에 따라 최상위 포트로는 쓸 수 없고, 안쪽 연결은 구조체 포트(R04a)로 같은 일을 할 수 있으며, 넷리스트·ILA에서 이름이 `\link\.data`처럼 바뀐다. 등가성 검사(eqy)에서의 처리는 시험하지 않았다.
+- 거짓 PASS 대조 : 받는 쪽의 +1을 빼자 TC2·TC4만 FAIL.
+
+### R09 메모
+
+- 맞는 항목이 없는 sel 3에서 RTL(xsim)은 표준대로 앞의 기본값 8'h00을 남기고 `WARNING: ... none of the conditions were true for unique case`를 냈다.
+- 합성 결과는 도구마다 달랐다. Vivado는 unique를 parallel_case로, priority를 full_case로 처리했고(`Synth 8-294`, `Synth 8-293`), 넷리스트는 sel 3에서 8'h22를 냈다. ys_sv·sv2v_ys 넷리스트는 8'h11, ys_slang 넷리스트는 8'h00이었다.
+- Verilator는 `CASEINCOMPLETE` 경고로 빌드를 멈췄다(vl_sim ERROR). 저장소 밖에서 경고를 풀고 돌리면 실행 중 `unique case, but none matched` assertion으로 멈췄다.
+- 합성 전후 결과가 어긋나므로 금지한다. 필요한 경우는 `default`를 둔 보통 `case`로 쓴다.
+
+### R10 메모
+
+- `'0`·`'1` : 12비트 `mask_out`에서 `'1`이 모든 열에서 12'hFFF였다(1'b1 확장인 12'h001이 아님). R04b 파일의 `'0`도 이 결과로 문제가 없다.
+- `'x` : `case`의 `default`에 `'x`를 대입한 경로(sel 3)의 값을 판정 없이 기록했다. RTL xsim은 `xx`, Verilator는 `00`, Vivado 넷리스트는 `22`, Yosys 세 넷리스트는 `11`로 도구마다 달랐다. 시뮬레이션과 합성 결과가 어긋나므로 `'x` 대입은 금지한다.
+- 이 행의 칸 ○는 TC1 ~ TC5(`'0`·`'1`과 정상 경로)에 대한 것이고, TC6(`'x`)은 판정하지 않는다.
+
+### R14 메모
+
+- R14a : 최상위는 `logic [31:0]`이고 안쪽 모듈만 `input logic [7:0] values [4]`를 썼다. 판정 열은 모두 통과했고, Vivado는 안쪽 포트를 `input [31:0]value_bits;` 하나로 바꿨다. ys_sv는 unpacked 포트 선언에서 멈췄다.
+- R14b : 최상위에 unpacked 배열 포트를 두면 Vivado는 `\values[0]` ~ `\values[3]`로 나눴고, slang·sv2v 넷리스트는 `input [31:0] values;`로 바꿔 같은 TB가 `VRFC 10-395 cannot assign an unpacked type to a packed type`으로 붙지 못했다. Vivado 넷리스트는 저장소 밖에서 변환 모듈을 끼우면 TC1 ~ TC4가 통과했다(viv_syn △). slang·sv2v 넷리스트의 회로와 원소 순서는 확인하지 않아 ×로 둔다.
+- 안쪽 모듈 사이에서는 도구가 받지만, 같은 일을 packed 2차원 포트(R05a)로 할 수 있어 금지한다(결정 E).
+- 거짓 PASS 대조(R14a) : 합의 폭을 9비트로 줄이자 TC3만 FAIL.
+
+### R11 메모
+
+- 실행 : `build/sv_matrix/run_ifp3e2xz` (2026-12-13, R11 단독). 여덟 열이 모두 통과했다. 그 전 전체 실행 `run_694spl99`에서 기존 14행의 결과는 바뀌지 않았다.
+- sby 열 : 작업 두 개를 돌린다. 참 속성 작업은 `successful proof by k-induction`, `DONE (PASS, rc=0)`이었다. 거짓 속성 작업(`cases/negative/r11_false_property.sv`의 `assert (count != 4'd15)`)은 `DONE (FAIL, rc=2)`로 반례를 냈다. 앞단은 slang(`read_slang -D FORMAL`), 엔진은 `smtbmc yices`, 깊이 20이다.
+- 대조 시험(저장소 밖) : 15 다음에 15를 유지하게 바꾸자 참 속성 작업이 P2(`count == $past(count) + 4'd1`)에서 2단계 반례를 냈다.
+- `past_valid`는 `initial`로 시작값을 주고 `always @(posedge clk)`로 바꾼다. 처음 쓴 `always_ff`는 `initial`과 같은 변수를 써서 IEEE 1800 9.2.2.4를 어겼고, FORMAL을 정의하면 xelab이 `VRFC 10-3818` 오류를, Verilator가 `MULTIDRIVEN` 경고를 냈다. 고친 뒤 FORMAL을 정의한 Verilator `-Wall`과 xvlog·xelab이 경고 없이 끝났다.
+- 주석 줄을 낱말 "verilator"로 시작하면 Verilator가 지시 주석으로 읽어 `BADVLTPRAGMA` 오류를 낸다. `ifdef FORMAL` 안의 주석이라 FORMAL을 정의했을 때만 드러났다. Project07의 다른 SV·Verilog 파일에는 이런 줄이 없다.
+- P4(조합 속성)는 `past_valid` 뒤에만 본다. FORMAL을 정의한 xsim에서 시작 순간(0 ps) count·at_max가 X라 P4가 한 번 거짓 경보를 냈기 때문이다(R13 검사 모듈도 같음). `$isunknown`으로 감싸면 slang이 `unsupported system task`로 거부해서 `past_valid`를 썼다. 고친 뒤 FORMAL을 정의한 xsim의 경보는 0건이다.
+- 한계 : 거짓 속성의 반례는 0단계에서 나왔다. count에 시작값이 없어 증명기가 처음부터 15를 골랐기 때문이다. 증명이 헛돌지 않는다는 근거는 위 대조 시험의 P2 반례다.
+
+### R12 메모
+
+- sby × : slang이 `p1_req_to_ack : assert property (@(posedge clk) disable iff (rst) req |-> ##2 ack);`를 `encountered unsupported SVA feature`로 거부했다. Yosys 기본 앞단(`read -formal`)은 `syntax error, unexpected '@'`였다.
+- 저장소 밖에서 slang이 받는 범위를 나눠 보았다. `|->`, `|=>`가 들어간 형태(`##n` 유무, `disable iff` 유무)는 모두 거부했고, 함의 없는 `@(posedge clk) (식)`과 `@(posedge clk) disable iff (rst) (식)`은 받았다(받는지만 보았고 증명은 하지 않았다).
+- 같은 속성을 R11 방식으로 다시 쓰면 증명된다 : `$past(req, 2)`이면 `assert (ack)`, 리셋 조건은 `!$past(rst, 2) && !$past(rst) && !rst`. 참 사본 `DONE (PASS)`, 지연을 1로 잘못 쓴 사본은 3단계 반례 `DONE (FAIL)`이었다.
+- 시뮬레이터는 동시 assertion을 평가한다(FORMAL 정의, 저장소 밖). 지연을 `##1`로 틀리게 쓴 사본에서 xsim은 `ERROR: Assertion failed.`를 세 번 냈고, Verilator는 `Assertion failed in tb_r12_delay2.dut.p1_req_to_ack`로 멈췄다.
+- xsim은 assertion이 실패해도 TB가 값만 판정하므로 `TEST PASS` 줄을 찍었다. 형식 검증 구역을 시뮬레이션에서도 쓰려면 이런 실패를 판정에 넣는 방법을 따로 정해야 한다.
+- 거짓 PASS 대조 : ack 지연을 1클럭으로 바꾸자 TB는 TC2·TC3에서 4건 FAIL, R11 방식 사본의 sby는 3단계 반례를 냈다.
+
+### R13 메모
+
+- 설계 `r01_counter.sv`와 TB `tb_r01_counter.sv`를 바꾸지 않고, `cases/r13_counter_checker.sv`(R11의 P1 ~ P4)와 `cases/r13_bind.sv`(`bind r01_counter r13_counter_checker u_checker (…);`)를 붙였다. 두 파일은 내용 전체가 `` `ifdef FORMAL`` 안이다.
+- sby ○ : slang이 bind를 받아 검사 모듈의 assert 4개로 `successful proof by k-induction`이 되었다. 거짓 검사 모듈(`count != 4'd15`)은 반례를 냈다.
+- 시뮬레이터도 bind한 검사 모듈을 넣는다(FORMAL 정의, 저장소 밖) : P2를 틀리게 한 사본에서 xsim과 Verilator가 `u_checker`의 P2 위반을 냈다.
+- 거짓 PASS 대조 : 15 다음에 15를 유지하게 바꾸자 sby가 P2에서 2단계 반례를, TB가 TC5에서 FAIL을 냈다.
+
+## 3. 규칙
+
+| 규칙 | 근거 |
+|---|---|
+| `` `default_nettype``을 쓰지 않는다. 선언하지 않은 net은 vl_lint(`--lint-only -Wall`)의 `IMPLICIT` 경고로 잡는다 | 결정 A, R01 음성 사례 |
+| 따로 합성되는 블록(OOC 합성, IP, ASIC 매크로 경계)의 최상위 포트는 1차원 벡터 `logic [N-1:0]`만 쓴다. 구조체와 다차원 packed 배열은 안쪽 모듈 사이에서만 쓴다 | 결정 B (2026-12-13 확장), R04a ○, R04b △, R05a ○, R05b △ |
+| 포트에는 packed 형식만 쓴다. unpacked 배열 포트는 쓰지 않고 packed 2차원으로 대신한다 | 결정 E, R14a, R14b |
+| `interface`, `modport`를 쓰지 않는다. 안쪽 연결은 구조체 포트로 한다 | 결정 D, R08 |
+| 오픈소스·ASIC 앞단은 slang(`read_slang`)으로 읽고 sv2v를 예비로 둔다 | 결정 C, ys_sv가 R02 ~ R04의 모듈 머리 `import`, R07의 `return`, R08의 끝 이름표, R14의 unpacked 포트를 받지 않음 |
+| `unique case`, `priority case`를 쓰지 않는다. `default`를 둔 보통 `case`로 쓴다 | R09 |
+| `'0`, `'1` 채움은 쓴다. `'x`는 대입하지 않는다 | R10 |
+| 형식 검증 코드는 `` `ifdef FORMAL`` 안에만 둔다. 그 안에서만 `initial`(증명기 시작 상태)과, `initial`이 함께 쓰는 변수의 `always @(posedge clk)`를 쓴다 | R11 (2026-12-13 확인) |
+| 주석 줄을 낱말 "verilator"로 시작하지 않는다 | R11 |
+| 형식 검증 속성은 즉시 `assert`와 `$past(x, n)`, `past_valid`로 쓴다. 동시 assertion의 함의(`\|->`, `\|=>`, `##n`)는 쓰지 않는다 | R12 (2026-12-13 확인) |
+| 검사 모듈은 설계 파일 밖에 두고 `bind`로 붙일 수 있다 | R13 |
+
+## 4. 남은 점
+
+- 실행 폴더 `build/sv_matrix/run_*`는 Git 제외 폴더다. 최종 전체 실행의 요약을 절대 경로를 `<저장소>`로 바꿔 `v2/docs/evidence/sv_matrix_2026-12-13/`에 남긴다.
+- vl_lint를 린트 단계로 v2 실행기에 넣는 일은 0-1 결과가 승인된 뒤 정한다. 3절 규칙 가운데 린트나 grep으로 잡을 수 있는 것을 고르는 일도 그때 한다.
+- 형식 검증 구역을 시뮬레이션에서도 켜면(FORMAL 정의), xsim은 assertion이 실패해도 TB가 `TEST PASS`를 찍는다(R12 메모). v2 실행기에서 그런 실패를 판정에 넣는 방법을 정해야 한다. 지금 매트릭스의 xsim 열은 FORMAL을 정의하지 않는다.
+- vl_sim 열은 Verilator 빌드 경고를 오류로 다룬다(`-Wno-fatal` 없음). R09에서만 이 때문에 ERROR가 났고, 실행 중 assertion으로도 같은 결론(×)이었다.
+- 빠진 문법 후보(signed 연산, `casez`·`inside` 등)는 조사한 뒤 우선순위가 높은 것만 R15부터 같은 방법으로 시험한다.
+- 행마다 작은 시험 하나다. "이 쓰임새에서 통과했다"는 뜻이고 그 문법의 모든 쓰임새를 보장하지 않는다(README 6절).
