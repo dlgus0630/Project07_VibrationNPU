@@ -1,0 +1,247 @@
+F2 1단계 자체 시험 출력 (작업 폴더 경로는 <작업 폴더> 등으로 바꿨다)
+
+==============================================================================
+A. 기록된 실험 콘솔에 판정 함수 적용 (첫 실행, 비정상 종료 규칙 추가 전)
+==============================================================================
+A1 실험 시뮬레이션 35경우 : 실제 sim_runner.judge_simulation 적용
+  V01 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  Note: TEST PASS tb_xexp_vhdl case 1 : stop
+  V02 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  Note: TEST PASS tb_xexp_vhdl case 2 : finish
+  V03 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  Note: TEST PASS tb_xexp_vhdl case 3 : finish(1)
+  V04 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  Note: TEST PASS tb_xexp_vhdl case 4 : stop(1)
+  V05 기대 INCOMPLETE 결과 INCOMPLETE OK  현VHDL PASS 현SV PASS  no $finish or $stop after the PASS line
+  V06 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  Note: TEST PASS tb_xexp_vhdl case 6 : after note
+  V07 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  Note: TEST PASS tb_xexp_vhdl case 7 : after warning
+  V08 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV FAIL  Error: TC8 FAIL : expected 1 actual 0 (severity error)
+  V09 기대 FAIL       결과 FAIL       OK  현VHDL FAIL 현SV FAIL  Failure: TC9 FAIL : expected 1 actual 0 (severity failure)
+  V10 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV FAIL  Error: TC10 FAIL : error after PASS (severity error)
+  V11 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV PASS  Failure: TC11 FAIL : failure after PASS (severity failure)
+  V12 기대 INCOMPLETE 결과 INCOMPLETE OK  현VHDL FAIL 현SV FAIL  no "TEST PASS tb_xexp_vhdl" line
+  V13 기대 FAIL       결과 FAIL       OK  현VHDL FAIL 현SV FAIL  Note: TEST FAIL tb_xexp_vhdl case 13 : FAIL then PASS
+  V14 기대 TIMEOUT    결과 TIMEOUT    OK  현VHDL HANG 현SV HANG  wall-clock limit 20 s passed; process group killed
+  V15 기대 FAIL       결과 FAIL       OK  현VHDL FAIL 현SV FAIL  Failure: TEST FAIL tb_xexp_vhdl case 15 : TB timeout 1 us
+  V16 기대 SIM_ERROR  결과 SIM_ERROR  OK  현VHDL EXC  현SV EXC   ERROR: Index 4 out of bound 0 to 3
+  V17 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV FAIL  Error: Assertion violation
+  V18 기대 FAIL       결과 FAIL       OK  현VHDL FAIL 현SV FAIL  Failure: Assertion violation
+  S01 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  TEST PASS tb_xexp_sv case 1 : $finish
+  S02 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  TEST PASS tb_xexp_sv case 2 : $stop
+  S03 기대 FAIL       결과 FAIL       OK  현VHDL FAIL 현SV FAIL  Fatal: TC3 FAIL : expected 1 actual 0 ($fatal)
+  S04 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV FAIL  Error: TC4 FAIL : expected 1 actual 0 ($error)
+  S05 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  TEST PASS tb_xexp_sv case 5 : after $warning
+  S06 기대 PASS       결과 PASS       OK  현VHDL PASS 현SV PASS  TEST PASS tb_xexp_sv case 6 : after $info
+  S07 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV FAIL  Error: Assertion violation
+  S08 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV FAIL  Error: TC8 FAIL : expected 0 actual 8
+  S09 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV FAIL  Error: TC9 FAIL : error after PASS
+  S10 기대 INCOMPLETE 결과 INCOMPLETE OK  현VHDL FAIL 현SV FAIL  no "TEST PASS tb_xexp_sv" line
+  S11 기대 FAIL       결과 FAIL       OK  현VHDL FAIL 현SV FAIL  TEST FAIL tb_xexp_sv case 11 : FAIL then PASS
+  S12 기대 TIMEOUT    결과 TIMEOUT    OK  현VHDL HANG 현SV HANG  wall-clock limit 20 s passed; process group killed
+  S13 기대 FAIL       결과 FAIL       OK  현VHDL FAIL 현SV FAIL  TEST FAIL tb_xexp_sv case 13 : TB timeout 1 us
+  S14 기대 INCOMPLETE 결과 INCOMPLETE OK  현VHDL PASS 현SV PASS  no $finish or $stop after the PASS line
+  S15 기대 FAIL       결과 FAIL       OK  현VHDL EXC  현SV EXC   ERROR: Assertion failed.
+  S16 기대 SIM_ERROR  결과 SIM_ERROR  OK  현VHDL PASS 현SV PASS  WARNING: File no_such_file.mem referenced from process on <작업 폴더 경로 생략>
+  S17 기대 FAIL       결과 FAIL       OK  현VHDL PASS 현SV PASS  Fatal: TC17 FAIL : fatal after PASS
+A2 컴파일·엘라보레이션·스냅숏 오류 7경우 : judge_tool / judge_simulation
+  VHDL 구문 오류                   기대 COMPILE_ERROR 결과 COMPILE_ERROR OK exit code 1: ERROR: [VRFC 10-4982] syntax error near 'begin' [<작업 폴더 경로 생략>  (로그 있음)
+  SV 구문 오류                     기대 COMPILE_ERROR 결과 COMPILE_ERROR OK exit code 1: ERROR: [VRFC 10-4982] syntax error near 'not' [<작업 폴더 경로 생략>  (로그 있음)
+  VHDL generic 값 없음            기대 ELAB_ERROR    결과 ELAB_ERROR    OK exit code 1: ERROR: [VRFC 10-3348] formal generic 'w' has no actual or default v  (로그 있음)
+  SV 없는 모듈                     기대 ELAB_ERROR    결과 ELAB_ERROR    OK exit code 1: ERROR: [VRFC 10-2063] Module <missing_module> not found while proce  (로그 있음)
+  없는 최상위                       기대 ELAB_ERROR    결과 ELAB_ERROR    OK exit code 1: ERROR: [XSIM 43-3225] Cannot find design unit xil_defaultlib.no_suc  (로그 있음)
+  상수 범위 초과 (V16 첫 판, 원래 로그가 덮어써져 xsim_behavior.md에 기록된 오류 줄로 재구성)           기대 ELAB_ERROR    결과 ELAB_ERROR    OK exit code 1: ERROR: [VRFC 10-3457] index 4 is out of array constraint 0 to 3 for  (로그 있음)
+  없는 스냅숏                       기대 SIM_ERROR     결과 SIM_ERROR     OK xsim exit code 1  (로그 있음)
+불일치 0, 현 실행기 false PASS VHDL 12 SV 5, 새 판정이 현 판정보다 약한 경우 0
+
+==============================================================================
+A. 최종 코드 재확인
+==============================================================================
+A 최종 코드 : 41 / 41  (상수 범위 초과 1경우는 원래 로그가 덮어써져 이번 재확인에서 뺐다)
+
+==============================================================================
+B. 새 오류 사례 첫 실행 (규칙 보완 전, 불일치 5)
+==============================================================================
+compile OK 
+v1   기대 PASS       결과 PASS       OK  Note: TEST PASS tb_selftest_vhdl case 1 : control
+      rc=0 wall=6.33 left=False 남은xsim=0 warn=[]
+v2   기대 SIM_ERROR  결과 SIM_ERROR  OK  FATAL_ERROR: Iteration limit 10000 is reached. Possible zero delay oscillation detected wh
+      rc=0 wall=6.24 left=False 남은xsim=0 warn=[]
+v3   기대 SIM_ERROR  결과 PASS       불일치  Note: TEST PASS tb_selftest_vhdl case 3 : after missing input file
+      rc=0 wall=4.92 left=False 남은xsim=0 warn=[]
+v4   기대 INCOMPLETE 결과 INCOMPLETE OK  "TEST PASS tb_selftest_vhdl" printed 2 times
+      rc=0 wall=6.59 left=False 남은xsim=0 warn=[]
+v5   기대 INCOMPLETE 결과 INCOMPLETE OK  no "TEST PASS tb_selftest_vhdl" line
+      rc=0 wall=6.7 left=False 남은xsim=0 warn=[]
+v6   기대 FAIL       결과 FAIL       OK  Error: TC6 FAIL : report statement with severity error
+      rc=0 wall=4.96 left=False 남은xsim=0 warn=[]
+v7   기대 SIM_ERROR  결과 ELAB_ERROR 불일치  exit code 1: ERROR: [VRFC 10-346] attempt to divide by 0 [<작업 폴더 경로 생략>
+v8   기대 INCOMPLETE 결과 INCOMPLETE OK  no "TEST PASS tb_selftest_vhdl" line
+      rc=0 wall=4.97 left=False 남은xsim=0 warn=[]
+v9   기대 FAIL       결과 FAIL       OK  Failure: TC9 FAIL : late monitor failure 20 ns after PASS
+      rc=0 wall=4.92 left=False 남은xsim=0 warn=[]
+v10  기대 TIMEOUT    결과 TIMEOUT    OK  wall-clock limit 8 s passed; process group killed
+      rc=-9 wall=8.13 left=False 남은xsim=0 warn=[]
+v10k 기대 SIM_ERROR  결과 INCOMPLETE 불일치  no "TEST PASS tb_selftest_vhdl" line
+      rc=0 wall=4.94 left=False 남은xsim=0 warn=[]
+sv elab (None, '')
+s21  기대 PASS       결과 PASS       OK  TEST PASS tb_selftest_sv case 21 : control
+      rc=0 wall=6.15 left=False 남은xsim=0 warn=[]
+s22  기대 SIM_ERROR  결과 PASS       불일치  TEST PASS tb_selftest_sv case 22 : after short readmemh file, table_mem[3] = xx
+      rc=0 wall=4.97 left=False 남은xsim=0 warn=[]
+s23  기대 SIM_ERROR  결과 PASS       불일치  TEST PASS tb_selftest_sv case 23 : after bad readmemh file, table_mem[1] = zz
+      rc=0 wall=4.96 left=False 남은xsim=0 warn=[]
+s24  기대 FAIL       결과 FAIL       OK  Error: TC24 FAIL : error in final block after $finish
+      rc=0 wall=6.48 left=False 남은xsim=0 warn=[]
+s25  기대 FAIL       결과 FAIL       OK  Fatal: TC25 FAIL : late monitor fatal 10 ns after PASS
+      rc=0 wall=4.93 left=False 남은xsim=0 warn=[]
+s26  기대 FAIL       결과 FAIL       OK  Error: case 26 prints a line that only looks like a simulator error
+      rc=0 wall=4.96 left=False 남은xsim=0 warn=[]
+s27  기대 INCOMPLETE 결과 INCOMPLETE OK  no $finish or $stop after the PASS line
+      rc=0 wall=4.95 left=False 남은xsim=0 warn=[]
+일치 13 / 18
+
+==============================================================================
+B. 규칙 보완 뒤 재실행과 xsimk 강제 종료 시점 2개
+==============================================================================
+compile OK 
+v1   기대 PASS       결과 PASS       OK  Note: TEST PASS tb_selftest_vhdl case 1 : control  rc=0 wall=5.0 left=False 남은xsim=0
+v2   기대 SIM_ERROR  결과 SIM_ERROR  OK  FATAL_ERROR: Iteration limit 10000 is reached. Possible zero delay oscillation detected wh  rc=0 wall=4.99 left=False 남은xsim=0
+v3   기대 PASS       결과 PASS       OK  Note: TEST PASS tb_selftest_vhdl case 3 : after missing input file  rc=0 wall=4.98 left=False 남은xsim=0
+v4   기대 INCOMPLETE 결과 INCOMPLETE OK  "TEST PASS tb_selftest_vhdl" printed 2 times  rc=0 wall=4.95 left=False 남은xsim=0
+v5   기대 INCOMPLETE 결과 INCOMPLETE OK  no "TEST PASS tb_selftest_vhdl" line  rc=0 wall=6.25 left=False 남은xsim=0
+v6   기대 FAIL       결과 FAIL       OK  Error: TC6 FAIL : report statement with severity error  rc=0 wall=5.01 left=False 남은xsim=0
+v7   기대 SIM_ERROR  결과 SIM_ERROR  OK  ERROR: File: <고정 TB 폴더>/tb_selftest_vhdl.vhd L  rc=0 wall=4.96 left=False 남은xsim=0
+v8   기대 INCOMPLETE 결과 INCOMPLETE OK  no "TEST PASS tb_selftest_vhdl" line  rc=0 wall=5.0 left=False 남은xsim=0
+v9   기대 FAIL       결과 FAIL       OK  Failure: TC9 FAIL : late monitor failure 20 ns after PASS  rc=0 wall=5.06 left=False 남은xsim=0
+v10  기대 TIMEOUT    결과 TIMEOUT    OK  wall-clock limit 8 s passed; process group killed  rc=-9 wall=8.13 left=False 남은xsim=0
+v10k 기대 SIM_ERROR  결과 SIM_ERROR  OK  ERROR: [Simtcl 6-50] Simulation engine failed to start: Simulation exited with status code  rc=0 wall=4.98 left=False 남은xsim=0
+s21  기대 PASS       결과 PASS       OK  TEST PASS tb_selftest_sv case 21 : control  rc=0 wall=5.32 left=False 남은xsim=0
+s22  기대 PASS       결과 PASS       OK  TEST PASS tb_selftest_sv case 22 : after short readmemh file, table_mem[3] = xx  rc=0 wall=4.95 left=False 남은xsim=0
+s23  기대 PASS       결과 PASS       OK  TEST PASS tb_selftest_sv case 23 : after bad readmemh file, table_mem[1] = zz  rc=0 wall=6.41 left=False 남은xsim=0
+s24  기대 FAIL       결과 FAIL       OK  Error: TC24 FAIL : error in final block after $finish  rc=0 wall=6.36 left=False 남은xsim=0
+s25  기대 FAIL       결과 FAIL       OK  Fatal: TC25 FAIL : late monitor fatal 10 ns after PASS  rc=0 wall=5.0 left=False 남은xsim=0
+s26  기대 FAIL       결과 FAIL       OK  Error: case 26 prints a line that only looks like a simulator error  rc=0 wall=5.06 left=False 남은xsim=0
+s27  기대 INCOMPLETE 결과 INCOMPLETE OK  no $finish or $stop after the PASS line  rc=0 wall=5.13 left=False 남은xsim=0
+일치 18 / 18
+사전 검사 : ['no_such_input.txt']
+v10k7: xsimk kill 7 s (pid ['717099']) → rc=0 wall=7.12 결과 SIM_ERROR : Simulation engine not responding | 남은 xsim 0
+    ['Simulation engine not responding', 'The simulator has terminated in an unexpected manner.  Please review the simulation log (xsim.log) for details.']
+v10k12: xsimk kill 12 s (pid ['717281']) → rc=0 wall=12.08 결과 SIM_ERROR : Simulation engine not responding | 남은 xsim 0
+    ['Simulation engine not responding', 'The simulator has terminated in an unexpected manner.  Please review the simulation log (xsim.log) for details.']
+
+==============================================================================
+C. 실행기 수준 시험 (최종 코드)
+==============================================================================
+C1 컴파일 오류
+  OK  COMPILE_ERROR, SKIP 5, 로그·결과 파일 ['COMPILE_ERROR: xvlog: exit code 1: ERROR: [VRFC 10-1491] unexpected EOF [<고정 TB 폴더>/tb_selftest_sv.sv:78
+C2 끝까지 실행
+  OK  시험별 상태 {'tb_selftest_vhdl': 'PASS', 'tb_selftest_fail_vhdl': 'FAIL', 'tb_selftest_missing': 'ELAB_ERROR', 'tb_selftest_sv': 'PASS', 'tb_selftest_hang_vhdl': 
+  OK  실행 상태 ELAB_ERROR, tests PASS 2, problems 3 ['tb_selftest_fail_vhdl: FAIL Error: TC1 FAIL : expected 1 actual 0', 'tb_selftest_missing: ELAB_ERROR exit code 1: ERROR: [XSIM 43-3225] Cannot find 
+  OK  시간 초과 기록, 남은 xsimk 0 []
+  OK  FAIL 콘솔 해시 기록 
+C3 --fail-fast
+  OK  PASS, FAIL 뒤 SKIP 3, 실행 상태 FAIL ['tb_selftest_fail_vhdl: FAIL Error: TC1 FAIL : expected 1 actual 0', 'SKIP 3: --fail-fast after tb_selftest_fail_vhdl']
+C4 이전 실행 파일 재사용 차단
+  OK  ELAB_ERROR, 이전 콘솔 삭제, 결과 파일 교체, partial 없음 
+C5 부분 선택
+  OK  INCOMPLETE, partial ['SKIP 4: not selected']
+C6 실행 중 입력 변경
+  OK  INCOMPLETE + 문제 기록 ['inputs changed while the run was in progress: f.vhd']
+C7 verify (최종 실행 run_iv9sk2hc 결과를 복사해 변조)
+  OK  a 원본 → 문제 0 []
+  OK  b 잘린 파일 ['cannot read <작업 폴더>/f2/stage1/selftest_C_final/verify_truncated/validation.json: Expecting property name enclosed
+  OK  c 해시 변조 ['fourier/vhdl/mac_pe_rtl.vhd: changed since the run']
+  OK  d 결과 누락 ['tb_axi: no result']
+  OK  e 콘솔 변경 ['tb_mac: tb_mac_console.log differs from the run']
+  OK  f PASS 안의 SKIP 위조 ['tb_spi: SKIP TEST PASS tb_spi read/write, atomic signed sample, reset abort', '"tests" does not list exactly the passed tests']
+  OK  g 로그 삭제 ['tb_core: tb_core_elab.log missing']
+  OK  h 이전 형식 ['validation.json has no per-test results (older format or partly written file)']
+  OK  i 등록되지 않은 시험 ['tb_removed: result for a test the runner no longer registers']
+  OK  j partial 파일만 ["cannot read <작업 폴더>/f2/stage1/selftest_C_final/verify_partialonly/validation.json: [Errno 2] No such file or dire
+  OK  k 실행 상태 PASS 아님 ['run status is FAIL']
+  OK  l 부분 선택 ['not every registered test was selected']
+  OK  CLI 원본 종료 코드 0 0
+  OK  CLI 변조 종료 코드 1 1
+C 결과 : 23 / 23
+
+==============================================================================
+D. 실제 프로젝트 사본 : 이전 실행기와 새 실행기
+==============================================================================
+--- old_fault
+VHDL validation failed: tb_fft_npu_vhdl did not pass; inspect <사본>/old_fault/build/vhdl_validation/run_4evhpq7y/tb_fft_npu_vhdl_console.log
+Command exited with non-zero status 1
+wall 10.12 s
+exit 1
+
+--- new_fault
+FAIL tb_fft_npu_vhdl: Fatal: hidden case 0 channel 0 got 2c expected 07 [tb_fft_npu_vhdl_console.log]
+FAIL tb_mac: TEST FAIL signed MAC        -128        -128 [tb_mac_console.log]
+FAIL tb_core: TEST FAIL BRAM tensor [tb_core_console.log]
+FAIL tb_axi: TEST FAIL TC4-4 : CLASS after window 2 read 00000001 resp 0, expected 00000000 resp 0 [tb_axi_console.log]
+FAIL tb_core_equivalence: Fatal: hidden mismatch at 8277000: actual=36392a2c expected=090a0707 [tb_core_equivalence_console.log]
+FAIL tb_mac_pe_vhdl: Failure: TC3 FAIL: signed product [tb_mac_pe_vhdl_console.log]
+FAIL tb_fft_npu_native_vhdl: Failure: TC2 FAIL: hidden case 0 [tb_fft_npu_native_vhdl_console.log]
+VHDL validation failed: run status FAIL
+FAIL: PASS 6, FAIL 7. Evidence: <사본>/new_fault/build/vhdl_validation/run_m_h8c2l4/validation.json
+  tb_fft_npu_vhdl: FAIL Fatal: hidden case 0 channel 0 got 2c expected 07
+  tb_mac: FAIL TEST FAIL signed MAC        -128        -128
+  tb_core: FAIL TEST FAIL BRAM tensor
+  tb_axi: FAIL TEST FAIL TC4-4 : CLASS after window 2 read 00000001 resp 0, expected 00000000 resp 0
+  tb_core_equivalence: FAIL Fatal: hidden mismatch at 8277000: actual=36392a2c expected=090a0707
+  tb_mac_pe_vhdl: FAIL Failure: TC3 FAIL: signed product
+  tb_fft_npu_native_vhdl: FAIL Failure: TC2 FAIL: hidden case 0
+Command exited with non-zero status 1
+wall 101.23 s
+exit 1
+
+--- old_nomem
+VHDL validation failed: /tools/Xilinx/Vivado/2024.2/bin/xelab failed; inspect <사본>/old_nomem/build/vhdl_validation/run_eoh2vn0y/tb_fft_npu_vhdl_elab.log
+Vivado Simulator v2024.2.0
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+Copyright 2022-2024 Advanced Micro Devices, Inc. All Rights Reserved.
+Running: /tools/Xilinx/Vivado/2024.2/bin/unwrapped/lnx64.o/xelab xil_defaultlib.tb_fft_npu_vhdl -s tb_fft_npu_vhdl_vhdl 
+Multi-threading is on. Using 10 slave threads.
+Starting static elaboration
+Pass Through NonSizing Optimizer
+ERROR: [VRFC 10-2551] failed to open VHDL file 'w0.mem' in mode 'r' [<사본>/old_nomem/fourier/vhdl/vibration_types.vhd:105]
+ERROR: [XSIM 43-3322] Static elaboration of top level Verilog design unit(s) in library work failed.
+
+Command exited with non-zero status 1
+wall 4.50 s
+exit 1
+
+--- new_nomem_final
+VHDL validation failed: run status SIM_ERROR
+SIM_ERROR: SKIP 13. Evidence: <사본>/new_nomem/build/vhdl_validation/run_g4c_w28v/validation.json
+  SIM_ERROR: data files missing: w0.mem
+  SKIP 13: not run: data files missing: w0.mem
+exit 1
+
+--- old_syntax
+VHDL validation failed: /tools/Xilinx/Vivado/2024.2/bin/xvhdl failed; inspect <사본>/old_syntax/build/vhdl_validation/run_ltb2r6ee/xvhdl.log
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/fourier/vhdl/vibration_types.vhd" into library xil_defaultlib
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/fourier/vhdl/vibration_regs.vhd" into library xil_defaultlib
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/common/reset_sync.vhd" into library xil_defaultlib
+INFO: [VRFC 10-3107] analyzing entity 'reset_sync'
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/fourier/vhdl/input_sync_rtl.vhd" into library xil_defaultlib
+INFO: [VRFC 10-3107] analyzing entity 'input_sync'
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/fourier/vhdl/mac_pe_rtl.vhd" into library xil_defaultlib
+INFO: [VRFC 10-3107] analyzing entity 'mac_pe'
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/fourier/vhdl/fault_latch_rtl.vhd" into library xil_defaultlib
+INFO: [VRFC 10-3107] analyzing entity 'fault_latch'
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/fourier/vhdl/safety_supervisor_rtl.vhd" into library xil_defaultlib
+INFO: [VRFC 10-3107] analyzing entity 'safety_supervisor'
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/fourier/vhdl/unsigned_divider_rtl.vhd" into library xil_defaultlib
+INFO: [VRFC 10-3107] analyzing entity 'unsigned_divider'
+INFO: [VRFC 10-163] Analyzing VHDL file "<사본>/old_syntax/fourier/vhdl/pwm_period_rtl.vhd" into library xil_defaultlib
+INFO: [VRFC 10-3107] analyzing entity 'pwm_period'
+ERROR: [VRFC 10-4982] syntax error near 'this' [<사본>/old_syntax/fourier/vhdl/pwm_period_rtl.vhd:120]
+INFO: [VRFC 10-8704] VHDL file '<사본>/old_syntax/fourier/vhdl/pwm_period_rtl.vhd' is ignored due to errors
+
+Command exited with non-zero status 1
+wall 1.53 s
+exit 1
+
+--- new_syntax_final
+VHDL validation failed: run status COMPILE_ERROR
+COMPILE_ERROR: SKIP 13. Evidence: <사본>/new_syntax/build/vhdl_validation/run__90p9jco/validation.json
+  COMPILE_ERROR: xvhdl: exit code 1: ERROR: [VRFC 10-4982] syntax error near 'this' [<사본>/new_syntax/fourier/vhdl/pwm_period_rtl.vhd:120]
+  SKIP 13: not run: xvhdl: exit code 1: ERROR: [VRFC 10-4982] syntax error near 'this' [<사본>/new_syntax/fourier/vhdl/pwm_period_rtl.vhd:120]
+exit 1
+
