@@ -14,7 +14,7 @@
     NA     해당 없음
 
 gls 작업은 같은 실행의 fpga 작업이 만든 넷리스트를 쓴다. 그래서 --only gls만 돌리면 gls 작업은 모두 ERROR다.
-ASIC 흐름은 아직 설정이 없어 작업으로 넣지 않았다 (summary.md에 한 줄로 적는다).
+ASIC 흐름은 v2/flow/asic/run_asic.py로 따로 돌리고, 이 실행기에는 아직 넣지 않았다 (summary.md에 한 줄로 적는다).
 
 종료 코드 : 고른 작업이 모두 PASS면 0, 하나라도 PASS가 아니면 1, 도구 실행 파일이 없으면 2.
 """
@@ -178,6 +178,8 @@ def verilator_lint(folder, options, sources):
                               folder, folder / 'verilator_lint.log', LINT_S)
     if lint['timed_out']:
         return 'ERROR', f'verilator : wall-clock limit {LINT_S} s passed'
+    if lint['returncode'] < 0:
+        return 'ERROR', f'verilator : killed by signal {-lint["returncode"]}'
 
     warning_lines = []
     error_lines = []
@@ -322,12 +324,15 @@ def sby_task_outcome(run, task_dir):
                 DONE 줄이 없으면 ERROR다 (시간 초과면 사유에 그렇게 적는다).
                 여러 작업을 나란히 돌리므로 대괄호 안 경로의 마지막 이름으로 작업을 가른다.
     사유 글   : "<task_dir> DONE (…)". 반례면 sby 요약의 "failed assertion …" 줄,
-                cover가 닿지 못했으면 "unreached cover statement …" 줄,
+                cover가 닿지 못했으면 닿지 못한 cover의 이름과 위치,
                 PASS·FAIL이 아니면 첫 ERROR 줄을 덧붙인다.
+    PASS는 sby가 정상으로 끝났을 때만이다. DONE 줄이 PASS여도 시간 초과이거나
+    sby 종료 코드가 0이 아니면(신호로 끝남 포함) ERROR다. FAIL은 반례를 찾은 것이므로 그대로 둔다.
     """
     done_text = ''
     failed_text = ''
-    unreached_text = ''
+    unreached = []
+    in_unreached = False
     error_text = ''
     for line in run['output'].splitlines():
         match = SBY_LINE.match(line)
@@ -340,8 +345,14 @@ def sby_task_outcome(run, task_dir):
             done_text = text
         if 'failed assertion' in text and not failed_text:
             failed_text = text.split('failed assertion', 1)[1].strip()
-        if 'unreached cover statement' in text and not unreached_text:
-            unreached_text = text.split('unreached cover statement', 1)[1].strip()
+        # sby 요약은 "summary: unreached cover statements:" 줄 다음에
+        # 닿지 못한 cover마다 "summary:   <이름> at <위치>" 줄을 하나씩 쓴다 (sby_core.py summarize)
+        if in_unreached and text.startswith('summary:   '):
+            unreached.append(text[len('summary:'):].strip())
+        else:
+            in_unreached = False
+        if 'unreached cover statement' in text:
+            in_unreached = True
         if 'ERROR' in text and not error_text:
             error_text = text
 
@@ -350,14 +361,22 @@ def sby_task_outcome(run, task_dir):
             return 'ERROR', f'{task_dir} : wall-clock limit {run["limit_s"]} s passed, no DONE line'
         return 'ERROR', f'{task_dir} : exit code {run["returncode"]}: no DONE line: {last_line(run["output"])}'
 
-    word = re.search(r'DONE \((\w+)', done_text).group(1)
+    done_match = re.search(r'DONE \((\w+)', done_text)
+    if done_match is None:
+        return 'ERROR', f'{task_dir} : unreadable DONE line "{done_text}"'
+    word = done_match.group(1)
     text = f'{task_dir} {done_text}'
     if failed_text:
         text += f', failed assertion {failed_text}'
-    if unreached_text:
-        text += f', unreached cover statement {unreached_text}'
+    if unreached:
+        text += f', unreached cover {"; ".join(unreached)}'
     if word not in ('PASS', 'FAIL') and error_text:
         text += f', first error {error_text}'
+
+    if word == 'PASS' and run['timed_out']:
+        return 'ERROR', f'{text}, but wall-clock limit {run["limit_s"]} s passed'
+    if word == 'PASS' and run['returncode'] != 0:
+        return 'ERROR', f'{text}, but sby exit code {run["returncode"]}'
     return word, text
 
 
@@ -1044,7 +1063,7 @@ def write_summary(run, args, git, jobs):
     lines += ['',
               '## ASIC',
               '',
-              'ASIC 흐름 : 아직 설정 없음']
+              'ASIC 흐름 : 이 실행기에는 아직 없음. v2/flow/asic/run_asic.py로 따로 돌린다 (v2/flow/asic/README.md 7절)']
     (run / 'summary.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 

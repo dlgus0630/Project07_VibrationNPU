@@ -35,7 +35,7 @@ python3 v2/flow/flow02/run_flow02.py --module async_fifo --only fpga  # async_fi
 | `lint_async_fifo` | 같은 린트, `sync_2ff.sv async_fifo.sv` | 같음 | 같음 |
 | `lint_formal_mac_pipe` | 같은 린트에 `-DFORMAL`, 설계 + 검사 모듈 + bind | 같음 | `v2/flow/formal/mac_pipe/README.md` 4절 |
 | `lint_formal_async_fifo` | 같음 (async_fifo) | 같음 | `v2/flow/formal/async_fifo/README.md` 4.2절 |
-| `tb_xsim_mac_pipe_ms1` ~ `_ms3` | xvlog → xelab `-generic_top "MUL_STAGES=n"` → xsim | `TEST PASS tb_mac_pipe` 한 줄, 그 뒤 `$finish` (`sim_runner.judge_simulation`) | `v2/tb/README.md` |
+| `tb_xsim_mac_pipe_ms1` ~ `_ms3` | xvlog → xelab `-generic_top "MUL_STAGES=n"` → xsim | `TEST PASS tb_mac_pipe` 한 줄, 그 뒤 `$finish` 또는 `$stop` 줄 (`sim_runner.judge_simulation`, 0-1 매트릭스와 같은 판정) | `v2/tb/README.md` |
 | `tb_xsim_async_fifo_10_13`, `_13_10` | 같음, `WR_PERIOD`·`RD_PERIOD` 10/13 ns, 13/10 ns | `TEST PASS tb_async_fifo` | 같음 |
 | `tb_vl_mac_pipe_ms1` ~ `_ms3` | Verilator `--binary --timing -GMUL_STAGES=n` 빌드 뒤 실행 | 종료 코드 0, `TEST PASS` 한 줄, `%Error` 없음 (0-1 매트릭스 vl_sim 열과 같은 규칙) | 같음 |
 | `tb_vl_async_fifo_10_13`, `_13_10` | 같음, 두 클럭 비율 | 같음 | 같음 |
@@ -67,7 +67,9 @@ FPGA 작업은 기준과 따로 측정값을 기록한다 : WNS(콘솔 `RESULT W
 | ERROR | 도구가 거부했거나 끝까지 돌지 못함 : 문법 오류, 시간 초과, 비정상 종료, `TEST PASS` 줄 없음, 소스 없음, 넷리스트 없음 |
 
 - `formal_mac_pipe_*`는 세 작업 중 하나라도 FAIL이면 FAIL, 그렇지 않고 하나라도 PASS가 아니면 ERROR다.
-- 린트에서 `-Wall` 경고가 있으면 Verilator가 `%Error: Exiting due to N warning(s)`를 덧붙인다. 이 줄은 경고로 보고 FAIL로 한다. 다른 `%Error` 줄은 ERROR다.
+- sby 작업은 `DONE (PASS` 줄이 있어도 sby가 시간 초과로 끝나거나 종료 코드가 0이 아니면(신호로 끝남 포함) ERROR다. `DONE (` 줄을 읽지 못해도 ERROR다. 반례를 찾은 `DONE (FAIL`은 그대로 FAIL이다.
+- cover가 닿지 못하면 사유에 sby 요약의 "unreached cover statements:" 다음 줄들(cover 이름과 위치)을 붙인다.
+- 린트에서 `-Wall` 경고가 있으면 Verilator가 `%Error: Exiting due to N warning(s)`를 덧붙인다. 이 줄은 경고로 보고 FAIL로 한다. 다른 `%Error` 줄은 ERROR다. Verilator가 신호로 끝나면(종료 코드 음수) 경고가 있어도 ERROR다.
 - 사유 글에는 어긋난 것(보고서 이름, 줄, 값, 실패한 assertion)을 적는다.
 
 ## 3. 걸리는 시간
@@ -129,10 +131,11 @@ FPGA 작업은 기준과 따로 측정값을 기록한다 : WNS(콘솔 `RESULT W
 | 쓰지 않는 신호 `logic spare_probe;`를 더한 `mac_pipe.sv`, `--module mac_pipe --only lint` | FAIL (`%Warning`) | 네 작업 FAIL (`%Warning-UNUSEDSIGNAL`) |
 
 - 처음에는 쓰지 않는 신호를 `unused_probe`로 넣었는데 린트가 PASS였다. Verilator는 이름이 `*unused*`에 맞는 신호에 UNUSED 경고를 내지 않는다(`--unused-regexp` 기본값). 이름을 `spare_probe`로 바꿔 FAIL을 확인했다. 작업자 RTL에서 `unused`가 들어간 이름은 린트가 보지 않는다.
-- 확인 중 실행기의 판정은 고치지 않았다. 확인용 구현도 고치지 않았다.
+- 위 표의 확인 중에는 실행기의 판정을 고치지 않았다. 확인용 구현도 고치지 않았다.
+- 같은 날 교차 검토 뒤 판정 네 가지를 고쳤다(2절) : sby가 PASS여도 시간 초과이거나 종료 코드가 0이 아니면 ERROR, 잘린 `DONE (` 줄은 ERROR, 도달하지 못한 cover 이름을 사유에 적음, 신호로 끝난 Verilator 린트는 ERROR. 고친 실행기로 같은 사본에서 `--only formal`을 다시 돌려 네 작업 모두 PASS, 종료 코드 0이었다. 새 판정 경로는 직접 만든 sby 상태 파일·로그와 린트 결과로 10가지 경우를 넣어 기대대로 갈리는 것을 확인했다.
 
 ## 6. 남은 일
 
 - 작업자 RTL이 생기면 0-2 설계 문서 6절 예측을 먼저 커밋한 뒤 전체를 돌려 결과를 각 README에 적는다.
-- ASIC 작업 추가 : ASIC 흐름(`v2/flow/asic/README.md`)에 mac_pipe·async_fifo 설정이 아직 없다. 설정이 생기면 합성 → GDS 작업과 ASIC 넷리스트 시뮬레이션 작업을 더한다. 그때까지 `summary.md`에는 "ASIC 흐름 : 아직 설정 없음" 한 줄만 적는다.
+- ASIC 작업 추가 : mac_pipe·async_fifo의 ASIC 설정과 실행기는 `v2/flow/asic/README.md` 7절에 있다(2026-12-14). 이 실행기에 그 네 실행과 ASIC 넷리스트 시뮬레이션 작업을 더하는 일이 남았다. 그때까지 `summary.md`에는 ASIC 실행기를 따로 돌린다는 한 줄만 적는다.
 - Fmax 스윕 : 클럭 주기를 바꿔 실제로 통과하는 값을 찾는 작업이 아직 없다(FPGA README 6절). 주기는 XDC 값만 바꾸면 된다.
