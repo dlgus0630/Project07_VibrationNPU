@@ -184,6 +184,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 | `v2/tb/README.md` | 실행 명령과 조합 |
 | `v2/flow/formal/async_fifo/` | 검사 모듈(bind), prove(`abc pdr`, multiclock)·cover 설정, README |
 | `v2/flow/formal/mac_pipe/` | 검사 모듈(bind), prove(`smtbmc` k-귀납)·cover 설정(MUL_STAGES 1·2·3 작업), README (2026-12-14 추가) |
+| `v2/flow/fpga/` | Vivado 흐름 스크립트(out of context 합성 → 배치 → 배선 → 보고서, funcsim 넷리스트), 두 모듈의 XDC, `sync_2ff` 모듈 범위 XDC, README (2026-12-14 추가) |
 
 - 논리 없는 포트 스텁(저장소 밖)으로 xsim·Verilator 컴파일과 실행, sby 실행까지만 확인했다. 스텁에서 나온 FAIL은 TB와 검사기가 맞는지를 말해 주지 않는다. TB의 타이밍 가정(지연 대기, 도메인을 건너는 클럭 수 2 ~ 4, 위의 걸리는 쪽 규칙)과 결함 검출력은 작업자 RTL이 생긴 뒤 확인한다.
 - mac_pipe는 2026-12-14에 저장소 밖 확인용 구현으로 TB와 형식 검증을 맞대어 보았다. TB는 MUL_STAGES 1·2·3에서 PASS, 형식 검증은 세 작업 모두 증명되었고, 결함 6가지를 둘 다 잡았다(`v2/flow/formal/mac_pipe/README.md` 4절). 확인용 구현은 저장소에 넣지 않는다.
@@ -226,4 +227,4 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 - ASIC 흐름 설치 : OpenROAD-flow-scripts + SKY130 HD가 지시서의 추천이고 OpenLane 2가 대안이다. 이 PC에는 Docker가 없고 홈 디스크 여유가 약 28 GB다. 설치 방법은 사전 조사 결과를 받아 정하고, 시스템을 바꾸는 설치는 따로 승인을 받는다. 설치 방법과 버전(커밋 해시)은 `v2/flow/asic/README.md`에 적는다.
 - slang 앞단을 ORFS에서 쓸 수 없으면 sv2v → Yosys로 넘긴다. 0-1에서 sv2v_ys 열은 사용 문법 행에서 모두 ○였다.
 - 작업자가 원하면 포트와 구역 구분선만 있는 골격 파일을 준다. 논리는 넣지 않는다.
-- FPGA 흐름 제약 : 두 클럭 정의, 두 클럭 사이 `set_max_delay -datapath_only`, `sync_2ff` 모듈 범위 XDC(`ASYNC_REG` 한 줄)를 `v2/flow` 아래에 준비한다. 최대 지연 값은 그때 정한다.
+- FPGA 흐름 제약과 실행 스크립트는 `v2/flow/fpga/`에 준비했다(2026-12-14). 두 클럭 사이 최대 지연은 보내는 클럭 주기, 그레이 포인터 버스 스큐는 두 주기 중 작은 값이다(Vivado에 들어 있는 XPM_CDC_GRAY 제약과 같은 방식). 주기를 바꿔 Fmax를 찾는 스크립트는 아직 없다.
