@@ -1,6 +1,6 @@
 # v2 0-2 흐름 시험 설계 준비 : mac_pipe와 async_fifo
 
-상태 : 7절 결정 승인 (2026-12-13, 추천안 일괄 승인). AI가 쓴 구조·인터페이스, 타이밍 그림, 결정 기록, 검증 계획이다. 두 모듈의 논리는 작업자가 직접 쓴다.
+상태 : 7절 결정 승인 (2026-12-13, 추천안 일괄 승인). 2026-12-14에 더한 F6은 같은 날 추천안으로 승인했다. AI가 쓴 구조·인터페이스, 타이밍 그림, 결정 기록, 검증 계획이다. 두 모듈의 논리는 작업자가 직접 쓴다.
 
 표기 : **[계산]** 이 문서에서 직접 계산한 값, **[판단]** 근거를 붙인 의견(틀릴 수 있음), **[미확인]** 아직 실측하지 않은 것.
 
@@ -15,6 +15,7 @@
 | 보고서 | 면적(셀, 이용률), 목표 클럭에서의 WNS·TNS, 전력 |
 | 검사 | 흐름이 제공하는 DRC·LVS를 통과한다. 제공하지 않는 검사는 "하지 않음"으로 적는다 |
 | 게이트 수준 시뮬레이션 | 같은 TB가 합성 넷리스트에서 PASS한다. 배선 뒤 지연(SDF)을 넣지 않으면 "기능 확인용, 지연 미포함"으로 적는다 |
+| CDC 구조 (async_fifo, FPGA) | Vivado 합성 뒤 `report_cdc`에서 두 방향 모두 끝점이 전부 Safe이고(Unsafe·Unknown 0), ASYNC_REG 누락(No ASYNC_REG 열)이 0이다. 나와도 되는 규칙은 CDC-3(Info)과 CDC-6(Warning, 그레이 포인터 버스)뿐이다. Critical은 0건, ASYNC_REG 누락 규칙 CDC-2·CDC-5도 0건이다 (2026-12-14 추가, 5절) |
 
 시간 제한 : ASIC 흐름이 1주 안에 끝나지 않으면 대안 흐름으로 바꾸고, 2주를 넘기면 "Yosys 합성 + 정적 타이밍"까지만 하고 그렇게 적는다.
 
@@ -118,6 +119,19 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 | `wr_ptr_gray` | `logic [ADDR_W:0]` | 쓰기 도메인 레지스터, 다른 도메인으로 넘기는 쓰기 포인터(그레이) |
 | `rd_ptr_gray` | `logic [ADDR_W:0]` | 읽기 도메인 레지스터, 다른 도메인으로 넘기는 읽기 포인터(그레이) |
 
+동기화기 `sync_2ff` (7절 F6) : `v2/rtl/common/sync_2ff.sv`. async_fifo 안에서 두 번 쓴다(읽기 포인터 → 쓰기 도메인, 쓰기 포인터 → 읽기 도메인).
+
+| 이름 | 방향 | 형 | 뜻 |
+|---|---|---|---|
+| `WIDTH` | parameter | `int unsigned` | 넘기는 비트 수. async_fifo에서는 ADDR_W + 1 |
+| `clk` | 입력 | `logic` | 받는 도메인 클럭 |
+| `rst` | 입력 | `logic` | 받는 도메인에 동기된 리셋. '1'이면 두 단 모두 0 |
+| `d` | 입력 | `logic [WIDTH-1:0]` | 다른 도메인 레지스터에서 오는 값(그레이 포인터) |
+| `q` | 출력 | `logic [WIDTH-1:0]` | 플립플롭 2단을 거친 값 |
+
+- 모듈 안에는 동기화 플립플롭 2단만 둔다. `d`와 첫 단 사이, 두 단 사이에 조합 논리를 넣지 않는다.
+- FPGA의 `ASYNC_REG`는 RTL이 아니라 모듈 범위 XDC(`read_xdc -ref sync_2ff`)가 모듈 안 모든 플립플롭에 붙인다. 그래서 모듈 이름은 `sync_2ff`로 고정하고, 이 모듈에 다른 플립플롭을 두지 않는다.
+
 ### 4.3 구조
 
 ```
@@ -133,7 +147,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 ```
 
 - 도메인을 넘는 것은 그레이 포인터 두 개와, 쓰기에서 저장하고 읽기에서 읽는 메모리 내용뿐이다.
-- FPGA에서는 그레이 포인터 경로에 `set_max_delay -datapath_only`를 건다(`set_false_path`가 아님). 동기화기 레지스터에만 `ASYNC_REG`를 붙인다. ASIC에서는 두 클럭을 비동기 클럭 묶음으로 선언한다.
+- FPGA에서는 그레이 포인터 경로에 `set_max_delay -datapath_only`를 건다(`set_false_path`가 아님). 동기화기 레지스터에만 `ASYNC_REG`를 붙인다. 2단 동기화는 `sync_2ff` 인스턴스 두 개이고, `ASYNC_REG`는 그 모듈 범위 XDC가 붙인다(4.2절, 7절 F6). ASIC에서는 두 클럭을 비동기 클럭 묶음으로 선언한다.
 
 ### 4.4 타이밍 (설명)
 
@@ -157,6 +171,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 | TB | Project07 TB 표준 형식. mac_pipe는 `acc_out`을 리셋 직후 확인하지 않는다(D6 : 데이터 경로는 리셋하지 않을 수 있고, 리셋 뒤 첫 입력은 `clear`와 함께 온다). `acc_valid`는 리셋 직후부터 확인한다. mac_pipe : 리셋, clear 시작, 누산, 음수 곱, 양 끝 값(−128 × −128 등), in_valid 0일 때 유지, MUL_STAGES 1·2·3 각각. async_fifo : 하나 쓰고 읽기, 8개 채워 full, 다 꺼내 empty, full에서 쓰기 무시, empty에서 읽기 무시, 두 클럭 비율 두 가지 이상(예 : 10 ns·13 ns, 13 ns·10 ns) | 기대값은 사양에서 직접 계산한 값을 TC마다 적는다 |
 | 형식 검증 | mac_pipe : acc_valid 시점(리셋 우선 포함), 결과 값(clear·누산·26비트 되돌아감), 결과 없는 클럭의 유지 (2026-12-14 추가). async_fifo : full에서 쓰기가 막힘, empty에서 읽기가 막힘, 그레이 포인터가 클럭마다 최대 1비트 바뀜, 데이터가 순서대로 나옴. 각 단언에 cover를 붙여 도달을 확인한다 | 두 클럭 사전 확인(2026-12-13, 저장소 밖 2단 동기화 예제) : slang + sby `multiclock on`에서 `$past`는 그 블록의 클럭 기준으로 만들어진다. `smtbmc yices` prove는 참 속성에서 귀납이 막혀 UNKNOWN이었고, bmc와 `abc pdr` prove는 참 PASS·거짓 FAIL로 맞았다. 그래서 async_fifo의 prove는 `abc pdr`로 한다. multiclock의 depth는 전역 단계 수로 보인다 [미확인]. cover 모드는 0-1에서 쓰지 않았다 |
 | 뮤테이션 | async_fifo MV7(full 판정의 상위 비트 반전 누락), MV8(그레이 변환식). mac_pipe : clear 지연 누락, 부호 확장을 0 확장으로 | 버리는 작업 사본에서만 한다 |
+| CDC 구조 검사 | async_fifo : Vivado `report_cdc`, 기준은 1절. 동기화 단 수와 ASYNC_REG는 형식 검증과 TB가 보지 못한다(준안정 상태가 없어 1단이어도 기능 결과가 같다) | 2026-12-14 저장소 밖 확인(xc7z020clg400-1, out_of_context) : 확인용 구현은 두 방향 끝점 4개씩 모두 Safe(CDC-3, CDC-6). 동기화 1단 사본은 rd_clk → wr_clk 끝점 8개가 Unknown(CDC-1, CDC-4 Critical). ASYNC_REG를 뺀 사본은 Safe지만 CDC-2·CDC-5 Warning, No ASYNC_REG 4개씩, `report_methodology` TIMING-10. 제약을 `set_clock_groups -asynchronous`로 하든 두 클럭 사이 `set_max_delay -datapath_only`로 하든 판정은 같았다. OOC에서는 메모리 → `rd_data`가 출력 포트에서 끝나 끝점이 아니다. 받는 레지스터와 함께 합성하면 이 경로가 따로 보고될 수 있다 [미확인] |
 | 린트 | Verilator `--lint-only -Wall`, 경고 0 | 결정 A의 선언하지 않은 net 검출 포함 |
 | 게이트 수준 시뮬레이션 | Vivado funcsim 넷리스트, ASIC 합성 넷리스트 + SKY130 셀 Verilog 모델, 같은 TB | 최상위 포트가 1차원 벡터라 같은 TB가 붙는다(결정 B) |
 
@@ -203,6 +218,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 | F4 | 두 도메인의 리셋 | 도메인마다 동기된 리셋 입력, 함께 건다 / 비동기 리셋 | **도메인마다 동기 리셋 입력**. 결정 D6(코어 동기 리셋)과 맞춘다. 리셋 동기화기(`rst_sync`)는 FIFO 밖에 두고 TB가 두 리셋을 겹쳐 건다 |
 | F5 | 메모리 표현 | 모듈 안 unpacked 배열 `logic [DATA_W-1:0] mem [2**ADDR_W]` / packed 2차원 | **unpacked 배열**. FPGA 메모리 추론의 흔한 형태다. 결정 E는 포트만 금지한다. 다만 변수 인덱스 쓰기는 0-1에서 시험하지 않았으므로 R16으로 먼저 시험한다 |
 | M5 | Vivado에서 곱셈을 DSP48로 강제할지 | 기본 합성(LUT일 수 있음) / RTL에 `use_dsp` 속성 / 합성 설정으로 비교 | **기본 합성을 기준으로 재고, DSP48 비교는 RTL 밖 설정으로 한 번 더 잰다**. 재사용 RTL에 FPGA 전용 속성을 넣지 않는다. RTL 밖에서 강제하는 방법이 되는지는 [미확인]이고, 안 되면 다시 정한다. (2026-12-13 R15 결과로 추가) |
+| F6 (2026-12-14 추가·승인) | 동기화기 ASYNC_REG를 붙이는 곳 | 동기화기를 작은 모듈(예 : `sync_2ff`, parameter `WIDTH`)로 따로 두고 FPGA에서 그 모듈 범위 XDC로 붙임 / async_fifo RTL의 동기화 레지스터 선언에 `(* ASYNC_REG = "TRUE" *)` / XDC가 이름으로 붙임(동기화 레지스터 이름을 4.2절에 고정) | **따로 둔 모듈 + 모듈 범위 XDC**. 재사용 RTL에 FPGA 전용 속성을 넣지 않는다는 M5의 원칙과 맞고, XDC가 작업자의 레지스터 이름에 기대지 않는다. `read_xdc -ref sync_2ff`로 읽은 한 줄(`set_property ASYNC_REG TRUE [get_cells -hier -filter {IS_SEQUENTIAL}]`)이 두 인스턴스의 플립플롭 16개에 붙었고 `report_cdc` 판정은 RTL 속성과 같았다(2026-12-14 저장소 밖 확인). F4의 `rst_sync`처럼 CDC 기둥의 작은 부품이 된다. 대가 : RTL 파일이 하나 늘고, TB·형식 검증·흐름의 파일 목록에 더해야 한다. 모듈은 작업자가 쓴다 |
 | R1 | 리셋 방식 (D6) | 지시서 제안(코어 동기 리셋) / 비동기 리셋 | **지시서 제안**. FPGA·ASIC 면적 차이는 결정 기록에 남긴다. 0-2에서 정하지 않으면 두 모듈의 리셋 포트가 정해지지 않는다 |
 
 ## 8. 남은 준비
@@ -210,3 +226,4 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 - ASIC 흐름 설치 : OpenROAD-flow-scripts + SKY130 HD가 지시서의 추천이고 OpenLane 2가 대안이다. 이 PC에는 Docker가 없고 홈 디스크 여유가 약 28 GB다. 설치 방법은 사전 조사 결과를 받아 정하고, 시스템을 바꾸는 설치는 따로 승인을 받는다. 설치 방법과 버전(커밋 해시)은 `v2/flow/asic/README.md`에 적는다.
 - slang 앞단을 ORFS에서 쓸 수 없으면 sv2v → Yosys로 넘긴다. 0-1에서 sv2v_ys 열은 사용 문법 행에서 모두 ○였다.
 - 작업자가 원하면 포트와 구역 구분선만 있는 골격 파일을 준다. 논리는 넣지 않는다.
+- FPGA 흐름 제약 : 두 클럭 정의, 두 클럭 사이 `set_max_delay -datapath_only`, `sync_2ff` 모듈 범위 XDC(`ASYNC_REG` 한 줄)를 `v2/flow` 아래에 준비한다. 최대 지연 값은 그때 정한다.

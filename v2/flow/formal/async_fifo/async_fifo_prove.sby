@@ -14,10 +14,11 @@ abc pdr
 
 [script]
 plugin -i slang
-read_slang -D FORMAL -G ADDR_W=2 async_fifo.sv async_fifo_checker.sv async_fifo_bind.sv --top async_fifo
+read_slang -D FORMAL -G ADDR_W=2 sync_2ff.sv async_fifo.sv async_fifo_checker.sv async_fifo_bind.sv --top async_fifo
 prep -top async_fifo
 
 [files]
+../../../rtl/common/sync_2ff.sv
 ../../../rtl/common/async_fifo.sv
 async_fifo_checker.sv
 async_fifo_bind.sv

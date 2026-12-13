@@ -2,6 +2,7 @@
 // async_fifo 모듈 단독 TB (v2 0-2 흐름 시험)
 //------------------------------------------------------------
 // DUT  : v2/rtl/common/async_fifo.sv (작업자 RTL), parameter DATA_W 8, ADDR_W 3 (깊이 8)
+//        안에서 쓰는 동기화기 v2/rtl/common/sync_2ff.sv도 함께 컴파일한다
 //        두 클럭 주기는 TB parameter WR_PERIOD, RD_PERIOD (단위 ns, 기본 10, 13). 반대 조합(13, 10)으로도 돌린다.
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (포트만 쓰고 내부 신호는 보지 않는다).
 // 읽기 : show-ahead (7절 F3). rd_empty '0'이면 rd_data가 맨 앞 데이터이고, rd_en '1'이면 그 상승 에지에 꺼낸다.

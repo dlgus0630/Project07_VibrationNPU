@@ -1,6 +1,6 @@
 # async_fifo 형식 검증
 
-상태 : 준비 (2026-12-14). 작업자의 RTL `v2/rtl/common/async_fifo.sv`가 아직 없어 **실제 증명 결과는 없다**. 저장소 밖에서 포트만 있는 스텁, 확인용 구현, 확인용 구현의 결함 사본에 붙여 검사 모듈의 판단을 확인했다(4절).
+상태 : 준비 (2026-12-14). 작업자의 RTL `v2/rtl/common/async_fifo.sv`·`sync_2ff.sv`가 아직 없어 **실제 증명 결과는 없다**. 저장소 밖에서 포트만 있는 스텁, 확인용 구현, 확인용 구현의 결함 사본에 붙여 검사 모듈의 판단을 확인했다(4절).
 
 ## 1. 무엇을 증명하나
 
@@ -68,6 +68,7 @@ sby -f -d ../../../../build/formal/async_fifo_cover async_fifo_cover.sby
 | cover | C1 12단계, C3 13단계, C2 19단계에서 도달, 1초 안 |
 | TB `tb_async_fifo.sv` | 클럭 10/13 ns, 13/10 ns 모두 xsim과 Verilator에서 `TEST PASS` (TC1 ~ TC8) |
 | Verilator `--lint-only -Wall -DFORMAL` (확인용 구현 + 검사 모듈 + bind) | 경고 0 |
+| 동기화기를 `sync_2ff.sv`로 나눈 같은 구현 (0-2 설계 문서 7절 F6 반영 뒤 저장소의 prove·cover 설정 그대로) | prove PASS 874초, cover C1 ~ C3 같은 단계(12·13·19)에서 도달, TB 두 클럭 비율 xsim·Verilator `TEST PASS` |
 
 ### 4.3 결함 사본 (2026-12-14)
 
@@ -92,5 +93,5 @@ sby -f -d ../../../../build/formal/async_fifo_cover async_fifo_cover.sby
 
 - 작업자 RTL이 생기면 prove와 cover를 돌려 결과를 여기에 적는다.
 - 뮤테이션 MV7, MV8은 작업자 RTL의 저장소 밖 사본에서 다시 돌린다. 확인용 구현에서는 MV7이 P1, MV8이 P3으로 FAIL했다(4.3절).
-- 0-2 FPGA 흐름 시험에 `report_cdc` 판정 기준을 넣는다 : Critical(CDC-1, CDC-4 등) 0건, 그레이 포인터의 CDC-6 Warning은 허용. 동기화 1단 결함은 이것으로만 잡힌다.
+- 동기화 1단 결함은 `report_cdc`로만 잡힌다. 판정 기준은 0-2 설계 문서 1절(CDC 구조)에, ASYNC_REG를 붙이는 곳은 7절 F6(승인 전)에 적었다.
 - A2는 동기화 레지스터를 리셋하는 설계와 하지 않는 설계를 모두 덮도록 정했다. 증명이 리셋 순서 때문에 FAIL하면 반례의 리셋 구간부터 본다.
