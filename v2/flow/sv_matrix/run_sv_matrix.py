@@ -289,7 +289,29 @@ R13 = Case(
     ),
 )
 
-CASES = [R01, R02, R03, R04A, R04B, R05A, R05B, R06, R07, R08, R09, R10, R14A, R14B, R11, R12, R13]
+# R15 : signed 선언, signed 곱셈, 부호 확장, 산술 시프트 (0-2 mac_pipe의 전제). INT8 × INT8 곱을 26비트로 누산한다.
+R15 = Case(
+    name='r15_signed_mac',
+    top='r15_signed_mac',
+    tb='tb_r15_signed_mac',
+    sources=[CASE_DIR / 'r15_signed_mac.sv'],
+    packages=[],
+    tb_source=TB_DIR / 'tb_r15_signed_mac.sv',
+    formal=None,
+)
+
+# R16 : 모듈 안 unpacked 메모리 배열 (C 형식 크기 선언), 변수 인덱스 동기 쓰기와 조합 읽기 (0-2 async_fifo의 전제).
+R16 = Case(
+    name='r16_mem_array',
+    top='r16_mem_array',
+    tb='tb_r16_mem_array',
+    sources=[CASE_DIR / 'r16_mem_array.sv'],
+    packages=[],
+    tb_source=TB_DIR / 'tb_r16_mem_array.sv',
+    formal=None,
+)
+
+CASES = [R01, R02, R03, R04A, R04B, R05A, R05B, R06, R07, R08, R09, R10, R14A, R14B, R11, R12, R13, R15, R16]
 
 
 #------------------------------------------------------------

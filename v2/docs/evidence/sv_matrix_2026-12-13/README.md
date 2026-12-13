@@ -1,10 +1,10 @@
 # 0-1 SV 도구 호환 매트릭스 최종 실행 증거 (2026-12-13)
 
-상태 : 0-1 결과의 증거 사본이다. 0-1 결과는 2026-12-13에 승인되었다.
+상태 : 0-1 결과의 증거 사본이다. R01 ~ R14(사례 17개)는 2026-12-13에 승인되었고, R15·R16은 그 뒤 0-2 준비로 더한 행이다.
 
 ## 1. 무엇인가
 
-`v2/flow/sv_matrix/run_sv_matrix.py`를 인수 없이 한 번 돌린 최종 전체 실행(17개 사례, 8개 열)의 결과다. 행별 판정과 규칙은 `v2/docs/sv_subset.md`, 시험 방법과 결정은 `v2/flow/sv_matrix/README.md`에 있다.
+`v2/flow/sv_matrix/run_sv_matrix.py`를 인수 없이 한 번 돌린 최종 전체 실행(19개 사례, 8개 열)의 결과다. 행별 판정과 규칙은 `v2/docs/sv_subset.md`, 시험 방법과 결정은 `v2/flow/sv_matrix/README.md`에 있다.
 
 | 파일 | 내용 |
 |---|---|
@@ -14,8 +14,8 @@
 ## 2. 만든 방법
 
 - 명령 : 저장소 루트에서 `python3 -B v2/flow/sv_matrix/run_sv_matrix.py`. 종료 코드 0.
-- 원본 실행 폴더 : `build/sv_matrix/run_sufasc62` (Git 제외 폴더라 저장소에는 없다).
-- 칸 상태는 그 직전 전체 실행 `run_b3erc8pi`와 같았다.
+- 원본 실행 폴더 : `build/sv_matrix/run__zv1tjk7` (Git 제외 폴더라 저장소에는 없다).
+- R15·R16을 넣기 전의 18개 사례는 칸 상태와 사유가 그 직전 전체 실행 `run_raic09i2`와 같았다.
 - 사본을 만들 때 바꾼 것은 절대 경로뿐이다 : 저장소 경로를 `<저장소>`, OSS CAD Suite 설치 경로를 `<OSS CAD Suite>`, sv2v 설치 경로를 `<sv2v>`로 바꿨다. 그 밖의 내용은 원본과 같다.
 
 ## 3. 도구 버전
@@ -45,6 +45,8 @@ Vivado 2024.2, Verilator 5.055, Yosys 0.71+234, slang 플러그인 12.1.0+42710c
 | r11_counter_formal | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | r12_delay2 | PASS | PASS | PASS | PASS | PASS | PASS | PASS | ERROR |
 | r13_bind | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
+| r15_signed_mac | PASS | PASS | PASS | PASS | PASS | PASS | PASS | NA |
+| r16_mem_array | PASS | PASS | PASS | PASS | PASS | PASS | PASS | NA |
 
 음성 사례 `r01_negative`(선언하지 않은 net 두 곳)는 PASS로, 두 곳 모두 vl_lint의 `IMPLICIT` 경고로 잡혔다.
 

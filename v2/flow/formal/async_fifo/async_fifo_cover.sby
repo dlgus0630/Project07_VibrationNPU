@@ -1,0 +1,22 @@
+# async_fifo 형식 검증 : cover (C1 ~ C3이 실제로 도달하는지, async_fifo_checker.sv 머리말)
+# 설정은 async_fifo_prove.sby와 같다 (multiclock on, -G ADDR_W=2).
+# 엔진   : smtbmc yices (cover 모드는 abc pdr을 쓰지 않는다)
+# depth  : 전역 단계 수. 두 클럭의 상승·하강이 따로 한 단계씩이라, 리셋 + 4개 쓰기 + 동기화 + 4개 꺼냄에 넉넉한 값으로 둔다.
+# 실행   : README.md 3절
+[options]
+mode cover
+depth 60
+multiclock on
+
+[engines]
+smtbmc yices
+
+[script]
+plugin -i slang
+read_slang -D FORMAL -G ADDR_W=2 async_fifo.sv async_fifo_checker.sv async_fifo_bind.sv --top async_fifo
+prep -top async_fifo
+
+[files]
+../../../rtl/common/async_fifo.sv
+async_fifo_checker.sv
+async_fifo_bind.sv

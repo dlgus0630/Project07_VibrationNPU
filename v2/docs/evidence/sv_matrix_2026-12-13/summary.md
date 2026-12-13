@@ -1,6 +1,6 @@
 # SV 도구 호환 매트릭스 실행 결과
 
-실행 폴더 : build/sv_matrix/run_sufasc62
+실행 폴더 : build/sv_matrix/run__zv1tjk7
 
 칸은 실행기의 상태와 경고 줄 수다. ○·△·× 기호는 사람이 로그를 읽고 정한다 (v2/flow/sv_matrix/README.md 4절).
 
@@ -23,6 +23,8 @@
 | r11_counter_formal | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) |
 | r12_delay2 | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | ERROR (경고 0) |
 | r13_bind | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) |
+| r15_signed_mac | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
+| r16_mem_array | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
 
 ## 칸별 사유와 로그
 
@@ -162,6 +164,22 @@
 - r13_bind ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r01_counter TC1-TC6 (reset, count, hold, at_max, wrap, reset priority) (로그 : r13_bind/ys_slang/yosys.log, r13_bind/ys_slang/netlist_xvlog.log, r13_bind/ys_slang/netlist_xelab.log, r13_bind/ys_slang/netlist_xsim.log)
 - r13_bind sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r01_counter TC1-TC6 (reset, count, hold, at_max, wrap, reset priority) (로그 : r13_bind/sv2v_ys/sv2v.log, r13_bind/sv2v_ys/yosys.log, r13_bind/sv2v_ys/netlist_xvlog.log, r13_bind/sv2v_ys/netlist_xelab.log, r13_bind/sv2v_ys/netlist_xsim.log)
 - r13_bind sby : PASS, 경고 0, true job (expect PASS) [r13_bind_true] DONE (PASS, rc=0) / false job (expect FAIL) [r13_bind_false] DONE (FAIL, rc=2), failed assertion r01_counter.\u_false_checker.false_property_proc at r13_false_checker.sv:25.7-25.31 (로그 : r13_bind/sby/sby_true.log, r13_bind/sby/r13_bind_true/model/design.log, r13_bind/sby/sby_false.log, r13_bind/sby/r13_bind_false/model/design.log)
+- r15_signed_mac xsim : PASS, 경고 0, xsim PASS : TEST PASS tb_r15_signed_mac TC1-TC8 (reset, clear, add, subtract, hold, shift sign, min product, reset priority) (로그 : r15_signed_mac/xsim/xvlog.log, r15_signed_mac/xsim/xelab.log, r15_signed_mac/xsim/xsim.log)
+- r15_signed_mac viv_syn : PASS, 경고 1, netlist xsim PASS : TEST PASS tb_r15_signed_mac TC1-TC8 (reset, clear, add, subtract, hold, shift sign, min product, reset priority) (로그 : r15_signed_mac/viv_syn/vivado.log, r15_signed_mac/viv_syn/netlist_xvlog.log, r15_signed_mac/viv_syn/netlist_xelab.log, r15_signed_mac/viv_syn/netlist_xsim.log)
+- r15_signed_mac vl_lint : PASS, 경고 0, verilator --lint-only : no %Error (로그 : r15_signed_mac/vl_lint/verilator_lint.log)
+- r15_signed_mac vl_sim : PASS, 경고 0, run : TEST PASS tb_r15_signed_mac TC1-TC8 (reset, clear, add, subtract, hold, shift sign, min product, reset priority) (로그 : r15_signed_mac/vl_sim/verilator_build.log, r15_signed_mac/vl_sim/verilator_run.log)
+- r15_signed_mac ys_sv : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r15_signed_mac TC1-TC8 (reset, clear, add, subtract, hold, shift sign, min product, reset priority) (로그 : r15_signed_mac/ys_sv/yosys.log, r15_signed_mac/ys_sv/netlist_xvlog.log, r15_signed_mac/ys_sv/netlist_xelab.log, r15_signed_mac/ys_sv/netlist_xsim.log)
+- r15_signed_mac ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r15_signed_mac TC1-TC8 (reset, clear, add, subtract, hold, shift sign, min product, reset priority) (로그 : r15_signed_mac/ys_slang/yosys.log, r15_signed_mac/ys_slang/netlist_xvlog.log, r15_signed_mac/ys_slang/netlist_xelab.log, r15_signed_mac/ys_slang/netlist_xsim.log)
+- r15_signed_mac sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r15_signed_mac TC1-TC8 (reset, clear, add, subtract, hold, shift sign, min product, reset priority) (로그 : r15_signed_mac/sv2v_ys/sv2v.log, r15_signed_mac/sv2v_ys/yosys.log, r15_signed_mac/sv2v_ys/netlist_xvlog.log, r15_signed_mac/sv2v_ys/netlist_xelab.log, r15_signed_mac/sv2v_ys/netlist_xsim.log)
+- r15_signed_mac sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
+- r16_mem_array xsim : PASS, 경고 0, xsim PASS : TEST PASS tb_r16_mem_array TC1-TC5 (write and read 8, no write, overwrite, read during write, comb read) (로그 : r16_mem_array/xsim/xvlog.log, r16_mem_array/xsim/xelab.log, r16_mem_array/xsim/xsim.log)
+- r16_mem_array viv_syn : PASS, 경고 1, netlist xsim PASS : TEST PASS tb_r16_mem_array TC1-TC5 (write and read 8, no write, overwrite, read during write, comb read) (로그 : r16_mem_array/viv_syn/vivado.log, r16_mem_array/viv_syn/netlist_xvlog.log, r16_mem_array/viv_syn/netlist_xelab.log, r16_mem_array/viv_syn/netlist_xsim.log)
+- r16_mem_array vl_lint : PASS, 경고 0, verilator --lint-only : no %Error (로그 : r16_mem_array/vl_lint/verilator_lint.log)
+- r16_mem_array vl_sim : PASS, 경고 0, run : TEST PASS tb_r16_mem_array TC1-TC5 (write and read 8, no write, overwrite, read during write, comb read) (로그 : r16_mem_array/vl_sim/verilator_build.log, r16_mem_array/vl_sim/verilator_run.log)
+- r16_mem_array ys_sv : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r16_mem_array TC1-TC5 (write and read 8, no write, overwrite, read during write, comb read) (로그 : r16_mem_array/ys_sv/yosys.log, r16_mem_array/ys_sv/netlist_xvlog.log, r16_mem_array/ys_sv/netlist_xelab.log, r16_mem_array/ys_sv/netlist_xsim.log)
+- r16_mem_array ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r16_mem_array TC1-TC5 (write and read 8, no write, overwrite, read during write, comb read) (로그 : r16_mem_array/ys_slang/yosys.log, r16_mem_array/ys_slang/netlist_xvlog.log, r16_mem_array/ys_slang/netlist_xelab.log, r16_mem_array/ys_slang/netlist_xsim.log)
+- r16_mem_array sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r16_mem_array TC1-TC5 (write and read 8, no write, overwrite, read during write, comb read) (로그 : r16_mem_array/sv2v_ys/sv2v.log, r16_mem_array/sv2v_ys/yosys.log, r16_mem_array/sv2v_ys/netlist_xvlog.log, r16_mem_array/sv2v_ys/netlist_xelab.log, r16_mem_array/sv2v_ys/netlist_xsim.log)
+- r16_mem_array sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
 
 ## 음성 사례
 
