@@ -18,6 +18,7 @@
 //        TC7 in_valid 1, 0, 1 : clear, 2 · 3 → 6, 빈 클럭, 4 · 5 → 26 (acc_valid 1, 0, 1)
 //        TC8 clear, -128 · -128 뒤 같은 곱 2046번 더 → 2047항 33538048, 한 번 더 → 2048항 -33554432 (26비트 되돌아감)
 //        TC9 clear, 3 · 3을 넣은 다음 클럭에 rst '1' → 리셋을 푼 뒤 LATENCY + 3클럭 동안 acc_valid '0' (리셋 우선)
+//        TC10 clear, 85 · 85 → 7225, 85 · -86 → -85 (이웃한 입력 비트가 모두 다른 값)
 // 근거 : v2/docs/0-2_flow_test_design.md 3절(3.2 인터페이스, 3.3 구조, 3.5 수치), 5절, 7절 M1 ~ M4·R1
 //------------------------------------------------------------
 
@@ -432,10 +433,43 @@ module tb_mac_pipe #(
       end
 
       //------------------------------------------------------
+      // TC10 : 입력 비트 구별
+      //------------------------------------------------------
+      // TC10 : (clear, 85 · 85) 한 클럭 → acc_out 7225, 이어서 85 · -86 한 클럭 → 7225 - 7310 = -85
+      // 85 = 8'b0101_0101, -86 = 8'b1010_1010으로 이웃한 비트가 모두 다르다.
+      // TC1 ~ TC9의 a·b 값은 모두 3번과 4번, 5번과 6번 비트가 같아서 그 두 비트가 뒤바뀐 연결을 구별하지 못한다.
+      // 예 : a_in[3]과 a_in[4]가 바뀌면 85가 77이 되어 첫 결과가 6545다.
+      // TC9의 리셋 뒤 첫 입력이라 clear와 함께 보낸다.
+      in_valid = 1'b1;
+      clear    = 1'b1;
+      a_in     = 8'sd85;
+      b_in     = 8'sd85;
+      @(negedge clk);
+      in_valid = 1'b0;
+      clear    = 1'b0;
+      repeat (LATENCY - 1) @(negedge clk);
+      assert (acc_out == 26'sd7225)
+      else begin
+         $error("TC10 FAIL : acc_out %0d for clear 85 x 85, expected 7225", acc_out);
+         error_count++;
+      end
+      in_valid = 1'b1;
+      a_in     = 8'sd85;
+      b_in     = -8'sd86;
+      @(negedge clk);
+      in_valid = 1'b0;
+      repeat (LATENCY - 1) @(negedge clk);
+      assert (acc_out == -26'sd85)
+      else begin
+         $error("TC10 FAIL : acc_out %0d after adding 85 x -86, expected -85", acc_out);
+         error_count++;
+      end
+
+      //------------------------------------------------------
       // 결과 출력과 끝 : TC에서 FAIL이 하나라도 있으면 TEST PASS를 찍지 않는다
       //------------------------------------------------------
       if (error_count == 0) begin
-         $display("TEST PASS tb_mac_pipe MUL_STAGES %0d TC1-TC9 (reset, clear start, accumulate, clear without valid, extremes, negative sum, bubble, wrap, reset priority)", MUL_STAGES);
+         $display("TEST PASS tb_mac_pipe MUL_STAGES %0d TC1-TC10 (reset, clear start, accumulate, clear without valid, extremes, negative sum, bubble, wrap, reset priority, bit distinction)", MUL_STAGES);
       end
       else begin
          $display("TEST FAIL tb_mac_pipe MUL_STAGES %0d errors %0d", MUL_STAGES, error_count);

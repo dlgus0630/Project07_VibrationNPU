@@ -311,7 +311,74 @@ R16 = Case(
     formal=None,
 )
 
-CASES = [R01, R02, R03, R04A, R04B, R05A, R05B, R06, R07, R08, R09, R10, R14A, R14B, R11, R12, R13, R15, R16]
+# R17 : 이름 붙인 signed 형(typedef), 이름 형 캐스트, signed 형 포트 (C01 · C02 · C03 · C06). TB는 패키지를 import하지 않는다.
+R17 = Case(
+    name='r17_signed_types',
+    top='r17_signed_types',
+    tb='tb_r17_signed_types',
+    sources=[CASE_DIR / 'r17_types_pkg.sv', CASE_DIR / 'r17_int8_mul.sv', CASE_DIR / 'r17_signed_types.sv'],
+    packages=[],
+    tb_source=TB_DIR / 'tb_r17_signed_types.sv',
+    formal=None,
+)
+
+# R18 : 식의 폭·부호 규칙 (C04 부분 선택, C07 signed 비교, C10 단항 음수, C12 연결 안 곱, C30 ?:, C35 signed·unsigned 비교).
+R18 = Case(
+    name='r18_expr_rules',
+    top='r18_expr_rules',
+    tb='tb_r18_expr_rules',
+    sources=[CASE_DIR / 'r18_expr_rules.sv'],
+    packages=[],
+    tb_source=TB_DIR / 'tb_r18_expr_rules.sv',
+    formal=None,
+)
+
+# R19 : 가변량 시프트와 축약 OR (C08 signed >>>, C09 <<, C39 |x). 시프트 양은 입력 신호다.
+R19 = Case(
+    name='r19_shift_reduce',
+    top='r19_shift_reduce',
+    tb='tb_r19_shift_reduce',
+    sources=[CASE_DIR / 'r19_shift_reduce.sv'],
+    packages=[],
+    tb_source=TB_DIR / 'tb_r19_shift_reduce.sv',
+    formal=None,
+)
+
+# R20 : 가변 위치 부분 선택 [base +: 8] (C13 조합 읽기, C14 레지스터 바이트 쓰기). base는 {lane, 3'b000}이다.
+R20 = Case(
+    name='r20_indexed_part_select',
+    top='r20_indexed_part_select',
+    tb='tb_r20_indexed_part_select',
+    sources=[CASE_DIR / 'r20_indexed_part_select.sv'],
+    packages=[],
+    tb_source=TB_DIR / 'tb_r20_indexed_part_select.sv',
+    formal=None,
+)
+
+# R21 : 동기 읽기 메모리 (C15 동기 읽기, C18 같은 주소 읽는 중 쓰기). 한 always_ff에서 쓰기와 읽기를 한다.
+R21 = Case(
+    name='r21_sync_read_mem',
+    top='r21_sync_read_mem',
+    tb='tb_r21_sync_read_mem',
+    sources=[CASE_DIR / 'r21_sync_read_mem.sv'],
+    packages=[],
+    tb_source=TB_DIR / 'tb_r21_sync_read_mem.sv',
+    formal=None,
+)
+
+# R22 : 절차적 for (C24 function automatic 안, C25 always_ff 리셋 안, C27 always_comb 안). 반복 횟수는 상수다.
+R22 = Case(
+    name='r22_procedural_for',
+    top='r22_procedural_for',
+    tb='tb_r22_procedural_for',
+    sources=[CASE_DIR / 'r22_procedural_for.sv'],
+    packages=[],
+    tb_source=TB_DIR / 'tb_r22_procedural_for.sv',
+    formal=None,
+)
+
+CASES = [R01, R02, R03, R04A, R04B, R05A, R05B, R06, R07, R08, R09, R10, R14A, R14B, R11, R12, R13, R15, R16,
+         R17, R18, R19, R20, R21, R22]
 
 
 #------------------------------------------------------------

@@ -97,7 +97,7 @@ OpenROAD 감싸개에도 `QT_PLUGIN_PATH`를 넣었다. 빠지면 마지막 보�
 | 상세 배선 | 위반 182 → 0, 반복 끝에 해소. 단계 시간 535 s (전체 562 s 가운데) |
 | GDS | `6_final.gds` |
 
-- 작은 다이(이용률 40 %로 정한 면적)에 입출력 핀이 60개라 핀 주변이 붐벼 상세 배선이 오래 걸린 것으로 본다 [판단]. mac_pipe도 핀 수가 비슷하므로 다이 크기나 핀 배치를 따로 정할 수 있다.
+- 다이는 111.025 × 111.025 µm(이용률 40 %로 정한 면적, 코어 11,516 µm²)이고 신호 핀은 72개다(DEF `PINS 74`에서 전원 2개를 뺌). 둘레 444 µm에 핀 72개면 핀 하나에 약 6.2 µm라, 핀이 몰려서 상세 배선이 오래 걸렸다고 단정할 수 없다. 원인은 로그로 따로 본다 [미확인]. (처음 기록의 "핀 60개, 핀 주변이 붐빔"은 핀 수를 잘못 센 것이라 고쳤다.)
 - 최소 주기 8.37 ns에는 입력 지연 2 ns가 들어 있다. 입력 포트 → 곱셈 → 덧셈 → 누산 레지스터 경로다.
 
 ## 5. DRC·LVS 확인 (sky130hd/gcd, 2026-12-13)
@@ -121,11 +121,58 @@ OpenROAD 감싸개에도 `QT_PLUGIN_PATH`를 넣었다. 빠지면 마지막 보�
 
 `top_cell`은 고친 커밋의 Makefile이 넘기는 값이라, 고른 커밋의 `make lvs`로는 줄 수 없어 KLayout을 직접 부른다.
 
-## 6. 남은 일
+## 6. 게이트 수준 시뮬레이션 (2026-12-13)
 
-1. 게이트 수준 시뮬레이션용 SKY130 셀 모델 준비(ORFS 사본에는 셀 Verilog 모델이 없다)
-2. mac_pipe와 async_fifo의 설계 설정(`config.mk`, SDC)을 이 폴더에 둔다
+ORFS 사본의 `platforms/sky130hd`에는 셀 Verilog 모델이 없어 따로 받았다. 기능 확인용이며 지연은 넣지 않는다.
 
-## 7. 시간 제한
+### 셀 모델
+
+| 항목 | 값 |
+|---|---|
+| 판 | open_pdks `354ca965b3ea7bc881dc849e27f00d1e1d7a2376`(2026-12-11) 빌드의 `sky130_fd_sc_hd` |
+| 파일 | ciel-releases 자산 `sky130_fd_sc_hd.tar.zst` (127,123,452 B). 관리 도구(Ciel)는 설치하지 않고 압축본만 받았다 |
+| SHA-256 | `8c89f2b1a6c0ea473461c830c5b5b1a0ec689917d991d9ab55e27fbc11c56858` (릴리스 페이지 digest와 일치) |
+| 꺼낸 것 | `sky130A/libs.ref/sky130_fd_sc_hd/verilog/`의 `primitives.v`(UDP 묶음)와 `sky130_fd_sc_hd.v`(셀 통합본)만 `<도구 폴더>/sky130_fd_sc_hd-354ca965/verilog/`에 둔다. 두 파일 머리에 Apache-2.0 고지 |
+| xsim용 사본 | `verilog_xsim/` : 두 파일에서 `` `default_nettype none `` 줄만 `` `default_nettype wire ``로 바꿨다(23줄, 2,194줄, 다른 줄 변경 없음). 원본 그대로는 xvlog가 UDP 포트 선언을 `VRFC 10-1103`·`10-3594`·`10-9035` 오류로 거부한다 |
+
+ORFS의 Liberty와 같은 판이라는 확인은 없다. 셀 기능은 판 사이에 바뀌지 않는다고 보고 쓴다 [판단].
+
+### 실행 방법 (xsim)
+
+```
+xvlog -d FUNCTIONAL -d "UNIT_DELAY=#0" <모델>/primitives.v <모델>/sky130_fd_sc_hd.v <넷리스트>.v
+xvlog -sv <TB>.sv
+xelab -debug off <TB 최상위> -s sim
+xsim sim -R
+```
+
+- `<모델>` = `<도구 폴더>/sky130_fd_sc_hd-354ca965/verilog_xsim`, `<넷리스트>` = ORFS `results/<플랫폼>/<설계>/base/`의 `6_final.v`(배선 뒤) 또는 `1_2_yosys.v`(합성 뒤).
+- 매크로는 모델과 넷리스트를 읽는 첫 xvlog에만 준다. `FUNCTIONAL`은 기능 모델을 고르고, `UNIT_DELAY=#0`은 플립플롭 UDP에 지연을 넣지 않는다. `USE_POWER_PINS`는 정의하지 않는다(ORFS `6_final.v`에 전원 핀이 없다).
+- TB는 RTL용을 그대로 쓴다. 넷리스트는 파라미터가 없으므로 TB가 파라미터 없이 이름 연결로 DUT를 부를 때만 바로 쓸 수 있다. 포트 순서는 넷리스트마다 달라도 이름 연결이라 상관없다.
+- 지연이 0이라 같은 시각 안의 순서 문제가 생길 수 있다. 입력을 하강 에지에서 바꾸고 출력을 하강 에지에서 읽는 TB 형식이면 피한다.
+
+### 확인 결과 (R15 사례)
+
+4절의 `r15_signed_mac` 결과에 기존 `v2/flow/sv_matrix/tb/tb_r15_signed_mac.sv`를 붙였다.
+
+| 넷리스트 | 결과 |
+|---|---|
+| `6_final.v` (배선 뒤) | `TEST PASS tb_r15_signed_mac TC1-TC8`. xelab 경고 1건은 부하용 클럭 버퍼(`clkload0`)의 출력 `X` 미연결 |
+| `1_2_yosys.v` (합성 뒤) | `TEST PASS tb_r15_signed_mac TC1-TC8`, 경고 0 |
+| 대조 : `6_final.v` 사본에서 `a_in[0]`·`a_in[7]` 입력 버퍼 연결을 맞바꿈 | `TEST FAIL … errors 7` (TC2 : 3이 −126이 되어 acc_out 630) |
+
+- 처음 대조로 `a_in[0]`·`a_in[1]`을 맞바꿨을 때는 PASS였다. 이 TB의 `a_in` 값(3, −128, 127, −1)은 모두 0번과 1번 비트가 같아 그 바꿈을 구별하지 못한다. 매트릭스 TB의 한계다. 같은 방법으로 `v2/tb/tb_mac_pipe.sv`를 보니 a·b 모두 3·4번, 5·6번 비트가 늘 같아 TC10(85 · 85, 85 · -86)을 더했다. `tb_async_fifo.sv`의 쓰기 데이터는 모든 비트 쌍이 구별된다.
+
+## 7. 남은 일
+
+1. mac_pipe와 async_fifo의 설계 설정(`config.mk`, SDC)을 이 폴더에 둔다
+2. 두 모듈의 RTL이 나오면 6절 방법으로 기존 TB(`v2/tb/`)를 배선 뒤 넷리스트에 붙인다. async_fifo는 두 클럭이라 지연 0 모델에서 동기화기 동작만 본다(준안정은 보지 못한다)
+3. 큰 메모리 처리는 1단계에서 정한다. 고른 ORFS의 `SYNTH_MEMORY_MAX_BITS` 기본값은 4,096 bit이고(`scripts/variables.yaml`), 합성 중 추론 메모리 하나가 이 값을 넘으면 `mem_dump.py`가 흐름을 멈춘다. async_fifo(8 bit × 8 = 64 bit)는 해당 없다.
+   - `platforms/sky130ram`의 미리 만든 매크로 4종(1rw1r) 가운데 비트당 면적이 가장 작은 것은 128×256(1,141.72 × 632.475 µm, 22.04 µm²/bit)이다 [계산].
+   - 같은 셀 라이브러리에서 `edfxtp_1`(30.03 µm²)과 `mux4_1` 읽기 트리 몫(26.28 ÷ 3 ≈ 8.76 µm²)을 더하면 플립플롭 방식은 비트당 약 38.8 µm²다. 디코더·배선은 뺀 값이다 [계산].
+   - 매크로 전원 핀은 소문자 `vdd`·`gnd`이고 `platforms/sky130hd/pdn.tcl`의 전역 연결 패턴(`VDD`, `VPWR`, `VSS`, `VGND` 등)에 걸리지 않는다. 연결하려면 전역 연결을 더해야 한다(미검증).
+   - 매크로 Liberty의 최소 주기 0.102 ns, 클럭→출력 0.37 ns는 32 Kbit SRAM 값으로 믿기 어려워 타이밍 근거로 쓰지 않는다 [판단].
+
+## 8. 시간 제한
 
 ASIC 흐름이 1주 안에 끝나지 않으면 OpenLane 2로 바꾼다. 2주를 넘기면 "Yosys 합성 + 정적 타이밍"까지만 하고 그렇게 적는다. 시작일은 3번(기본 예제)을 처음 돌린 날로 한다.

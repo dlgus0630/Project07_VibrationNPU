@@ -1,6 +1,6 @@
 # SV 도구 호환 매트릭스 실행 결과
 
-실행 폴더 : build/sv_matrix/run__zv1tjk7
+실행 폴더 : build/sv_matrix/run_yukzwnpc
 
 칸은 실행기의 상태와 경고 줄 수다. ○·△·× 기호는 사람이 로그를 읽고 정한다 (v2/flow/sv_matrix/README.md 4절).
 
@@ -25,6 +25,12 @@
 | r13_bind | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) |
 | r15_signed_mac | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
 | r16_mem_array | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
+| r17_signed_types | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | ERROR (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
+| r18_expr_rules | PASS (경고 0) | PASS (경고 81) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
+| r19_shift_reduce | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
+| r20_indexed_part_select | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
+| r21_sync_read_mem | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
+| r22_procedural_for | PASS (경고 0) | PASS (경고 1) | PASS (경고 0) | PASS (경고 0) | ERROR (경고 0) | PASS (경고 0) | PASS (경고 0) | NA (경고 0) |
 
 ## 칸별 사유와 로그
 
@@ -180,6 +186,54 @@
 - r16_mem_array ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r16_mem_array TC1-TC5 (write and read 8, no write, overwrite, read during write, comb read) (로그 : r16_mem_array/ys_slang/yosys.log, r16_mem_array/ys_slang/netlist_xvlog.log, r16_mem_array/ys_slang/netlist_xelab.log, r16_mem_array/ys_slang/netlist_xsim.log)
 - r16_mem_array sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r16_mem_array TC1-TC5 (write and read 8, no write, overwrite, read during write, comb read) (로그 : r16_mem_array/sv2v_ys/sv2v.log, r16_mem_array/sv2v_ys/yosys.log, r16_mem_array/sv2v_ys/netlist_xvlog.log, r16_mem_array/sv2v_ys/netlist_xelab.log, r16_mem_array/sv2v_ys/netlist_xsim.log)
 - r16_mem_array sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
+- r17_signed_types xsim : PASS, 경고 0, xsim PASS : TEST PASS tb_r17_signed_types TC1-TC3 (C01-C02 name cast, C03 byte cast, C06 int8 ports) (로그 : r17_signed_types/xsim/xvlog.log, r17_signed_types/xsim/xelab.log, r17_signed_types/xsim/xsim.log)
+- r17_signed_types viv_syn : PASS, 경고 1, netlist xsim PASS : TEST PASS tb_r17_signed_types TC1-TC3 (C01-C02 name cast, C03 byte cast, C06 int8 ports) (로그 : r17_signed_types/viv_syn/vivado.log, r17_signed_types/viv_syn/netlist_xvlog.log, r17_signed_types/viv_syn/netlist_xelab.log, r17_signed_types/viv_syn/netlist_xsim.log)
+- r17_signed_types vl_lint : PASS, 경고 0, verilator --lint-only : no %Error (로그 : r17_signed_types/vl_lint/verilator_lint.log)
+- r17_signed_types vl_sim : PASS, 경고 0, run : TEST PASS tb_r17_signed_types TC1-TC3 (C01-C02 name cast, C03 byte cast, C06 int8 ports) (로그 : r17_signed_types/vl_sim/verilator_build.log, r17_signed_types/vl_sim/verilator_run.log)
+- r17_signed_types ys_sv : ERROR, 경고 0, yosys : exit code 1: <저장소>/v2/flow/sv_matrix/cases/r17_int8_mul.sv:17: ERROR: syntax error, unexpected TOK_IMPORT, expecting '#' or '(' or ';' (로그 : r17_signed_types/ys_sv/yosys.log)
+- r17_signed_types ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r17_signed_types TC1-TC3 (C01-C02 name cast, C03 byte cast, C06 int8 ports) (로그 : r17_signed_types/ys_slang/yosys.log, r17_signed_types/ys_slang/netlist_xvlog.log, r17_signed_types/ys_slang/netlist_xelab.log, r17_signed_types/ys_slang/netlist_xsim.log)
+- r17_signed_types sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r17_signed_types TC1-TC3 (C01-C02 name cast, C03 byte cast, C06 int8 ports) (로그 : r17_signed_types/sv2v_ys/sv2v.log, r17_signed_types/sv2v_ys/yosys.log, r17_signed_types/sv2v_ys/netlist_xvlog.log, r17_signed_types/sv2v_ys/netlist_xelab.log, r17_signed_types/sv2v_ys/netlist_xsim.log)
+- r17_signed_types sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
+- r18_expr_rules xsim : PASS, 경고 0, xsim PASS : TEST PASS tb_r18_expr_rules TC1-TC6 (C04 part select, C07 signed compare, C10 negate, C12 concat product, C30 conditional, C35 mixed compare) (로그 : r18_expr_rules/xsim/xvlog.log, r18_expr_rules/xsim/xelab.log, r18_expr_rules/xsim/xsim.log)
+- r18_expr_rules viv_syn : PASS, 경고 81, netlist xsim PASS : TEST PASS tb_r18_expr_rules TC1-TC6 (C04 part select, C07 signed compare, C10 negate, C12 concat product, C30 conditional, C35 mixed compare) (로그 : r18_expr_rules/viv_syn/vivado.log, r18_expr_rules/viv_syn/netlist_xvlog.log, r18_expr_rules/viv_syn/netlist_xelab.log, r18_expr_rules/viv_syn/netlist_xsim.log)
+- r18_expr_rules vl_lint : PASS, 경고 1, verilator --lint-only : no %Error (로그 : r18_expr_rules/vl_lint/verilator_lint.log)
+- r18_expr_rules vl_sim : PASS, 경고 0, run : TEST PASS tb_r18_expr_rules TC1-TC6 (C04 part select, C07 signed compare, C10 negate, C12 concat product, C30 conditional, C35 mixed compare) (로그 : r18_expr_rules/vl_sim/verilator_build.log, r18_expr_rules/vl_sim/verilator_run.log)
+- r18_expr_rules ys_sv : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r18_expr_rules TC1-TC6 (C04 part select, C07 signed compare, C10 negate, C12 concat product, C30 conditional, C35 mixed compare) (로그 : r18_expr_rules/ys_sv/yosys.log, r18_expr_rules/ys_sv/netlist_xvlog.log, r18_expr_rules/ys_sv/netlist_xelab.log, r18_expr_rules/ys_sv/netlist_xsim.log)
+- r18_expr_rules ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r18_expr_rules TC1-TC6 (C04 part select, C07 signed compare, C10 negate, C12 concat product, C30 conditional, C35 mixed compare) (로그 : r18_expr_rules/ys_slang/yosys.log, r18_expr_rules/ys_slang/netlist_xvlog.log, r18_expr_rules/ys_slang/netlist_xelab.log, r18_expr_rules/ys_slang/netlist_xsim.log)
+- r18_expr_rules sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r18_expr_rules TC1-TC6 (C04 part select, C07 signed compare, C10 negate, C12 concat product, C30 conditional, C35 mixed compare) (로그 : r18_expr_rules/sv2v_ys/sv2v.log, r18_expr_rules/sv2v_ys/yosys.log, r18_expr_rules/sv2v_ys/netlist_xvlog.log, r18_expr_rules/sv2v_ys/netlist_xelab.log, r18_expr_rules/sv2v_ys/netlist_xsim.log)
+- r18_expr_rules sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
+- r19_shift_reduce xsim : PASS, 경고 0, xsim PASS : TEST PASS tb_r19_shift_reduce TC1-TC3 (C08 arithmetic shift, C09 left shift, C39 reduction or) (로그 : r19_shift_reduce/xsim/xvlog.log, r19_shift_reduce/xsim/xelab.log, r19_shift_reduce/xsim/xsim.log)
+- r19_shift_reduce viv_syn : PASS, 경고 1, netlist xsim PASS : TEST PASS tb_r19_shift_reduce TC1-TC3 (C08 arithmetic shift, C09 left shift, C39 reduction or) (로그 : r19_shift_reduce/viv_syn/vivado.log, r19_shift_reduce/viv_syn/netlist_xvlog.log, r19_shift_reduce/viv_syn/netlist_xelab.log, r19_shift_reduce/viv_syn/netlist_xsim.log)
+- r19_shift_reduce vl_lint : PASS, 경고 0, verilator --lint-only : no %Error (로그 : r19_shift_reduce/vl_lint/verilator_lint.log)
+- r19_shift_reduce vl_sim : PASS, 경고 0, run : TEST PASS tb_r19_shift_reduce TC1-TC3 (C08 arithmetic shift, C09 left shift, C39 reduction or) (로그 : r19_shift_reduce/vl_sim/verilator_build.log, r19_shift_reduce/vl_sim/verilator_run.log)
+- r19_shift_reduce ys_sv : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r19_shift_reduce TC1-TC3 (C08 arithmetic shift, C09 left shift, C39 reduction or) (로그 : r19_shift_reduce/ys_sv/yosys.log, r19_shift_reduce/ys_sv/netlist_xvlog.log, r19_shift_reduce/ys_sv/netlist_xelab.log, r19_shift_reduce/ys_sv/netlist_xsim.log)
+- r19_shift_reduce ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r19_shift_reduce TC1-TC3 (C08 arithmetic shift, C09 left shift, C39 reduction or) (로그 : r19_shift_reduce/ys_slang/yosys.log, r19_shift_reduce/ys_slang/netlist_xvlog.log, r19_shift_reduce/ys_slang/netlist_xelab.log, r19_shift_reduce/ys_slang/netlist_xsim.log)
+- r19_shift_reduce sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r19_shift_reduce TC1-TC3 (C08 arithmetic shift, C09 left shift, C39 reduction or) (로그 : r19_shift_reduce/sv2v_ys/sv2v.log, r19_shift_reduce/sv2v_ys/yosys.log, r19_shift_reduce/sv2v_ys/netlist_xvlog.log, r19_shift_reduce/sv2v_ys/netlist_xelab.log, r19_shift_reduce/sv2v_ys/netlist_xsim.log)
+- r19_shift_reduce sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
+- r20_indexed_part_select xsim : PASS, 경고 0, xsim PASS : TEST PASS tb_r20_indexed_part_select TC1-TC2 (C13 indexed read, C14 indexed write) (로그 : r20_indexed_part_select/xsim/xvlog.log, r20_indexed_part_select/xsim/xelab.log, r20_indexed_part_select/xsim/xsim.log)
+- r20_indexed_part_select viv_syn : PASS, 경고 1, netlist xsim PASS : TEST PASS tb_r20_indexed_part_select TC1-TC2 (C13 indexed read, C14 indexed write) (로그 : r20_indexed_part_select/viv_syn/vivado.log, r20_indexed_part_select/viv_syn/netlist_xvlog.log, r20_indexed_part_select/viv_syn/netlist_xelab.log, r20_indexed_part_select/viv_syn/netlist_xsim.log)
+- r20_indexed_part_select vl_lint : PASS, 경고 0, verilator --lint-only : no %Error (로그 : r20_indexed_part_select/vl_lint/verilator_lint.log)
+- r20_indexed_part_select vl_sim : PASS, 경고 0, run : TEST PASS tb_r20_indexed_part_select TC1-TC2 (C13 indexed read, C14 indexed write) (로그 : r20_indexed_part_select/vl_sim/verilator_build.log, r20_indexed_part_select/vl_sim/verilator_run.log)
+- r20_indexed_part_select ys_sv : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r20_indexed_part_select TC1-TC2 (C13 indexed read, C14 indexed write) (로그 : r20_indexed_part_select/ys_sv/yosys.log, r20_indexed_part_select/ys_sv/netlist_xvlog.log, r20_indexed_part_select/ys_sv/netlist_xelab.log, r20_indexed_part_select/ys_sv/netlist_xsim.log)
+- r20_indexed_part_select ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r20_indexed_part_select TC1-TC2 (C13 indexed read, C14 indexed write) (로그 : r20_indexed_part_select/ys_slang/yosys.log, r20_indexed_part_select/ys_slang/netlist_xvlog.log, r20_indexed_part_select/ys_slang/netlist_xelab.log, r20_indexed_part_select/ys_slang/netlist_xsim.log)
+- r20_indexed_part_select sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r20_indexed_part_select TC1-TC2 (C13 indexed read, C14 indexed write) (로그 : r20_indexed_part_select/sv2v_ys/sv2v.log, r20_indexed_part_select/sv2v_ys/yosys.log, r20_indexed_part_select/sv2v_ys/netlist_xvlog.log, r20_indexed_part_select/sv2v_ys/netlist_xelab.log, r20_indexed_part_select/sv2v_ys/netlist_xsim.log)
+- r20_indexed_part_select sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
+- r21_sync_read_mem xsim : PASS, 경고 0, xsim PASS : TEST PASS tb_r21_sync_read_mem TC1-TC2 (C15 sync read, C18 read during write) (로그 : r21_sync_read_mem/xsim/xvlog.log, r21_sync_read_mem/xsim/xelab.log, r21_sync_read_mem/xsim/xsim.log)
+- r21_sync_read_mem viv_syn : PASS, 경고 1, netlist xsim PASS : TEST PASS tb_r21_sync_read_mem TC1-TC2 (C15 sync read, C18 read during write) (로그 : r21_sync_read_mem/viv_syn/vivado.log, r21_sync_read_mem/viv_syn/netlist_xvlog.log, r21_sync_read_mem/viv_syn/netlist_xelab.log, r21_sync_read_mem/viv_syn/netlist_xsim.log)
+- r21_sync_read_mem vl_lint : PASS, 경고 0, verilator --lint-only : no %Error (로그 : r21_sync_read_mem/vl_lint/verilator_lint.log)
+- r21_sync_read_mem vl_sim : PASS, 경고 0, run : TEST PASS tb_r21_sync_read_mem TC1-TC2 (C15 sync read, C18 read during write) (로그 : r21_sync_read_mem/vl_sim/verilator_build.log, r21_sync_read_mem/vl_sim/verilator_run.log)
+- r21_sync_read_mem ys_sv : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r21_sync_read_mem TC1-TC2 (C15 sync read, C18 read during write) (로그 : r21_sync_read_mem/ys_sv/yosys.log, r21_sync_read_mem/ys_sv/netlist_xvlog.log, r21_sync_read_mem/ys_sv/netlist_xelab.log, r21_sync_read_mem/ys_sv/netlist_xsim.log)
+- r21_sync_read_mem ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r21_sync_read_mem TC1-TC2 (C15 sync read, C18 read during write) (로그 : r21_sync_read_mem/ys_slang/yosys.log, r21_sync_read_mem/ys_slang/netlist_xvlog.log, r21_sync_read_mem/ys_slang/netlist_xelab.log, r21_sync_read_mem/ys_slang/netlist_xsim.log)
+- r21_sync_read_mem sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r21_sync_read_mem TC1-TC2 (C15 sync read, C18 read during write) (로그 : r21_sync_read_mem/sv2v_ys/sv2v.log, r21_sync_read_mem/sv2v_ys/yosys.log, r21_sync_read_mem/sv2v_ys/netlist_xvlog.log, r21_sync_read_mem/sv2v_ys/netlist_xelab.log, r21_sync_read_mem/sv2v_ys/netlist_xsim.log)
+- r21_sync_read_mem sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
+- r22_procedural_for xsim : PASS, 경고 0, xsim PASS : TEST PASS tb_r22_procedural_for TC1-TC3 (C24 for in function, C25 for in always_ff reset, C27 for in always_comb) (로그 : r22_procedural_for/xsim/xvlog.log, r22_procedural_for/xsim/xelab.log, r22_procedural_for/xsim/xsim.log)
+- r22_procedural_for viv_syn : PASS, 경고 1, netlist xsim PASS : TEST PASS tb_r22_procedural_for TC1-TC3 (C24 for in function, C25 for in always_ff reset, C27 for in always_comb) (로그 : r22_procedural_for/viv_syn/vivado.log, r22_procedural_for/viv_syn/netlist_xvlog.log, r22_procedural_for/viv_syn/netlist_xelab.log, r22_procedural_for/viv_syn/netlist_xsim.log)
+- r22_procedural_for vl_lint : PASS, 경고 0, verilator --lint-only : no %Error (로그 : r22_procedural_for/vl_lint/verilator_lint.log)
+- r22_procedural_for vl_sim : PASS, 경고 0, run : TEST PASS tb_r22_procedural_for TC1-TC3 (C24 for in function, C25 for in always_ff reset, C27 for in always_comb) (로그 : r22_procedural_for/vl_sim/verilator_build.log, r22_procedural_for/vl_sim/verilator_run.log)
+- r22_procedural_for ys_sv : ERROR, 경고 0, yosys : exit code 1: <저장소>/v2/flow/sv_matrix/cases/r22_procedural_for.sv:58: ERROR: syntax error, unexpected TOK_ID (로그 : r22_procedural_for/ys_sv/yosys.log)
+- r22_procedural_for ys_slang : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r22_procedural_for TC1-TC3 (C24 for in function, C25 for in always_ff reset, C27 for in always_comb) (로그 : r22_procedural_for/ys_slang/yosys.log, r22_procedural_for/ys_slang/netlist_xvlog.log, r22_procedural_for/ys_slang/netlist_xelab.log, r22_procedural_for/ys_slang/netlist_xsim.log)
+- r22_procedural_for sv2v_ys : PASS, 경고 0, netlist xsim PASS : TEST PASS tb_r22_procedural_for TC1-TC3 (C24 for in function, C25 for in always_ff reset, C27 for in always_comb) (로그 : r22_procedural_for/sv2v_ys/sv2v.log, r22_procedural_for/sv2v_ys/yosys.log, r22_procedural_for/sv2v_ys/netlist_xvlog.log, r22_procedural_for/sv2v_ys/netlist_xelab.log, r22_procedural_for/sv2v_ys/netlist_xsim.log)
+- r22_procedural_for sby : NA, 경고 0, assertion 행이 아님 (로그 : 없음)
 
 ## 음성 사례
 

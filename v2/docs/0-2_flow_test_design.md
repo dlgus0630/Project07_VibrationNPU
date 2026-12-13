@@ -164,7 +164,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 
 | 파일 | 내용 |
 |---|---|
-| `v2/tb/tb_mac_pipe.sv` | TC1 ~ TC9, parameter `MUL_STAGES` (1·2·3으로 따로 돌림) |
+| `v2/tb/tb_mac_pipe.sv` | TC1 ~ TC10, parameter `MUL_STAGES` (1·2·3으로 따로 돌림) |
 | `v2/tb/tb_async_fifo.sv` | TC1 ~ TC8, parameter `WR_PERIOD`·`RD_PERIOD` (10/13 ns, 13/10 ns) |
 | `v2/tb/README.md` | 실행 명령과 조합 |
 | `v2/flow/formal/async_fifo/` | 검사 모듈(bind), prove(`abc pdr`, multiclock)·cover 설정, README |
