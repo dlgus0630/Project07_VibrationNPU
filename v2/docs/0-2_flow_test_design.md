@@ -15,7 +15,7 @@
 | 보고서 | 면적(셀, 이용률), 목표 클럭에서의 WNS·TNS, 전력 |
 | 검사 | 흐름이 제공하는 DRC·LVS를 통과한다. 제공하지 않는 검사는 "하지 않음"으로 적는다 |
 | 게이트 수준 시뮬레이션 | 같은 TB가 합성 넷리스트에서 PASS한다. 배선 뒤 지연(SDF)을 넣지 않으면 "기능 확인용, 지연 미포함"으로 적는다 |
-| CDC 구조 (async_fifo, FPGA) | Vivado 합성 뒤 `report_cdc`에서 두 방향 모두 끝점이 전부 Safe이고(Unsafe·Unknown 0), ASYNC_REG 누락(No ASYNC_REG 열)이 0이다. 나와도 되는 규칙은 CDC-3(Info)과 CDC-6(Warning, 그레이 포인터 버스)뿐이다. Critical은 0건, ASYNC_REG 누락 규칙 CDC-2·CDC-5도 0건이다 (2026-12-14 추가, 5절) |
+| CDC 구조 (async_fifo, FPGA) | Vivado 합성 뒤 `report_cdc`에서 두 방향 모두 끝점이 전부 Safe이고(Unsafe·Unknown 0), ASYNC_REG 누락(No ASYNC_REG 열)이 0이다. 나와도 되는 규칙은 CDC-3(Info)과 CDC-6(Warning, 그레이 포인터 버스)뿐이다. Critical은 0건, ASYNC_REG 누락 규칙 CDC-2·CDC-5도 0건이다 (2026-12-14 추가, 5절). ASIC 흐름(OpenROAD)에는 같은 검사가 없어 CDC 구조는 이 FPGA 결과로만 판정한다 |
 
 시간 제한 : ASIC 흐름이 1주 안에 끝나지 않으면 대안 흐름으로 바꾸고, 2주를 넘기면 "Yosys 합성 + 정적 타이밍"까지만 하고 그렇게 적는다.
 
@@ -147,7 +147,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 ```
 
 - 도메인을 넘는 것은 그레이 포인터 두 개와, 쓰기에서 저장하고 읽기에서 읽는 메모리 내용뿐이다.
-- FPGA에서는 그레이 포인터 경로에 `set_max_delay -datapath_only`를 건다(`set_false_path`가 아님). 동기화기 레지스터에만 `ASYNC_REG`를 붙인다. 2단 동기화는 `sync_2ff` 인스턴스 두 개이고, `ASYNC_REG`는 그 모듈 범위 XDC가 붙인다(4.2절, 7절 F6). ASIC에서는 두 클럭을 비동기 클럭 묶음으로 선언한다.
+- FPGA에서는 그레이 포인터 경로에 `set_max_delay -datapath_only`를 건다(`set_false_path`가 아님). 동기화기 레지스터에만 `ASYNC_REG`를 붙인다. 2단 동기화는 `sync_2ff` 인스턴스 두 개이고, `ASYNC_REG`는 그 모듈 범위 XDC가 붙인다(4.2절, 7절 F6). ASIC에서는 두 클럭을 비동기 클럭 묶음으로 선언하되 `-allow_paths`를 붙이고, 방향마다 보내는 클럭의 주기로 `set_max_delay -ignore_clock_latency`를 건다. OpenSTA에는 `-datapath_only`와 `set_bus_skew`가 없어 그레이 포인터 비트 사이 도착 차이는 ASIC 쪽에서 묶지 못한다(`v2/flow/asic/README.md` 7절, 2026-12-14).
 
 ### 4.4 타이밍 (설명)
 
@@ -186,6 +186,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 | `v2/flow/formal/mac_pipe/` | 검사 모듈(bind), prove(`smtbmc` k-귀납)·cover 설정(MUL_STAGES 1·2·3 작업), README (2026-12-14 추가) |
 | `v2/flow/fpga/` | Vivado 흐름 스크립트(out of context 합성 → 배치 → 배선 → 보고서, funcsim 넷리스트), 두 모듈의 XDC, `sync_2ff` 모듈 범위 XDC, README (2026-12-14 추가) |
 | `v2/flow/flow02/` | 흐름 시험 실행기 : 린트, TB(xsim·Verilator), 형식 검증, FPGA 흐름, funcsim 넷리스트 시뮬레이션 29개 작업을 명령 하나로 돌리고 작업마다 PASS·FAIL·ERROR를 정한다. README (2026-12-14 추가) |
+| `v2/flow/asic/` | ORFS 설계 설정(`mac_pipe/`, `async_fifo/`의 `config.mk`·`constraint.sdc`)과 실행기 `run_asic.py`(흐름 → DRC → LVS → STA 점검, PASS·FAIL·ERROR), README 7절 (2026-12-14 추가) |
 
 - 논리 없는 포트 스텁(저장소 밖)으로 xsim·Verilator 컴파일과 실행, sby 실행까지만 확인했다. 스텁에서 나온 FAIL은 TB와 검사기가 맞는지를 말해 주지 않는다. TB의 타이밍 가정(지연 대기, 도메인을 건너는 클럭 수 2 ~ 4, 위의 걸리는 쪽 규칙)과 결함 검출력은 작업자 RTL이 생긴 뒤 확인한다.
 - mac_pipe는 2026-12-14에 저장소 밖 확인용 구현으로 TB와 형식 검증을 맞대어 보았다. TB는 MUL_STAGES 1·2·3에서 PASS, 형식 검증은 세 작업 모두 증명되었고, 결함 6가지를 둘 다 잡았다(`v2/flow/formal/mac_pipe/README.md` 4절). 확인용 구현은 저장소에 넣지 않는다.
@@ -225,8 +226,8 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 
 ## 8. 남은 준비
 
-- ASIC 흐름 설치 : OpenROAD-flow-scripts + SKY130 HD가 지시서의 추천이고 OpenLane 2가 대안이다. 이 PC에는 Docker가 없고 홈 디스크 여유가 약 28 GB다. 설치 방법은 사전 조사 결과를 받아 정하고, 시스템을 바꾸는 설치는 따로 승인을 받는다. 설치 방법과 버전(커밋 해시)은 `v2/flow/asic/README.md`에 적는다.
+- ASIC 흐름 설치 : 끝났다. OpenROAD-flow-scripts + SKY130 HD를 쓰고, 설치 방법과 버전(커밋 해시)은 `v2/flow/asic/README.md` 2절에 있다. 두 모듈의 설계 설정과 실행기는 같은 README 7절에 있다(2026-12-14).
 - slang 앞단을 ORFS에서 쓸 수 없으면 sv2v → Yosys로 넘긴다. 0-1에서 sv2v_ys 열은 사용 문법 행에서 모두 ○였다.
 - 작업자가 원하면 포트와 구역 구분선만 있는 골격 파일을 준다. 논리는 넣지 않는다.
 - FPGA 흐름 제약과 실행 스크립트는 `v2/flow/fpga/`에 준비했다(2026-12-14). 두 클럭 사이 최대 지연은 보내는 클럭 주기, 그레이 포인터 버스 스큐는 두 주기 중 작은 값이다(Vivado에 들어 있는 XPM_CDC_GRAY 제약과 같은 방식). 주기를 바꿔 Fmax를 찾는 스크립트는 아직 없다.
-- 1절과 5절의 검사를 한 번에 돌리는 실행기는 `v2/flow/flow02/run_flow02.py`다(2026-12-14). ASIC 흐름 설정이 생기면 ASIC 합성과 넷리스트 시뮬레이션 작업을 더한다.
+- 1절과 5절의 검사를 한 번에 돌리는 실행기는 `v2/flow/flow02/run_flow02.py`다(2026-12-14). ASIC 흐름은 지금 `v2/flow/asic/run_asic.py`로 따로 돌리고, 이 실행기에 ASIC 합성과 넷리스트 시뮬레이션 작업을 더하는 일이 남았다.
