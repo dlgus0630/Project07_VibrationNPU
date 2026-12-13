@@ -1,0 +1,28 @@
+# mac_pipe 형식 검증 : 증명 (가정 A1, 속성 P1 ~ P3은 mac_pipe_checker.sv 머리말)
+# 작업   : m1 m2 m3 = MUL_STAGES 1, 2, 3. 작업마다 따로 증명한다.
+# 엔진   : smtbmc yices (k-귀납). 클럭이 하나라 multiclock을 쓰지 않는다.
+# 깊이   : 12. 귀납에는 LATENCY(최대 5)보다 긴 구간이 필요하다. 근거는 README.md 2절.
+# 실행   : README.md 3절
+[tasks]
+m1
+m2
+m3
+
+[options]
+mode prove
+depth 12
+
+[engines]
+smtbmc yices
+
+[script]
+plugin -i slang
+m1: read_slang -D FORMAL -G MUL_STAGES=1 mac_pipe.sv mac_pipe_checker.sv mac_pipe_bind.sv --top mac_pipe
+m2: read_slang -D FORMAL -G MUL_STAGES=2 mac_pipe.sv mac_pipe_checker.sv mac_pipe_bind.sv --top mac_pipe
+m3: read_slang -D FORMAL -G MUL_STAGES=3 mac_pipe.sv mac_pipe_checker.sv mac_pipe_bind.sv --top mac_pipe
+prep -top mac_pipe
+
+[files]
+../../../rtl/core/mac_pipe.sv
+mac_pipe_checker.sv
+mac_pipe_bind.sv
