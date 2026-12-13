@@ -1,6 +1,6 @@
 # async_fifo 형식 검증
 
-상태 : 준비 (2026-12-13). 작업자의 RTL `v2/rtl/common/async_fifo.sv`가 아직 없어 **실제 증명 결과는 없다**. 저장소 밖에서 포트만 있는 스텁에 붙여, 도구가 파일을 읽고 속성이 실제로 터지는지만 확인했다(4절).
+상태 : 준비 (2026-12-14). 작업자의 RTL `v2/rtl/common/async_fifo.sv`가 아직 없어 **실제 증명 결과는 없다**. 저장소 밖에서 포트만 있는 스텁, 확인용 구현, 확인용 구현의 결함 사본에 붙여 검사 모듈의 판단을 확인했다(4절).
 
 ## 1. 무엇을 증명하나
 
@@ -26,6 +26,8 @@ ADDR_W 2는 그 식들의 모든 부분이 남는 가장 작은 값이다. 포�
 
 깊이 8 그대로의 증명이 필요하면 `-G ADDR_W=2`를 빼고 돌린다(시간이 늘어난다, [미확인]).
 
+데이터 폭은 줄이지 않는다(DATA_W 기본값 8). 확인용 구현에서 prove는 874초 걸렸고, 같은 구현을 `-G DATA_W=1`로 읽으면 105초였다(4.2절). 데이터 폭이 영향을 주는 속성은 P4뿐이므로 늘어난 시간은 대부분 P4 몫이라고 본다 [판단]. DATA_W 1의 증명이 8비트를 대신하려면 각 데이터 비트가 다른 비트와 섞이지 않고 따로 지나가며, 제어(포인터·full·empty)가 데이터 값을 보지 않아야 한다. 이 조건은 RTL을 읽어야 확인되므로 저장소의 설정은 8비트로 둔다. DATA_W 1은 RTL을 고치는 동안 빨리 다시 돌려 볼 때만 쓴다.
+
 ## 3. 실행
 
 OSS CAD Suite는 PATH에 없으므로 앞에 붙인다. sby는 `.sby` 파일 옆에 작업 폴더를 만들므로 `-d`로 Git 제외 폴더 `build/` 아래에 둔다.
@@ -37,11 +39,15 @@ sby -f -d ../../../../build/formal/async_fifo_prove async_fifo_prove.sby
 sby -f -d ../../../../build/formal/async_fifo_cover async_fifo_cover.sby
 ```
 
-기대 : prove는 `DONE (PASS, rc=0)`, cover는 C1 ~ C3이 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`.
+기대 : prove는 `DONE (PASS, rc=0)`, cover는 C1 ~ C3이 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`. 확인용 구현에서 prove는 약 15분, cover는 1초 안에 끝났다(4.2절).
 
-## 4. 스텁 확인 (2026-12-13, 저장소 밖)
+## 4. 확인 (저장소 밖)
 
-포트와 상수 출력만 있는 스텁(rd_empty '1', wr_full '0', rd_data 0, 그레이 포인터 0)에 붙였다. 결과는 검사 모듈이 읽히고 속성이 터진다는 것만 말한다. 증명의 옳고 그름은 작업자 RTL로 확인한다.
+작업자 RTL 대신 저장소 밖 파일에 붙였다. 확인용 구현은 검사 모듈과 TB를 맞대어 보려고 만든 것이고 저장소에 넣지 않는다. 결과는 검사 모듈과 TB의 판단을 말할 뿐, 작업자 RTL의 옳고 그름은 작업자 RTL로 확인한다.
+
+### 4.1 스텁 (2026-12-13)
+
+포트와 상수 출력만 있는 스텁(rd_empty '1', wr_full '0', rd_data 0, 그레이 포인터 0)에 붙였다. 결과는 검사 모듈이 읽히고 속성이 터진다는 것만 말한다.
 
 | 작업 | 결과 |
 |---|---|
@@ -51,8 +57,40 @@ sby -f -d ../../../../build/formal/async_fifo_cover async_fifo_cover.sby
 | prove, 검사 모듈만 최상위 + P1·P2·P4를 뺀 사본 | P3 FAIL (rd_ptr_gray 0 → 5) |
 | cover, 스텁 | C1 ~ C3 모두 Unreached (스텁이 가득 차거나 꺼내지 않으므로 맞음) |
 
+### 4.2 확인용 구현 (2026-12-14)
+
+설계 문서 4절의 구조(이진·그레이 포인터, 2단 동기화, 다음 포인터로 full·empty 판정, show-ahead 조합 읽기)를 따른 구현이다.
+
+| 작업 | 결과 |
+|---|---|
+| prove (DATA_W 8, ADDR_W 2) | PASS, 874초 |
+| prove (DATA_W 1, ADDR_W 2) | PASS, 105초 (아래 결함 사본 증명과 함께 돌림) |
+| cover | C1 12단계, C3 13단계, C2 19단계에서 도달, 1초 안 |
+| TB `tb_async_fifo.sv` | 클럭 10/13 ns, 13/10 ns 모두 xsim과 Verilator에서 `TEST PASS` (TC1 ~ TC8) |
+| Verilator `--lint-only -Wall -DFORMAL` (확인용 구현 + 검사 모듈 + bind) | 경고 0 |
+
+### 4.3 결함 사본 (2026-12-14)
+
+확인용 구현에 결함을 하나씩 넣은 사본이다. 형식 검증은 저장소의 prove 설정 그대로(DATA_W 8, ADDR_W 2), TB는 두 클럭 비율 모두 같은 결과였다.
+
+| 결함 | 형식 검증 (prove) | TB |
+|---|---|---|
+| MV7 : full 판정에서 맨 위 비트만 반전 (이진 포인터식 비교) | P1 FAIL (14단계) | FAIL (TC3 TC4 TC5 TC7) |
+| MV8 : 쓰기 그레이 변환을 `b ^ (b >> 2)`로 | P3 FAIL (쓰기 쪽, 10단계) | FAIL (TC3 ~ TC8) |
+| full을 다음 포인터 대신 지금 포인터로 판정 (한 클럭 늦게 걸림) | P1 FAIL (15단계) | FAIL (TC3 TC4 TC5 TC7) |
+| empty를 지금 포인터로 판정 (한 클럭 늦게 걸림) | P2 FAIL (16단계) | FAIL (TC2 TC5 TC6 TC7 TC8) |
+| rd_data를 레지스터로 냄 (show-ahead가 아님) | P4 FAIL (20단계) | FAIL (TC5 TC7 TC8) |
+| wr_full이어도 쓰기를 받음 | P1 FAIL (16단계) | FAIL (TC4 TC5) |
+| 쓰기 쪽 읽기 포인터 동기화를 1단으로 | PASS (950초) | PASS |
+
+- 동기화 1단 결함을 뺀 여섯 결함을 형식 검증과 TB가 모두 잡았다. MV7·MV8에서 실패한 속성은 앞서 적어 둔 예상(MV7 P1, MV8 P3)과 같다.
+- 동기화 단 수는 기능 결과를 바꾸지 않는다. 형식 검증과 시뮬레이션에는 준안정 상태가 없어서, 1단이면 포인터가 한 클럭 빨리 건너갈 뿐 full·empty는 여전히 맞다. 이 결함은 FPGA 흐름의 CDC 보고서로 본다.
+- 같은 두 구현에 동기화 레지스터 4개(`ASYNC_REG`)를 붙여 Vivado 2024.2 `report_cdc`(xc7z020clg400-1, out_of_context, 두 클럭 비동기 묶음)를 돌렸다. 확인용 구현은 두 방향 모두 끝점 4개가 Safe(CDC-3 Info, CDC-6 Warning)이고 Critical이 없었다. 동기화 1단 사본은 rd_clk → wr_clk 방향 끝점 8개가 Unknown(CDC-1, CDC-4 Critical)이고, `report_methodology`에 TIMING-9(Unknown CDC Logic)가 1건 더해졌다.
+- CDC-6(여러 비트를 동기화)은 그레이 포인터 버스라서 나오는 Warning이다. 그레이 코드라 한 번에 한 비트만 바뀌는 것은 P3이 증명한다 [판단].
+
 ## 5. 남은 일
 
 - 작업자 RTL이 생기면 prove와 cover를 돌려 결과를 여기에 적는다.
-- 뮤테이션 MV7(full 판정에서 상위 비트 반전 누락), MV8(그레이 변환을 `b ^ (b >> 2)`로)은 작업자 RTL이 생긴 뒤 저장소 밖 사본에서 돌린다. 예상 [판단] : MV7은 P1(가득 찬 뒤 쓰기를 받음), MV8은 P3이 FAIL.
+- 뮤테이션 MV7, MV8은 작업자 RTL의 저장소 밖 사본에서 다시 돌린다. 확인용 구현에서는 MV7이 P1, MV8이 P3으로 FAIL했다(4.3절).
+- 0-2 FPGA 흐름 시험에 `report_cdc` 판정 기준을 넣는다 : Critical(CDC-1, CDC-4 등) 0건, 그레이 포인터의 CDC-6 Warning은 허용. 동기화 1단 결함은 이것으로만 잡힌다.
 - A2는 동기화 레지스터를 리셋하는 설계와 하지 않는 설계를 모두 덮도록 정했다. 증명이 리셋 순서 때문에 FAIL하면 반례의 리셋 구간부터 본다.
