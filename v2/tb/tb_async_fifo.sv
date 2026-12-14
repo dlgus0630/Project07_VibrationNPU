@@ -10,14 +10,19 @@
 //        유지한 다음 각 도메인 클럭의 하강 에지에서 푼다 (7절 F4).
 // 건너는 지연 : 쓰기 뒤 rd_empty가 내려가기까지 rd_clk 상승 에지 약 3개 (동기화 2단 + empty 레지스터, 설계 문서 4.4).
 //        위상 여유 1을 더해 CROSS_LIMIT(4) 안에 내려가지 않으면 FAIL. 읽기 뒤 wr_full이 내려가는 것도 같다.
+//        하한도 본다 : 첫 하강 에지에서는 아직 바뀌지 않아야 한다 (아래 CROSS_LIMIT 다음의 위상 설명).
 // 확인 : TC1 리셋 뒤 rd_empty '1', wr_full '0'
-//        TC2 A1 하나 쓰기 → 범위 안에 rd_empty '0', rd_en 전 rd_data A1, 꺼낸 직후 rd_empty '1'
+//        TC2 A1 하나 쓰기 → 첫 rd_clk 하강 에지에 rd_empty 아직 '1', 범위 안에 '0', rd_data A1, 꺼낸 직후 '1'
 //        TC3 11, 22, …, 88 연속 쓰기 → 7번째 뒤 wr_full '0', 8번째 쓰기 에지 직후 wr_full '1'
 //        TC4 가득 찬 채로 wr_en '1', EE를 3 wr_clk → wr_full '1' 유지
 //        TC5 8개를 차례로 꺼내며 11 … 88 확인 → 8번째 뒤 rd_empty '1' (EE가 나오지 않음)
 //        TC6 빈 채로 rd_en '1'을 3 rd_clk → rd_empty '1' 유지. 그 뒤 5A를 쓰면 rd_data 5A (포인터가 깨지지 않음)
-//        TC7 01 … 08로 채움 → 01 하나 꺼냄 → 범위 안에 wr_full '0' → 09 쓰기 → 02 … 09 차례로 확인
+//        TC7 01 … 08로 채움 → 01 하나 꺼냄 → 첫 wr_clk 하강 에지에 wr_full 아직 '1', 범위 안에 '0' → 09 쓰기 → 02 … 09
 //        TC8 쓰기·읽기 동시 흐름 : 8'h20부터 1씩 늘린 값 20개를 쓰고 같은 순서로 20개를 읽음
+//            → 흐름이 끝나면 범위 안에 rd_empty '1'이 되고 HOLD_CLOCKS 동안 '1'로 남는다 (33이 다시 나오지 않음), wr_full '0'
+//        TC9 몇 개를 써 둔 채로 두 리셋을 다시 건다 (리셋 중 wr_en·rd_en '1', wr_data 바꿈)
+//            → 해제 뒤 rd_empty '1'·wr_full '0'이 범위 안에 나와 HOLD_CLOCKS 동안 남고, 새로 쓴 9C가 나온 뒤 비워짐
+//        TC10 C5 하나만 든 채로 기다림 : HOLD_CLOCKS 동안 클럭마다 rd_empty '0'·rd_data C5, 그 뒤 꺼내면 비워짐
 // 근거 : v2/docs/0-2_flow_test_design.md 4절(4.2 인터페이스, 4.4 타이밍), 5절, 7절 F1 ~ F4
 //------------------------------------------------------------
 
@@ -50,8 +55,20 @@ module tb_async_fifo #(
    //   세기 시작점이 이쪽 에지보다 반 주기 늦고 하강 에지로 읽으므로 위상에 따라 2 ~ 4번째에서 보인다.
    localparam int unsigned CROSS_LIMIT = 4;
 
+   // 하한(첫 하강 에지에 아직 안 바뀜)의 근거 : 이쪽 에지 시각을 T, 이쪽 주기를 S, 반대 주기를 D라 하자.
+   //   TB는 이쪽 에지 뒤 이쪽 하강 에지(T + S/2)를 지나 첫 반대 하강 에지에서 읽으므로 그 시각은
+   //   T + S/2 이상 T + S/2 + D 미만이다. 그 하강 에지 바로 앞 반대 상승 에지는 T + S/2 + D/2 미만,
+   //   그 하나 앞은 T + S/2 - D/2 미만, 또 하나 앞은 T + S/2 - 3D/2 미만이다.
+   //   10/13과 13/10 모두 S < 3D라 세 번째 앞 상승 에지는 T보다 앞이다. 그래서 첫 반대 하강 에지까지
+   //   반대 도메인이 T 뒤에 받은 상승 에지는 많아야 2개다 (S가 D 이하이면 1개).
+   //   rd_empty·wr_full은 동기화 2단 + 자기 레지스터를 지나 상승 에지 3개째에 바뀌므로(설계 문서 4.4),
+   //   2개로는 바뀔 수 없다. 즉 첫 하강 에지에서 아직 '1'(쓰기 뒤 rd_empty, 읽기 뒤 wr_full)이어야 한다.
+
    // SETTLE_CLOCKS : 다음 TC 전에 반대 도메인의 포인터가 넘어오도록 기다리는 클럭 수 (설계상 3 + 여유)
    localparam int unsigned SETTLE_CLOCKS = 6;
+
+   // HOLD_CLOCKS : 깃발이 한 번 정해진 뒤 그대로 남는지 지켜보는 클럭 수 (TC8·TC9·TC10)
+   localparam int unsigned HOLD_CLOCKS = 4;
 
    // FLOW_LIMIT : TC8 흐름 하나가 도는 클럭 수의 한도. 20개를 넘기기에 넉넉하고, 넘으면 그 흐름을 멈추고 개수로 판정한다.
    localparam int unsigned FLOW_LIMIT = 200;
@@ -84,6 +101,7 @@ module tb_async_fifo #(
    //---------------------------------------------------------
    int unsigned error_count = 0;   // FAIL 수
    int unsigned wait_edges  = 0;   // 반대 도메인의 변화를 기다린 하강 에지 수 (기다릴 때마다 1부터 센다)
+   int unsigned hold_clock  = 0;   // 깃발이 그대로 남는지 지켜본 클럭 수 (구간마다 0부터 세고 메시지에 적는다)
 
    // TC8 흐름 감시용 : 쓰기 흐름과 읽기 흐름이 각자 자기 변수만 쓴다
    int unsigned wr_count  = 0;     // 쓰기 흐름 : 받아들여진 쓰기 수
@@ -173,14 +191,22 @@ module tb_async_fifo #(
       //------------------------------------------------------
       // TC2 : 하나 쓰고 하나 읽기
       //------------------------------------------------------
-      // TC2 : 8'hA1 하나를 쓴다 → CROSS_LIMIT 안에 rd_empty '0', rd_en 전 rd_data A1, 꺼낸 직후 rd_empty '1'
+      // TC2-1 : 8'hA1을 쓴 wr_clk 상승 에지 뒤 첫 rd_clk 하강 에지 → rd_empty 아직 '1' (하한)
+      // TC2-2 : 이어서 CROSS_LIMIT 안에 rd_empty '0', rd_en 전 rd_data A1, 꺼낸 직후 rd_empty '1'
       // show-ahead라 rd_en 없이도 맨 앞 데이터가 보여야 한다. 꺼낸 뒤 비었다는 판정은 읽기 도메인 안에서 바로 나야 한다.
+      // 하한은 동기화 단 수를 겨냥한다. 첫 하강 에지까지 읽기 도메인이 받은 상승 에지는 많아야 2개인데
+      // (위 CROSS_LIMIT 다음의 위상 설명), 2단 동기화 + empty 레지스터면 3개째에야 내려간다.
       wr_en   = 1'b1;
       wr_data = 8'hA1;
       @(negedge wr_clk);
       wr_en   = 1'b0;
       // 쓰기 에지가 지났다. rd_clk 하강 에지를 하나씩 세며 rd_empty가 내려가기를 기다린다.
       @(negedge rd_clk);
+      assert (rd_empty == 1'b1)
+      else begin
+         $error("TC2 FAIL : rd_empty %b at the 1st rd_clk edge after the write of a1, expected 1", rd_empty);
+         error_count++;
+      end
       wait_edges = 1;
       while (rd_empty == 1'b1 && wait_edges < CROSS_LIMIT) begin
          @(negedge rd_clk);
@@ -360,7 +386,8 @@ module tb_async_fifo #(
       //------------------------------------------------------
       // TC7 : 가득 참이 풀린 뒤 이어 쓰기
       //------------------------------------------------------
-      // TC7 : 01 … 08로 채움 → 01 하나 꺼냄 → CROSS_LIMIT 안에 wr_full '0' → 09 쓰기 → 02 … 09 차례로 확인
+      // TC7 : 01 … 08로 채움 → 01 하나 꺼냄 → 첫 wr_clk 하강 에지에 wr_full 아직 '1'(하한),
+      //       CROSS_LIMIT 안에 wr_full '0' → 09 쓰기 → 02 … 09 차례로 확인
       // 꺼낸 읽기 포인터가 쓰기 도메인에 넘어와야 wr_full이 내려간다. 내려간 뒤 쓴 09가 맨 끝에 붙어야 한다.
       // TC6에서 꺼낸 읽기 포인터가 쓰기 도메인에 넘어오도록 SETTLE_CLOCKS만큼 먼저 기다린다.
       repeat (SETTLE_CLOCKS) @(negedge wr_clk);
@@ -398,7 +425,13 @@ module tb_async_fifo #(
       @(negedge rd_clk);
       rd_en = 1'b0;
       // 꺼내기 에지가 지났다. wr_clk 하강 에지를 하나씩 세며 wr_full이 내려가기를 기다린다.
+      // 하한 : 첫 하강 에지까지 쓰기 도메인이 받은 상승 에지는 많아야 2개라 아직 내려갈 수 없다 (TC2와 같은 근거).
       @(negedge wr_clk);
+      assert (wr_full == 1'b1)
+      else begin
+         $error("TC7 FAIL : wr_full %b at the 1st wr_clk edge after the read of 01, expected 1", wr_full);
+         error_count++;
+      end
       wait_edges = 1;
       while (wr_full == 1'b1 && wait_edges < CROSS_LIMIT) begin
          @(negedge wr_clk);
@@ -531,12 +564,197 @@ module tb_async_fifo #(
          $error("TC8 FAIL : %0d entries read in %0d rd_clk, expected 20", rd_count, rd_clocks);
          error_count++;
       end
+      // TC8-2 : 두 흐름이 끝난 뒤 → CROSS_LIMIT 안에 rd_empty '1', HOLD_CLOCKS 동안 '1'로 남음, wr_full '0'
+      // 20개째(8'h33)를 꺼낸 읽기 에지 바로 뒤에 비었다고 나와야 한다(설계 문서 4.4 "걸리는 쪽은 늦으면 안 된다").
+      // 마지막 꺼내기에서 읽기 포인터가 움직이지 않으면 33이 한 번 더 맨 앞에 남아 rd_empty가 '0'이다.
+      @(negedge rd_clk);
+      wait_edges = 1;
+      while (rd_empty == 1'b0 && wait_edges < CROSS_LIMIT) begin
+         @(negedge rd_clk);
+         wait_edges++;
+      end
+      assert (rd_empty == 1'b1)
+      else begin
+         $error("TC8 FAIL : rd_empty %b after %0d rd_clk edges past the 20th read, expected 1", rd_empty, wait_edges);
+         error_count++;
+      end
+      hold_clock = 0;
+      repeat (HOLD_CLOCKS) begin
+         @(negedge rd_clk);
+         hold_clock++;
+         assert (rd_empty == 1'b1)
+         else begin
+            $error("TC8 FAIL : rd_empty %b at hold clock %0d after the 20th read, expected 1", rd_empty, hold_clock);
+            error_count++;
+         end
+      end
+      @(negedge wr_clk);
+      assert (wr_full == 1'b0)
+      else begin
+         $error("TC8 FAIL : wr_full %b after the streaming flows, expected 0", wr_full);
+         error_count++;
+      end
+
+      //------------------------------------------------------
+      // TC9 : 데이터가 있는 채로 다시 리셋
+      //------------------------------------------------------
+      // TC9-1 : 71, 72, 73을 써 둔 채로 두 리셋을 다시 건다 (맨 앞 리셋과 같은 규칙 : 두 도메인 모두
+      //         리셋 중 상승 에지 4개 이상, 각 도메인 하강 에지에서 해제). 리셋 중 wr_en·rd_en '1', wr_data는 7F → 80
+      // TC9-2 : 해제 뒤 CROSS_LIMIT 안에 rd_empty '1'·wr_full '0'이 되고 HOLD_CLOCKS 동안 그대로 남는다
+      // TC9-3 : 그 뒤 9C 하나를 쓰면 rd_data 9C가 나오고, 꺼내면 비워진다
+      // 읽기 쪽 레지스터가 rd_rst를 보지 않고 초깃값으로만 0이면 리셋 뒤에도 두 포인터가 어긋나 rd_empty가 '0'이다.
+      // 리셋 중 쓰기를 받아들이면 71 ~ 80 가운데 하나가 9C보다 먼저 나오거나 rd_empty가 '1'로 남지 않는다.
+      wr_en   = 1'b1;
+      wr_data = 8'h71;
+      @(negedge wr_clk);
+      wr_data = 8'h72;
+      @(negedge wr_clk);
+      wr_data = 8'h73;
+      @(negedge wr_clk);
+      // 쓰기 쪽은 wr_clk 하강 에지에서, 읽기 쪽은 rd_clk 하강 에지에서 바꾼다 (위 "타이밍")
+      wr_rst  = 1'b1;
+      wr_en   = 1'b1;
+      wr_data = 8'h7F;
+      @(negedge rd_clk);
+      rd_rst  = 1'b1;
+      rd_en   = 1'b1;
+      repeat (RESET_CLOCKS) @(negedge wr_clk);
+      wr_data = 8'h80;
+      repeat (RESET_CLOCKS) @(negedge rd_clk);
+      @(negedge wr_clk);
+      wr_rst = 1'b0;
+      wr_en  = 1'b0;
+      @(negedge rd_clk);
+      rd_rst = 1'b0;
+      rd_en  = 1'b0;
+      // 지금은 rd_rst를 푼 rd_clk 하강 에지다. 읽기 도메인부터 본다.
+      wait_edges = 1;
+      while (rd_empty == 1'b0 && wait_edges < CROSS_LIMIT) begin
+         @(negedge rd_clk);
+         wait_edges++;
+      end
+      assert (rd_empty == 1'b1)
+      else begin
+         $error("TC9 FAIL : rd_empty %b after %0d rd_clk edges past the 2nd reset, expected 1", rd_empty, wait_edges);
+         error_count++;
+      end
+      hold_clock = 0;
+      repeat (HOLD_CLOCKS) begin
+         @(negedge rd_clk);
+         hold_clock++;
+         assert (rd_empty == 1'b1)
+         else begin
+            $error("TC9 FAIL : rd_empty %b at hold clock %0d after the 2nd reset, expected 1", rd_empty, hold_clock);
+            error_count++;
+         end
+      end
+      @(negedge wr_clk);
+      wait_edges = 1;
+      while (wr_full == 1'b1 && wait_edges < CROSS_LIMIT) begin
+         @(negedge wr_clk);
+         wait_edges++;
+      end
+      assert (wr_full == 1'b0)
+      else begin
+         $error("TC9 FAIL : wr_full %b after %0d wr_clk edges past the 2nd reset, expected 0", wr_full, wait_edges);
+         error_count++;
+      end
+      hold_clock = 0;
+      repeat (HOLD_CLOCKS) begin
+         @(negedge wr_clk);
+         hold_clock++;
+         assert (wr_full == 1'b0)
+         else begin
+            $error("TC9 FAIL : wr_full %b at hold clock %0d after the 2nd reset, expected 0", wr_full, hold_clock);
+            error_count++;
+         end
+      end
+      wr_en   = 1'b1;
+      wr_data = 8'h9C;
+      @(negedge wr_clk);
+      wr_en   = 1'b0;
+      @(negedge rd_clk);
+      wait_edges = 1;
+      while (rd_empty == 1'b1 && wait_edges < CROSS_LIMIT) begin
+         @(negedge rd_clk);
+         wait_edges++;
+      end
+      assert (rd_empty == 1'b0)
+      else begin
+         $error("TC9 FAIL : rd_empty still 1 after %0d rd_clk edges following the write of 9c, expected 0", wait_edges);
+         error_count++;
+      end
+      assert (rd_data == 8'h9C)
+      else begin
+         $error("TC9 FAIL : rd_data %h after the 2nd reset, expected 9c", rd_data);
+         error_count++;
+      end
+      rd_en = 1'b1;
+      @(negedge rd_clk);
+      rd_en = 1'b0;
+      assert (rd_empty == 1'b1)
+      else begin
+         $error("TC9 FAIL : rd_empty %b right after reading 9c, expected 1", rd_empty);
+         error_count++;
+      end
+
+      //------------------------------------------------------
+      // TC10 : 하나만 든 채로 기다림
+      //------------------------------------------------------
+      // TC10-1 : 8'hC5 하나를 쓴다 → CROSS_LIMIT 안에 rd_empty '0', rd_data C5
+      // TC10-2 : rd_en '0'인 채로 HOLD_CLOCKS 동안 클럭마다 rd_empty '0', rd_data C5 (맨 앞 데이터가 기다리는 동안 그대로)
+      // TC10-3 : 그 뒤 하나 꺼내면 rd_empty '1'
+      // TC2·TC6·TC9는 맨 앞 데이터가 보이자마자 꺼내서, 기다리는 동안 값이 흔들리거나 사라지는 것을 보지 못한다.
+      @(negedge wr_clk);
+      wr_en   = 1'b1;
+      wr_data = 8'hC5;
+      @(negedge wr_clk);
+      wr_en   = 1'b0;
+      @(negedge rd_clk);
+      wait_edges = 1;
+      while (rd_empty == 1'b1 && wait_edges < CROSS_LIMIT) begin
+         @(negedge rd_clk);
+         wait_edges++;
+      end
+      assert (rd_empty == 1'b0)
+      else begin
+         $error("TC10 FAIL : rd_empty still 1 after %0d rd_clk edges past the write of c5, expected 0", wait_edges);
+         error_count++;
+      end
+      assert (rd_data == 8'hC5)
+      else begin
+         $error("TC10 FAIL : rd_data %h when the only entry appears, expected c5", rd_data);
+         error_count++;
+      end
+      hold_clock = 0;
+      repeat (HOLD_CLOCKS) begin
+         @(negedge rd_clk);
+         hold_clock++;
+         assert (rd_empty == 1'b0)
+         else begin
+            $error("TC10 FAIL : rd_empty %b at hold clock %0d with one entry, expected 0", rd_empty, hold_clock);
+            error_count++;
+         end
+         assert (rd_data == 8'hC5)
+         else begin
+            $error("TC10 FAIL : rd_data %h at hold clock %0d with one entry, expected c5", rd_data, hold_clock);
+            error_count++;
+         end
+      end
+      rd_en = 1'b1;
+      @(negedge rd_clk);
+      rd_en = 1'b0;
+      assert (rd_empty == 1'b1)
+      else begin
+         $error("TC10 FAIL : rd_empty %b right after reading c5, expected 1", rd_empty);
+         error_count++;
+      end
 
       //------------------------------------------------------
       // 결과 출력과 끝 : TC에서 FAIL이 하나라도 있으면 TEST PASS를 찍지 않는다
       //------------------------------------------------------
       if (error_count == 0) begin
-         $display("TEST PASS tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns TC1-TC8 (reset, one entry, fill, write when full, drain, read when empty, full release, streaming)", WR_PERIOD, RD_PERIOD);
+         $display("TEST PASS tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns TC1-TC10 (reset, one entry, fill, write when full, drain, read when empty, full release, streaming)", WR_PERIOD, RD_PERIOD);
       end
       else begin
          $display("TEST FAIL tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns errors %0d", WR_PERIOD, RD_PERIOD, error_count);

@@ -168,7 +168,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 
 | 항목 | 내용 | 비고 |
 |---|---|---|
-| TB | Project07 TB 표준 형식. mac_pipe는 `acc_out`을 리셋 직후 확인하지 않는다(D6 : 데이터 경로는 리셋하지 않을 수 있고, 리셋 뒤 첫 입력은 `clear`와 함께 온다). `acc_valid`는 리셋 직후부터 확인한다. mac_pipe : 리셋, clear 시작, 누산, 음수 곱, 양 끝 값(−128 × −128 등), in_valid 0일 때 유지, MUL_STAGES 1·2·3 각각. async_fifo : 하나 쓰고 읽기, 8개 채워 full, 다 꺼내 empty, full에서 쓰기 무시, empty에서 읽기 무시, 두 클럭 비율 두 가지 이상(예 : 10 ns·13 ns, 13 ns·10 ns) | 기대값은 사양에서 직접 계산한 값을 TC마다 적는다 |
+| TB | Project07 TB 표준 형식. mac_pipe는 `acc_out`을 리셋 직후 확인하지 않는다(D6 : 데이터 경로는 리셋하지 않을 수 있고, 리셋 뒤 첫 입력은 `clear`와 함께 온다). `acc_valid`는 리셋 직후부터 확인한다. mac_pipe : 리셋, clear 시작, 누산, 음수 곱, 양 끝 값(−128 × −128 등), in_valid 0일 때 유지, MUL_STAGES 1·2·3 각각. 2026-12-14 보강 : 누산 도중 네 항을 더 읽어 출력 비트를 가르고, 연속 두 clear, 곱이 0인 유효 항, 유효하지 않은 clear, 음수 쪽 되돌아감, 파이프라인이 찬 채로 리셋을 더했다. async_fifo : 하나 쓰고 읽기, 8개 채워 full, 다 꺼내 empty, full에서 쓰기 무시, empty에서 읽기 무시, 두 클럭 비율 두 가지 이상(예 : 10 ns·13 ns, 13 ns·10 ns). 2026-12-14 보강 : 깃발이 일찍 바뀌지 않는 하한, 데이터가 있는 채로 다시 리셋, 하나만 든 채로 기다림을 더했다 | 기대값은 사양에서 직접 계산한 값을 TC마다 적는다 |
 | 형식 검증 | mac_pipe : acc_valid 시점(리셋 우선 포함), 결과 값(clear·누산·26비트 되돌아감), 결과 없는 클럭의 유지 (2026-12-14 추가). async_fifo : full에서 쓰기가 막힘, empty에서 읽기가 막힘, 그레이 포인터가 클럭마다 최대 1비트 바뀜, 데이터가 순서대로 나옴. 각 단언에 cover를 붙여 도달을 확인한다 | 두 클럭 사전 확인(2026-12-13, 저장소 밖 2단 동기화 예제) : slang + sby `multiclock on`에서 `$past`는 그 블록의 클럭 기준으로 만들어진다. `smtbmc yices` prove는 참 속성에서 귀납이 막혀 UNKNOWN이었고, bmc와 `abc pdr` prove는 참 PASS·거짓 FAIL로 맞았다. 그래서 async_fifo의 prove는 `abc pdr`로 한다. multiclock의 depth는 전역 단계 수로 보인다 [미확인]. cover 모드는 0-1에서 쓰지 않았다 |
 | 뮤테이션 | async_fifo MV7(full 판정의 상위 비트 반전 누락), MV8(그레이 변환식). mac_pipe : clear 지연 누락, 부호 확장을 0 확장으로 | 버리는 작업 사본에서만 한다 |
 | CDC 구조 검사 | async_fifo : Vivado `report_cdc`, 기준은 1절. 동기화 단 수와 ASYNC_REG는 형식 검증과 TB가 보지 못한다(준안정 상태가 없어 1단이어도 기능 결과가 같다) | 2026-12-14 저장소 밖 확인(xc7z020clg400-1, out_of_context) : 확인용 구현은 두 방향 끝점 4개씩 모두 Safe(CDC-3, CDC-6). 동기화 1단 사본은 rd_clk → wr_clk 끝점 8개가 Unknown(CDC-1, CDC-4 Critical). ASYNC_REG를 뺀 사본은 Safe지만 CDC-2·CDC-5 Warning, No ASYNC_REG 4개씩, `report_methodology` TIMING-10. 제약을 `set_clock_groups -asynchronous`로 하든 두 클럭 사이 `set_max_delay -datapath_only`로 하든 판정은 같았다. OOC에서는 메모리 → `rd_data`가 출력 포트에서 끝나 끝점이 아니다. 받는 레지스터와 함께 합성하면 이 경로가 따로 보고될 수 있다 [미확인] |
@@ -179,8 +179,8 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 
 | 파일 | 내용 |
 |---|---|
-| `v2/tb/tb_mac_pipe.sv` | TC1 ~ TC10, parameter `MUL_STAGES` (1·2·3으로 따로 돌림) |
-| `v2/tb/tb_async_fifo.sv` | TC1 ~ TC8, parameter `WR_PERIOD`·`RD_PERIOD` (10/13 ns, 13/10 ns) |
+| `v2/tb/tb_mac_pipe.sv` | TC1 ~ TC15 (2026-12-14 TC11 ~ TC15 추가), parameter `MUL_STAGES` (1·2·3으로 따로 돌림) |
+| `v2/tb/tb_async_fifo.sv` | TC1 ~ TC10 (2026-12-14 TC9·TC10 추가), parameter `WR_PERIOD`·`RD_PERIOD` (10/13 ns, 13/10 ns) |
 | `v2/tb/README.md` | 실행 명령과 조합 |
 | `v2/flow/formal/async_fifo/` | 검사 모듈(bind), prove(`abc pdr`, multiclock)·cover 설정, README |
 | `v2/flow/formal/mac_pipe/` | 검사 모듈(bind), prove(`smtbmc` k-귀납)·cover 설정(MUL_STAGES 1·2·3 작업), README (2026-12-14 추가) |
@@ -191,6 +191,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 - 논리 없는 포트 스텁(저장소 밖)으로 xsim·Verilator 컴파일과 실행, sby 실행까지만 확인했다. 스텁에서 나온 FAIL은 TB와 검사기가 맞는지를 말해 주지 않는다. TB의 타이밍 가정(지연 대기, 도메인을 건너는 클럭 수 2 ~ 4, 위의 걸리는 쪽 규칙)과 결함 검출력은 작업자 RTL이 생긴 뒤 확인한다.
 - mac_pipe는 2026-12-14에 저장소 밖 확인용 구현으로 TB와 형식 검증을 맞대어 보았다. TB는 MUL_STAGES 1·2·3에서 PASS, 형식 검증은 세 작업 모두 증명되었고, 결함 6가지를 둘 다 잡았다(`v2/flow/formal/mac_pipe/README.md` 4절). 확인용 구현은 저장소에 넣지 않는다.
 - async_fifo도 2026-12-14에 같은 방법으로 맞대어 보았다. TB는 두 클럭 비율에서 PASS, prove는 약 15분에 증명, 결함 7가지 중 6가지를 둘 다 잡았다. 남은 하나(동기화 1단)는 기능 결과를 바꾸지 않아 형식 검증과 TB로는 보이지 않고, Vivado `report_cdc`에서 Critical로 잡혔다(`v2/flow/formal/async_fifo/README.md` 4절).
+- 2026-12-14에 두 TB를 보강하고(mac_pipe TC11 ~ TC15, async_fifo TC9 ~ TC10, 기존 TC에는 확인만 더함) 저장소 밖 결함 사본으로 다시 맞대어 보았다. mac_pipe는 비트 교환 55개와 기능 결함 12개를 모두 새 TB가 잡았고(보강 전에는 하나도 못 잡았다), async_fifo는 결함 5종을 두 주기 조합에서 돌려 동기화 1단과 13/10의 읽기 쪽 재리셋 잔류를 뺀 나머지를 잡았다. 그 둘이 왜 안 보이는지는 `v2/tb/README.md`에 적었다.
 - 형식 검증의 임의 순번 `chosen`은 리셋·initial 없이 자기 값을 유지하는 레지스터로 만든다. slang 앞단에서 `(* anyconst *)`는 단계마다 바뀌는 값이 되었고, `$anyconst`·`rand const`는 거부되었다(저장소 밖 사전 확인).
 
 ## 6. 예측 기록 (측정 전에 작업자가 적는다)
