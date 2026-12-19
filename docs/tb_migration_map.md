@@ -2,6 +2,8 @@
 
 VHDL 단독 TB와 기존 SystemVerilog TB(`fourier/tb_vhdl/`)의 검사 항목을 새 SystemVerilog TB의 어디로 옮겼는지 적습니다. 대응되지 않은 항목이 하나라도 남으면 그 TB의 이전은 끝나지 않은 것입니다.
 
+2026-12 중단 : 표에서 끝나지 않은 행(상태 "시작 전")은 진행하지 않습니다.
+
 | 원래 TB | 새 위치 | 상태 |
 |---|---|---|
 | `fourier/tb_vhdl/tb_reset_sync_vhdl.vhd` | `ip/reset_sync/tb/tb_reset_sync.sv` | 완료, 미대응 0 |

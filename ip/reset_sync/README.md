@@ -44,7 +44,7 @@
 | 동등성 | Verilog 참조·VHDL과 1 ns마다 200,030회 비교. 인가 없는 전원 투입 30 ns(해제 기대값도 확인) 뒤 무작위 인가·해제와 1 ps 펄스 | `fourier/tb/equivalence/tb_reset_sync_equivalence.sv` |
 | 기능 커버리지 | 선택 항목이며 아직 없음. A2가 실제로 해제를 검사한 횟수만 센다 | — |
 | 파라미터 회귀 | 해당 없음 (외부 파라미터 없음) | — |
-| 합성·타이밍·자원 | SystemVerilog 전체 배치배선(기준선) 보고서에 연결할 예정 | 미실행 |
+| 합성·타이밍·자원 | v1 고정으로 하지 않음 | 해당 없음 |
 
 실행 : `python3 tools/run_sv_regression.py` (gate 밖 XSim, `--relax` 없음)
 
