@@ -7,14 +7,17 @@
 저장소 루트에서 부른다. 실행마다 새 폴더 build/asic/run_*/ 를 만들고 ORFS의 WORK_HOME으로 쓴다 (build/는 Git 제외).
 ORFS 작업 사본(<도구 폴더>/OpenROAD-flow-scripts)에는 아무것도 쓰지 않는다.
 단계 : 흐름(make, 합성 → GDS) → DRC(make drc) → LVS(보정 CDL로 결합 CDL을 다시 만들고 보정 lylvs로 KLayout)
-       → STA 점검(make run, 배선 뒤 설계를 읽어 check_setup, 두 클럭 사이 경로, 최소 주기).
+       → STA 점검(make run, 배선 뒤 설계를 읽어 check_setup, 같은 클럭 hold, 두 클럭 사이 경로, 최소 주기).
 설정, 기준, 결정의 까닭은 같은 폴더의 README.md 7절이다.
 
 상태 (실행기가 정함) :
     PASS   기준을 모두 채움
-    FAIL   끝까지 돌았지만 기준을 못 채움 (합성 경고, SDC 경고, DRC·LVS, 제약 없는 끝점, 두 클럭 사이 경로)
-    ERROR  끝까지 돌지 못함 (소스 없음, make 실패, 시간 초과, 결과 파일 없음)
-목표 클럭에서의 WNS·TNS, 면적, 전력, 최소 주기는 기록이고 기준이 아니다.
+    FAIL   끝까지 돌았지만 기준을 못 채움 (합성 경고, SDC 경고, DRC·LVS, 제약 없는 끝점, 두 클럭 사이 경로,
+           같은 클럭 hold 위반)
+    ERROR  끝까지 돌지 못했거나 판정에 필요한 값을 읽지 못함 (소스 없음, make 실패, 시간 초과, 결과 파일 없음,
+           STA 점검의 RESULT 줄이 없거나 두 번 이상 나옴, 클럭이 없음, 같은 클럭 내부 경로가 0개,
+           여유를 숫자로 읽지 못함)
+목표 클럭에서의 WNS·TNS, 면적, 전력, 최소 주기, ORFS 전역 hold 지표는 기록이고 기준이 아니다.
 
 종료 코드 : PASS면 0, 아니면 1, 도구 실행 파일이 없으면 2.
 """
@@ -22,6 +25,7 @@ from pathlib import Path
 from typing import NamedTuple
 import argparse
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -68,6 +72,10 @@ SOURCES = [MAC_PIPE, SYNC_2FF, ASYNC_FIFO, MAC_CONFIG, MAC_SDC, FIFO_CONFIG, FIF
 PLATFORM = 'sky130hd'
 STA_SCRIPT = 'sta_check.tcl'   # 실행 폴더에 쓰는 STA 점검 스크립트
 
+# 여유(ns)로 받아들이는 절댓값의 한도. 도구는 값이 없을 때 아주 큰 수를 적는다 (ORFS 지표 JSON은 1e+39).
+# 이 한도를 넘는 값은 실제 여유가 아니라 "값 없음" 표시로 보고 ERROR로 다룬다.
+NO_VALUE_NS = 1e30
+
 # STA 점검 스크립트 (모든 설계). ORFS final_report.tcl처럼 배선 뒤 설계를 읽고 추출한 기생 성분을 붙인다.
 STA_CHECK_TCL = '''\
 # run_asic.py가 실행 폴더에 쓰는 STA 점검 스크립트. ORFS의 make run RUN_SCRIPT=<이 파일>로 부른다.
@@ -89,14 +97,67 @@ puts "RESULT min_period end"
 puts "RESULT min_period_ports begin"
 report_clock_min_period -include_port_paths
 puts "RESULT min_period_ports end"
+
+# 기준 7 : 클럭 하나의 같은 클럭 레지스터 사이 hold(min) 경로. 끝점마다 경로 하나를 모아 최악 여유와 위반 끝점 수를 적는다.
+#   포트 경로(입력 포트 → 레지스터, 레지스터 → 출력 포트)는 뺀다. 입출력 지연은 가정한 값이고,
+#   그 가정이 섞인 값은 ORFS 전역 hold 지표에 이미 들어 있다 (실행기는 그것을 기록으로만 쓴다).
+#   클럭이 없으면 clock_found 0으로 적는다. 부르는 쪽이 그것을 ERROR로 다룬다.
+proc report_same_clock_hold { clock_name } {
+  set clocks [get_clocks -quiet $clock_name]
+  if { [llength $clocks] == 0 } {
+    puts "RESULT same_clock_hold $clock_name clock_found 0 endpoints 0 violating_endpoints 0 worst_slack_ns none"
+    return
+  }
+  set endpoints 0
+  set violating_endpoints 0
+  set worst_slack none
+  foreach path_end [find_timing_paths -from $clocks -to $clocks \\
+                      -path_delay min -group_path_count 1000000 -endpoint_path_count 1] {
+    if { [[get_property $path_end startpoint] is_top_level_port] } {
+      continue
+    }
+    if { [[$path_end pin] is_top_level_port] } {
+      continue
+    }
+    incr endpoints
+    set slack [sta::time_sta_ui [$path_end slack]]
+    if { $worst_slack == "none" || $slack < $worst_slack } {
+      set worst_slack $slack
+    }
+    if { $slack < 0 } {
+      incr violating_endpoints
+    }
+  }
+  puts "RESULT same_clock_hold $clock_name clock_found 1 endpoints $endpoints violating_endpoints $violating_endpoints worst_slack_ns $worst_slack"
+}
+'''
+
+# STA 점검 스크립트 덧붙임 (mac_pipe). 같은 클럭 hold는 클럭 clk 하나다.
+STA_HOLD_MAC_TCL = '''\
+puts "RESULT same_clock_hold begin"
+report_same_clock_hold clk
+puts "RESULT same_clock_hold end"
+'''
+
+# STA 점검 스크립트 덧붙임 (async_fifo). 같은 클럭 hold를 두 클럭 각각에서 본다.
+STA_HOLD_FIFO_TCL = '''\
+puts "RESULT same_clock_hold begin"
+report_same_clock_hold wr_clk
+report_same_clock_hold rd_clk
+puts "RESULT same_clock_hold end"
 '''
 
 # STA 점검 스크립트 덧붙임 (async_fifo). 두 클럭 사이 경로를 방향마다 센다.
 STA_CROSS_CLOCK_TCL = '''\
+# 동기화기 첫 단 레지스터의 이름을 모아 두는 곳 (기준 8이 쓴다). 이름으로 고르지 않고 경로로 고른다 :
+# 두 클럭 사이 set_max_delay 경로의 레지스터 끝점이 받는 쪽 동기화기의 첫 단이다.
+set synchronizer_first_stage [list]
+
 # 기준 6 : 두 클럭 사이 setup 쪽 끝점(끝점마다 경로 하나)을 센다.
 #   set_max_delay 경로(is_path_delay)는 끝점이 레지스터인 것(동기화기 첫 단 등)과 출력 포트인 것(rd_data 등)으로 나누고,
 #   set_max_delay가 아닌 경로는 따로 센다. 최악 여유는 set_max_delay 경로 전체에서 본다.
 proc report_cross_clock_max { from_clock to_clock } {
+  global synchronizer_first_stage
   set register_endpoints 0
   set port_endpoints 0
   set other_endpoints 0
@@ -108,6 +169,7 @@ proc report_cross_clock_max { from_clock to_clock } {
         incr port_endpoints
       } else {
         incr register_endpoints
+        lappend synchronizer_first_stage [get_full_name [[$path_end pin] instance]]
       }
       set slack [sta::time_sta_ui [$path_end slack]]
       if { $worst_slack == "none" || $slack < $worst_slack } {
@@ -130,10 +192,50 @@ proc report_cross_clock_min { from_clock to_clock } {
   puts "RESULT cross_min $from_clock $to_clock hold_endpoints $hold_endpoints"
 }
 
+# 기준 8 : 동기화기 첫 단 → 둘째 단의 같은 클럭 hold 경로가 남아 있는지 본다.
+#   두 클럭 사이 hold를 빼는 set_false_path -hold가 같은 클럭 경로까지 지우면 이 경로가 사라진다.
+#   첫 단 레지스터에서 출발하는 같은 클럭 min 경로를 센다 (첫 단의 Q는 둘째 단의 D만 몬다).
+#   report_cross_clock_max를 먼저 불러야 첫 단 이름이 모여 있다.
+proc report_synchronizer_hold { clock_name } {
+  global synchronizer_first_stage
+  set clocks [get_clocks -quiet $clock_name]
+  if { [llength $clocks] == 0 } {
+    puts "RESULT sync_hold $clock_name clock_found 0 paths 0 violating_paths 0 worst_slack_ns none"
+    return
+  }
+  set paths 0
+  set violating_paths 0
+  set worst_slack none
+  foreach path_end [find_timing_paths -from $clocks -to $clocks \\
+                      -path_delay min -group_path_count 1000000 -endpoint_path_count 1] {
+    set start_pin [get_property $path_end startpoint]
+    if { [$start_pin is_top_level_port] } {
+      continue
+    }
+    if { [lsearch -exact $synchronizer_first_stage [get_full_name [$start_pin instance]]] < 0 } {
+      continue
+    }
+    incr paths
+    set slack [sta::time_sta_ui [$path_end slack]]
+    if { $worst_slack == "none" || $slack < $worst_slack } {
+      set worst_slack $slack
+    }
+    if { $slack < 0 } {
+      incr violating_paths
+    }
+  }
+  puts "RESULT sync_hold $clock_name clock_found 1 paths $paths violating_paths $violating_paths worst_slack_ns $worst_slack"
+}
+
 report_cross_clock_max wr_clk rd_clk
 report_cross_clock_max rd_clk wr_clk
 report_cross_clock_min wr_clk rd_clk
 report_cross_clock_min rd_clk wr_clk
+
+puts "RESULT sync_hold begin"
+report_synchronizer_hold wr_clk
+report_synchronizer_hold rd_clk
+puts "RESULT sync_hold end"
 '''
 
 # STA 점검 스크립트 끝 줄. 이 줄이 없으면 스크립트가 끝까지 돌지 못한 것이다.
@@ -185,6 +287,22 @@ def read_text(path):
     return path.read_text(encoding='utf-8', errors='replace')
 
 
+def report_metrics(job):
+    """ORFS 마지막 보고 단계의 지표 JSON(logs/…/6_report.json). 파일이 없거나 JSON이 깨졌으면 빈 dict.
+
+    여기 값은 모두 기록이다. hold 지표(finish__timing__hold__ws·__tns, finish__timing__drv__hold_violation_count)도
+    기준이 아니다. 전역 지표에는 입출력 지연을 가정한 포트 경로가 섞여 있고, 경로가 하나도 없을 때도
+    위반 0건과 1e+39를 적기 때문이다 (README.md 7절). hold 판정은 STA 점검의 같은 클럭 경로로 한다.
+    """
+    report = job.folders.logs / '6_report.json'
+    if not report.is_file():
+        return {}
+    try:
+        return json.loads(read_text(report))
+    except json.JSONDecodeError:
+        return {}
+
+
 def last_line(output):
     """출력의 마지막 빈칸 아닌 줄. 출력이 없으면 'no output'."""
     lines = [line.strip() for line in output.splitlines() if line.strip()]
@@ -226,7 +344,7 @@ def step_record(result, log_name):
 
 
 def criterion(name, status, detail):
-    """기준 하나의 결과 (name, status PASS·FAIL, detail)."""
+    """기준 하나의 결과 (name, status PASS·FAIL·ERROR, detail). ERROR는 판정에 필요한 값을 읽지 못했다는 뜻이다."""
     return dict(name=name, status=status, detail=detail)
 
 
@@ -238,6 +356,25 @@ def section(output, name):
     if begin not in lines or end not in lines:
         return None
     return lines[lines.index(begin) + 1:lines.index(end)]
+
+
+def slack_number(token):
+    """STA 점검이 적은 여유 글을 숫자(ns)로 읽는다. 돌려주는 값 : (값, 읽지 못한 사유).
+
+    읽으면 (float, ''), 읽지 못하면 (None, 사유)다. 읽지 못하는 경우 :
+        'none'      경로가 없어 여유가 없다
+        'NaN', 'INF', 'unconstrained' 같은 글 (음수 비교가 참이 되지 않아 그냥 두면 통과가 된다)
+        1e+39처럼 NO_VALUE_NS를 넘는 값 (도구가 값 없음을 적은 것이다)
+    """
+    try:
+        value = float(token)
+    except ValueError:
+        return None, f'slack "{token}" is not a number'
+    if math.isnan(value) or math.isinf(value):
+        return None, f'slack "{token}" is not a finite number'
+    if abs(value) >= NO_VALUE_NS:
+        return None, f'slack "{token}" is the tool\'s "no value" number'
+    return value, ''
 
 
 #------------------------------------------------------------
@@ -344,11 +481,15 @@ def run_sta_check(job):
     """STA 점검 : 실행 폴더에 sta_check.tcl을 쓰고 make run RUN_SCRIPT=<그 파일>로 부른다. 로그 sta_check.log
 
     make run은 ORFS 환경(SCRIPTS_DIR, RESULTS_DIR, LIB_FILES 등)을 그대로 준다.
-    async_fifo는 두 클럭 사이 경로 점검(STA_CROSS_CLOCK_TCL)을 덧붙인다.
+    설계마다 같은 클럭 hold를 볼 클럭이 다르다 (mac_pipe는 clk, async_fifo는 wr_clk와 rd_clk).
+    async_fifo는 두 클럭 사이 경로 점검과 동기화기 hold 경로 점검(STA_CROSS_CLOCK_TCL)을 덧붙인다.
     """
     script = job.run / STA_SCRIPT
     text = STA_CHECK_TCL
+    if job.design == 'mac_pipe':
+        text += STA_HOLD_MAC_TCL
     if job.design == 'async_fifo':
+        text += STA_HOLD_FIFO_TCL
         text += STA_CROSS_CLOCK_TCL
     text += STA_END_TCL
     script.write_text(text, encoding='utf-8')
@@ -401,13 +542,17 @@ def check_sdc_read(job):
 
 
 def route_drc_count(job):
-    """상세 배선 DRC 위반 수 : reports/…/5_route_drc.rpt의 'violation type:' 줄 수. 보고서가 없으면 None."""
+    """상세 배선 DRC 위반 수 : reports/…/5_route_drc.rpt의 'violation type:' 줄 수. 보고서가 없으면 None.
+
+    줄 앞에 빈칸이 있어도 센다. 우리 OpenROAD 판은 열 0에 찍지만, ORFS의 util/viewDrc.py도 " *violation type:"으로
+    앞 빈칸을 허용한다.
+    """
     report = job.folders.reports / '5_route_drc.rpt'
     if not report.is_file():
         return None
     count = 0
     for line in read_text(report).splitlines():
-        if line.startswith('violation type:'):
+        if line.strip().startswith('violation type:'):
             count += 1
     return count
 
@@ -447,44 +592,75 @@ def check_setup_clean(sta_output):
     """기준 5 : check_setup -verbose가 경고를 내지 않는다 (제약 없는 끝점, 입출력 지연 없음, 클럭 없음 등).
 
     경고 줄은 'Warning: There are N …' 모양이고, 그 아래 들여 쓴 줄이 해당 핀·포트 이름이다.
+    경고 줄 앞에 빈칸이 있어도 센다 (들여 쓴 줄은 핀·포트 이름이라 'Warning:'으로 시작하지 않는다).
     """
     lines = section(sta_output, 'check_setup')
     warnings = []
     for line in lines:
-        if line.startswith('Warning:'):
+        if line.strip().startswith('Warning:'):
             warnings.append(line.strip())
     if warnings:
         return criterion('5 check_setup', 'FAIL', 'sta_check.log : ' + '; '.join(warnings))
     return criterion('5 check_setup', 'PASS', 'sta_check.log : check_setup -verbose printed no warning')
 
 
-def cross_max_line(sta_output, from_clock, to_clock):
+def cross_max_lines(sta_output, from_clock, to_clock):
     """STA 점검의 'RESULT cross_max <from> <to> register_endpoints R port_endpoints P other_endpoints O worst_slack_ns S'
-    줄. 없으면 None.
+    줄을 모두 찾는다.
 
-    돌려주는 값 : dict(register_endpoints, port_endpoints, other_endpoints, worst_slack_ns(없으면 None))
+    돌려주는 값 : dict 목록. 줄이 없으면 빈 목록, 제대로면 한 개, 같은 줄이 두 번 이상이면 두 개 이상이다.
+    dict는 register_endpoints, port_endpoints, other_endpoints, worst_slack(적힌 글 그대로)다.
+    여유를 글 그대로 두는 까닭 : 'none'·'NaN'·'unconstrained' 같은 글을 판정 함수가 가려내야 한다.
     """
     pattern = re.compile(r'^RESULT cross_max ' + re.escape(from_clock) + ' ' + re.escape(to_clock)
                          + r' register_endpoints (\d+) port_endpoints (\d+) other_endpoints (\d+) worst_slack_ns (\S+)$',
                          re.MULTILINE)
-    match = pattern.search(sta_output)
-    if match is None:
-        return None
-    worst = None
-    if match.group(4) != 'none':
-        worst = float(match.group(4))
-    return dict(register_endpoints=int(match.group(1)), port_endpoints=int(match.group(2)),
-                other_endpoints=int(match.group(3)), worst_slack_ns=worst)
+    found = []
+    for match in pattern.finditer(sta_output):
+        found.append(dict(register_endpoints=int(match.group(1)), port_endpoints=int(match.group(2)),
+                          other_endpoints=int(match.group(3)), worst_slack=match.group(4)))
+    return found
 
 
-def cross_min_line(sta_output, from_clock, to_clock):
-    """STA 점검의 'RESULT cross_min <from> <to> hold_endpoints N' 줄의 N. 없으면 None."""
+def cross_min_lines(sta_output, from_clock, to_clock):
+    """STA 점검의 'RESULT cross_min <from> <to> hold_endpoints N' 줄을 모두 찾는다. 돌려주는 값 : N 목록."""
     pattern = re.compile(r'^RESULT cross_min ' + re.escape(from_clock) + ' ' + re.escape(to_clock)
                          + r' hold_endpoints (\d+)$', re.MULTILINE)
-    match = pattern.search(sta_output)
-    if match is None:
-        return None
-    return int(match.group(1))
+    found = []
+    for match in pattern.finditer(sta_output):
+        found.append(int(match.group(1)))
+    return found
+
+
+def same_clock_hold_lines(sta_output, clock):
+    """STA 점검의 'RESULT same_clock_hold <클럭> clock_found F endpoints N violating_endpoints V worst_slack_ns S'
+    줄을 모두 찾는다.
+
+    돌려주는 값 : dict 목록 (clock_found, endpoints, violating_endpoints, worst_slack(적힌 글 그대로)).
+    """
+    pattern = re.compile(r'^RESULT same_clock_hold ' + re.escape(clock)
+                         + r' clock_found (\d+) endpoints (\d+) violating_endpoints (\d+) worst_slack_ns (\S+)$',
+                         re.MULTILINE)
+    found = []
+    for match in pattern.finditer(sta_output):
+        found.append(dict(clock_found=int(match.group(1)), endpoints=int(match.group(2)),
+                          violating_endpoints=int(match.group(3)), worst_slack=match.group(4)))
+    return found
+
+
+def sync_hold_lines(sta_output, clock):
+    """STA 점검의 'RESULT sync_hold <클럭> clock_found F paths N violating_paths V worst_slack_ns S' 줄을 모두 찾는다.
+
+    돌려주는 값 : dict 목록 (clock_found, paths, violating_paths, worst_slack(적힌 글 그대로)).
+    """
+    pattern = re.compile(r'^RESULT sync_hold ' + re.escape(clock)
+                         + r' clock_found (\d+) paths (\d+) violating_paths (\d+) worst_slack_ns (\S+)$',
+                         re.MULTILINE)
+    found = []
+    for match in pattern.finditer(sta_output):
+        found.append(dict(clock_found=int(match.group(1)), paths=int(match.group(2)),
+                          violating_paths=int(match.group(3)), worst_slack=match.group(4)))
+    return found
 
 
 def check_cross_clock_max(sta_output, from_clock, to_clock):
@@ -493,18 +669,26 @@ def check_cross_clock_max(sta_output, from_clock, to_clock):
 
     set_clock_groups에 -allow_paths가 없으면 레지스터 사이 경로는 set_max_delay가 있어도 남지 않는다.
     출력 포트 끝점(메모리 → rd_data)은 그때도 남으므로 레지스터 끝점 수로 판정한다 (README.md 7절).
+    같은 줄이 두 번 이상 나오거나 여유를 숫자로 읽지 못하면 ERROR다. 읽지 못한 글과 방향을 사유에 적는다.
     """
     name = f'6 {from_clock} -> {to_clock} max_delay'
-    values = cross_max_line(sta_output, from_clock, to_clock)
-    if values is None:
+    lines = cross_max_lines(sta_output, from_clock, to_clock)
+    if not lines:
         return criterion(name, 'FAIL', f'sta_check.log : no "RESULT cross_max {from_clock} {to_clock}" line')
+    if len(lines) > 1:
+        return criterion(name, 'ERROR', f'sta_check.log : "RESULT cross_max {from_clock} {to_clock}" line '
+                                        f'{len(lines)} times')
+    values = lines[0]
+    slack, unreadable = slack_number(values['worst_slack'])
+    if unreadable:
+        return criterion(name, 'ERROR', f'sta_check.log : {from_clock} -> {to_clock} max_delay {unreadable}')
     wrong = []
     if values['register_endpoints'] == 0:
         wrong.append(f'no max_delay-constrained register endpoint ({values["port_endpoints"]} port endpoint(s))')
     if values['other_endpoints'] != 0:
         wrong.append(f'{values["other_endpoints"]} endpoint(s) checked without max_delay')
-    if values['worst_slack_ns'] is not None and values['worst_slack_ns'] < 0:
-        wrong.append('worst max_delay slack < 0')
+    if slack < 0:
+        wrong.append(f'worst max_delay slack {slack} ns < 0')
     if wrong:
         return criterion(name, 'FAIL', 'sta_check.log : ' + ', '.join(wrong))
     return criterion(name, 'PASS', f'sta_check.log : max_delay endpoints {values["register_endpoints"]} register(s), '
@@ -512,15 +696,101 @@ def check_cross_clock_max(sta_output, from_clock, to_clock):
 
 
 def check_cross_clock_hold(sta_output):
-    """기준 6 (async_fifo, hold) : 두 방향 모두 두 클럭 사이 hold 쪽 끝점이 0 (set_false_path -hold)."""
-    write_to_read = cross_min_line(sta_output, 'wr_clk', 'rd_clk')
-    read_to_write = cross_min_line(sta_output, 'rd_clk', 'wr_clk')
-    if write_to_read is None or read_to_write is None:
+    """기준 6 (async_fifo, 두 클럭 사이 hold 검사) : 두 방향 모두 hold 쪽 끝점이 0이다 (set_false_path -hold가 걸렸다).
+
+    이것은 제약이 걸렸는지를 보는 기준이고, hold 위반 여부는 기준 7·8(같은 클럭 hold)이 본다.
+    같은 줄이 두 번 이상 나오면 ERROR다.
+    """
+    write_to_read = cross_min_lines(sta_output, 'wr_clk', 'rd_clk')
+    read_to_write = cross_min_lines(sta_output, 'rd_clk', 'wr_clk')
+    if not write_to_read or not read_to_write:
         return criterion('6 cross-clock hold', 'FAIL', 'sta_check.log : no "RESULT cross_min" line for both directions')
-    if write_to_read != 0 or read_to_write != 0:
+    if len(write_to_read) > 1 or len(read_to_write) > 1:
+        return criterion('6 cross-clock hold', 'ERROR',
+                         f'sta_check.log : "RESULT cross_min" line wr_clk -> rd_clk {len(write_to_read)} times, '
+                         f'rd_clk -> wr_clk {len(read_to_write)} times')
+    if write_to_read[0] != 0 or read_to_write[0] != 0:
         return criterion('6 cross-clock hold', 'FAIL',
-                         f'sta_check.log : hold endpoints wr_clk -> rd_clk {write_to_read}, rd_clk -> wr_clk {read_to_write}')
+                         f'sta_check.log : hold endpoints wr_clk -> rd_clk {write_to_read[0]}, '
+                         f'rd_clk -> wr_clk {read_to_write[0]}')
     return criterion('6 cross-clock hold', 'PASS', 'sta_check.log : no cross-clock hold endpoint')
+
+
+def global_hold_note(metrics):
+    """기준 7 사유 뒤에 붙일 글. ORFS 전역 hold 지표가 음수면 그 사실을 적고, 아니면 빈 글이다.
+
+    전역 지표(finish__timing__hold__ws)에는 입출력 지연을 가정한 포트 경로가 섞여 있어 기준으로 쓰지 않는다.
+    내부 판정이 통과인데 전역이 음수면 사람이 보도록 사유에 남긴다.
+    """
+    worst = metrics.get('finish__timing__hold__ws')
+    if worst is None:
+        return ''
+    if not isinstance(worst, (int, float)):
+        return ''
+    if worst >= 0:
+        return ''
+    return f'; ORFS global hold metric finish__timing__hold__ws {worst} < 0 (record only, it includes port paths)'
+
+
+def check_same_clock_hold(sta_output, metrics, clock):
+    """기준 7 : 클럭 하나의 같은 클럭 레지스터 사이 hold 경로에 위반이 없다. 음의 허용 오차는 두지 않는다.
+
+    FAIL : 최악 여유 < 0 ns거나 위반 끝점이 있다.
+    ERROR : 줄이 없다, 줄이 두 번 이상 나온다, 클럭이 없다, 같은 클럭 내부 경로가 0개다, 여유를 숫자로 읽지 못한다.
+        경로가 0개인 것을 ERROR로 두는 까닭 : 그때 ORFS 지표 JSON은 위반 0건과 1e+39를 적어 지표만 보면 통과로 보인다.
+    ORFS는 hold 위반이 남아도 종료 코드가 0이므로 이 기준이 그것을 잡는다.
+    """
+    name = f'7 {clock} same-clock hold'
+    lines = same_clock_hold_lines(sta_output, clock)
+    if not lines:
+        return criterion(name, 'ERROR', f'sta_check.log : no "RESULT same_clock_hold {clock}" line')
+    if len(lines) > 1:
+        return criterion(name, 'ERROR', f'sta_check.log : "RESULT same_clock_hold {clock}" line {len(lines)} times')
+    values = lines[0]
+    if values['clock_found'] != 1:
+        return criterion(name, 'ERROR', f'sta_check.log : clock {clock} not in the routed design')
+    if values['endpoints'] == 0:
+        return criterion(name, 'ERROR', f'sta_check.log : no same-clock register min path for {clock}')
+    slack, unreadable = slack_number(values['worst_slack'])
+    if unreadable:
+        return criterion(name, 'ERROR', f'sta_check.log : {clock} same-clock hold {unreadable}')
+    if values['violating_endpoints'] != 0 or slack < 0:
+        return criterion(name, 'FAIL', f'sta_check.log : {clock} same-clock hold worst slack {slack} ns, '
+                                       f'{values["violating_endpoints"]} violating endpoint(s) '
+                                       f'of {values["endpoints"]}')
+    return criterion(name, 'PASS', f'sta_check.log : {clock} same-clock hold '
+                                   f'{values["endpoints"]} register endpoint(s), worst slack >= 0'
+                                   + global_hold_note(metrics))
+
+
+def check_synchronizer_hold(sta_output, clock):
+    """기준 8 (async_fifo) : 동기화기 첫 단 → 둘째 단의 같은 클럭 hold 경로가 남아 있고 위반이 없다.
+
+    두 클럭 사이 hold를 빼는 set_false_path -hold가 같은 클럭 경로까지 지우면 이 경로가 사라진다. 그래서 따로 본다.
+    첫 단은 기준 6의 레지스터 끝점에서 고르므로, 기준 6이 레지스터 끝점을 찾지 못하면 이 기준도 경로 0개가 된다.
+    FAIL : 경로가 0개다(제약이 지웠거나 동기화기가 없다), 최악 여유 < 0 ns다, 위반 경로가 있다.
+    ERROR : 줄이 없다, 줄이 두 번 이상 나온다, 클럭이 없다, 여유를 숫자로 읽지 못한다.
+    """
+    name = f'8 {clock} synchronizer hold'
+    lines = sync_hold_lines(sta_output, clock)
+    if not lines:
+        return criterion(name, 'ERROR', f'sta_check.log : no "RESULT sync_hold {clock}" line')
+    if len(lines) > 1:
+        return criterion(name, 'ERROR', f'sta_check.log : "RESULT sync_hold {clock}" line {len(lines)} times')
+    values = lines[0]
+    if values['clock_found'] != 1:
+        return criterion(name, 'ERROR', f'sta_check.log : clock {clock} not in the routed design')
+    if values['paths'] == 0:
+        return criterion(name, 'FAIL', f'sta_check.log : no synchronizer first -> second stage min path for {clock} '
+                                       f'(first stages are the register endpoints of criterion 6)')
+    slack, unreadable = slack_number(values['worst_slack'])
+    if unreadable:
+        return criterion(name, 'ERROR', f'sta_check.log : {clock} synchronizer hold {unreadable}')
+    if values['violating_paths'] != 0 or slack < 0:
+        return criterion(name, 'FAIL', f'sta_check.log : {clock} synchronizer hold worst slack {slack} ns, '
+                                       f'{values["violating_paths"]} violating path(s) of {values["paths"]}')
+    return criterion(name, 'PASS', f'sta_check.log : {clock} synchronizer hold {values["paths"]} path(s), '
+                                   f'worst slack >= 0')
 
 
 #------------------------------------------------------------
@@ -543,6 +813,40 @@ def min_periods(sta_output, name):
     return periods
 
 
+def cross_max_record(sta_output, from_clock, to_clock):
+    """측정 기록용 두 클럭 사이 값 : dict(register_endpoints, port_endpoints, other_endpoints, worst_slack_ns).
+
+    줄이 하나가 아니면 None이다. 여유를 숫자로 읽지 못하면 worst_slack_ns만 None으로 둔다
+    (읽지 못한 글은 기준 6의 사유에 있다).
+    """
+    lines = cross_max_lines(sta_output, from_clock, to_clock)
+    if len(lines) != 1:
+        return None
+    values = lines[0]
+    slack, unreadable = slack_number(values['worst_slack'])
+    if unreadable:
+        slack = None
+    return dict(register_endpoints=values['register_endpoints'], port_endpoints=values['port_endpoints'],
+                other_endpoints=values['other_endpoints'], worst_slack_ns=slack)
+
+
+def same_clock_hold_record(sta_output, clock):
+    """측정 기록용 같은 클럭 hold 값 : dict(endpoints, violating_endpoints, worst_slack_ns).
+
+    줄이 하나가 아니면 None이다. 여유를 숫자로 읽지 못하면 worst_slack_ns만 None으로 둔다
+    (읽지 못한 글은 기준 7의 사유에 있다).
+    """
+    lines = same_clock_hold_lines(sta_output, clock)
+    if len(lines) != 1:
+        return None
+    values = lines[0]
+    slack, unreadable = slack_number(values['worst_slack'])
+    if unreadable:
+        slack = None
+    return dict(endpoints=values['endpoints'], violating_endpoints=values['violating_endpoints'],
+                worst_slack_ns=slack)
+
+
 def read_measurements(job, sta_output):
     """측정 기록. 못 읽은 값은 None.
 
@@ -553,33 +857,41 @@ def read_measurements(job, sta_output):
         wns_ns             finish__timing__setup__ws (최악 setup 여유, 양수면 목표 클럭을 채움)
         tns_ns             finish__timing__setup__tns
         total_power_w      finish__power__total
+        global_hold_ws_ns  finish__timing__hold__ws (대조용. 기준은 아래 same_clock_hold다)
+        global_hold_tns_ns finish__timing__hold__tns
+        global_hold_violation_count  finish__timing__drv__hold_violation_count
     STA 점검 : min_period_ns (포트 경로 뺌), min_period_ports_ns (-include_port_paths), 클럭마다
     DRC : route_drc_count (5_route_drc.rpt), klayout_drc_count (6_drc_count.rpt)
+    같은 클럭 hold (STA 점검, 기준 7이 보는 값) : same_clock_hold = 클럭 이름 → dict(endpoints,
+        violating_endpoints, worst_slack_ns). mac_pipe는 clk 하나, async_fifo는 wr_clk와 rd_clk
     두 클럭 사이 (async_fifo, STA 점검) : cross_clock_write_to_read, cross_clock_read_to_write
         = dict(register_endpoints, port_endpoints, other_endpoints, worst_slack_ns). mac_pipe는 None
     """
+    same_clock_hold = {}
+    if job.design == 'mac_pipe':
+        same_clock_hold['clk'] = same_clock_hold_record(sta_output, 'clk')
     write_to_read = None
     read_to_write = None
     if job.design == 'async_fifo':
-        write_to_read = cross_max_line(sta_output, 'wr_clk', 'rd_clk')
-        read_to_write = cross_max_line(sta_output, 'rd_clk', 'wr_clk')
-    metrics = {}
-    report = job.folders.logs / '6_report.json'
-    if report.is_file():
-        try:
-            metrics = json.loads(read_text(report))
-        except json.JSONDecodeError:
-            metrics = {}
+        same_clock_hold['wr_clk'] = same_clock_hold_record(sta_output, 'wr_clk')
+        same_clock_hold['rd_clk'] = same_clock_hold_record(sta_output, 'rd_clk')
+        write_to_read = cross_max_record(sta_output, 'wr_clk', 'rd_clk')
+        read_to_write = cross_max_record(sta_output, 'rd_clk', 'wr_clk')
+    metrics = report_metrics(job)
     return dict(stdcell_area_um2=metrics.get('finish__design__instance__area__stdcell'),
                 core_area_um2=metrics.get('finish__design__core__area'),
                 utilization=metrics.get('finish__design__instance__utilization__stdcell'),
                 wns_ns=metrics.get('finish__timing__setup__ws'),
                 tns_ns=metrics.get('finish__timing__setup__tns'),
                 total_power_w=metrics.get('finish__power__total'),
+                global_hold_ws_ns=metrics.get('finish__timing__hold__ws'),
+                global_hold_tns_ns=metrics.get('finish__timing__hold__tns'),
+                global_hold_violation_count=metrics.get('finish__timing__drv__hold_violation_count'),
                 min_period_ns=min_periods(sta_output, 'min_period'),
                 min_period_ports_ns=min_periods(sta_output, 'min_period_ports'),
                 route_drc_count=route_drc_count(job),
                 klayout_drc_count=klayout_drc_count(job),
+                same_clock_hold=same_clock_hold,
                 cross_clock_write_to_read=write_to_read,
                 cross_clock_read_to_write=read_to_write)
 
@@ -587,10 +899,31 @@ def read_measurements(job, sta_output):
 #------------------------------------------------------------
 # 실행 : 단계를 차례로 부르고 판정한다
 #------------------------------------------------------------
+def judge_criteria(criteria):
+    """기준 목록으로 실행 상태와 사유를 정한다. 돌려주는 값 : (상태, 사유).
+
+    판정에 필요한 값을 읽지 못한 기준(ERROR)이 하나라도 있으면 ERROR다. 사유에는 ERROR인 기준만 적는다.
+    ERROR가 없고 못 채운 기준(FAIL)이 있으면 FAIL이고, 사유에 못 채운 기준을 모두 적는다. 나머지는 PASS다.
+    """
+    unreadable = []
+    problems = []
+    for result in criteria:
+        if result['status'] == 'ERROR':
+            unreadable.append(f'{result["name"]} : {result["detail"]}')
+        elif result['status'] != 'PASS':
+            problems.append(f'{result["name"]} : {result["detail"]}')
+    if unreadable:
+        return 'ERROR', '; '.join(unreadable)
+    if problems:
+        return 'FAIL', '; '.join(problems)
+    return 'PASS', f'all {len(criteria)} criteria met'
+
+
 def run_asic(job, steps):
     """단계를 차례로 부른다. 돌려주는 값 : (상태, 사유, 기준 목록, STA 점검 출력)
 
-    끝까지 돌지 못하면 그 자리에서 ERROR로 멈춘다. 끝까지 돌면 기준을 모두 보고 못 채운 것을 사유에 모두 적는다.
+    끝까지 돌지 못하면 그 자리에서 ERROR로 멈춘다. 끝까지 돌면 기준을 모두 보고 judge_criteria로 상태를 정한다
+    (판정에 필요한 값을 읽지 못한 기준이 있으면 ERROR, 못 채운 기준이 있으면 FAIL).
     """
     missing = first_missing(job.inputs)
     if missing:
@@ -637,8 +970,13 @@ def run_asic(job, steps):
         return 'ERROR', error, [], sta['output']
     if not re.search(r'^RESULT end$', sta['output'], re.MULTILINE) or section(sta['output'], 'check_setup') is None:
         return 'ERROR', 'sta_check.log : no "RESULT end" line (script did not reach the end)', [], sta['output']
+    if section(sta['output'], 'same_clock_hold') is None:
+        return 'ERROR', 'sta_check.log : no "RESULT same_clock_hold begin/end" section', [], sta['output']
+    if job.design == 'async_fifo' and section(sta['output'], 'sync_hold') is None:
+        return 'ERROR', 'sta_check.log : no "RESULT sync_hold begin/end" section', [], sta['output']
 
-    # 기준
+    # 기준. 지표 JSON은 기준 7의 사유에 전역 hold 지표를 적을 때만 쓴다 (판정에는 쓰지 않는다)
+    metrics = report_metrics(job)
     criteria = [check_slang(job),
                 check_synth_warnings(job),
                 check_sdc_read(job),
@@ -646,18 +984,19 @@ def run_asic(job, steps):
                 check_klayout_drc(job),
                 check_lvs(lvs['output']),
                 check_setup_clean(sta['output'])]
+    if job.design == 'mac_pipe':
+        criteria.append(check_same_clock_hold(sta['output'], metrics, 'clk'))
     if job.design == 'async_fifo':
         criteria.append(check_cross_clock_max(sta['output'], 'wr_clk', 'rd_clk'))
         criteria.append(check_cross_clock_max(sta['output'], 'rd_clk', 'wr_clk'))
         criteria.append(check_cross_clock_hold(sta['output']))
+        criteria.append(check_same_clock_hold(sta['output'], metrics, 'wr_clk'))
+        criteria.append(check_same_clock_hold(sta['output'], metrics, 'rd_clk'))
+        criteria.append(check_synchronizer_hold(sta['output'], 'wr_clk'))
+        criteria.append(check_synchronizer_hold(sta['output'], 'rd_clk'))
 
-    problems = []
-    for result in criteria:
-        if result['status'] != 'PASS':
-            problems.append(f'{result["name"]} : {result["detail"]}')
-    if problems:
-        return 'FAIL', '; '.join(problems), criteria, sta['output']
-    return 'PASS', f'all {len(criteria)} criteria met', criteria, sta['output']
+    status, reason = judge_criteria(criteria)
+    return status, reason, criteria, sta['output']
 
 
 #------------------------------------------------------------
@@ -725,6 +1064,20 @@ def cross_clock_text(values):
             f'max_delay 아닌 끝점 {values["other_endpoints"]}, 최악 여유 {measurement_text(values["worst_slack_ns"])}')
 
 
+def same_clock_hold_text(values):
+    """같은 클럭 hold 칸 : 클럭마다 레지스터 끝점 수, 위반 끝점 수, 최악 여유(ns). 값이 없으면 '-'."""
+    if not values:
+        return '-'
+    parts = []
+    for clock, record in values.items():
+        if record is None:
+            parts.append(f'{clock} 읽지 못함')
+        else:
+            parts.append(f'{clock} 끝점 {record["endpoints"]}, 위반 끝점 {record["violating_endpoints"]}, '
+                         f'최악 여유 {measurement_text(record["worst_slack_ns"])}')
+    return ', '.join(parts)
+
+
 def write_summary(job, git, report):
     """summary.md : 상태, 단계 표, 기준 표, 측정 기록 표."""
     if job.mul_stages is None:
@@ -768,7 +1121,9 @@ def write_summary(job, git, report):
     lines += ['',
               '## 측정 기록',
               '',
-              '기준이 아니라 기록이다. 읽지 못한 값은 "-"다.',
+              '기준이 아니라 기록이다. 읽지 못한 값은 "-"다. ORFS 전역 hold 지표는 입출력 지연을 가정한 포트 경로가 '
+              '섞인 값이고 경로가 없을 때도 위반 0건을 적으므로 대조용으로만 둔다. hold 판정은 같은 클럭 '
+              '레지스터 사이 경로로 한다 (기준 7, async_fifo는 기준 8도).',
               '',
               '| 항목 | 값 |',
               '|---|---|',
@@ -778,6 +1133,10 @@ def write_summary(job, git, report):
               f'| WNS, 최악 setup 여유 (ns) | {measurement_text(values["wns_ns"])} |',
               f'| TNS (ns) | {measurement_text(values["tns_ns"])} |',
               f'| 전력 합계 (W) | {measurement_text(values["total_power_w"])} |',
+              f'| 같은 클럭 hold, 레지스터 사이 (기준 7이 보는 값) | {same_clock_hold_text(values["same_clock_hold"])} |',
+              f'| ORFS 전역 hold 최악 여유 (ns, 대조용) | {measurement_text(values["global_hold_ws_ns"])} |',
+              f'| ORFS 전역 hold TNS (ns, 대조용) | {measurement_text(values["global_hold_tns_ns"])} |',
+              f'| ORFS 전역 hold 위반 수 (대조용) | {measurement_text(values["global_hold_violation_count"])} |',
               f'| 최소 주기, 포트 경로 뺌 (ns) | {period_text(values["min_period_ns"])} |',
               f'| 최소 주기, 포트 경로 넣음 (ns) | {period_text(values["min_period_ports_ns"])} |',
               f'| 상세 배선 DRC 위반 | {measurement_text(values["route_drc_count"])} |',

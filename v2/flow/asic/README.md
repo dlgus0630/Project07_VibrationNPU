@@ -176,6 +176,7 @@ xsim sim -R
 | `async_fifo/config.mk` | 설계 `async_fifo`, RTL `v2/rtl/common/sync_2ff.sv`·`async_fifo.sv`, parameter 기본값 |
 | `async_fifo/constraint.sdc` | 클럭 `wr_clk` 10 ns, `rd_clk` 8 ns, 비동기 클럭 묶음, 두 클럭 사이 `set_max_delay`, 입출력 지연 |
 | `run_asic.py` | 실행기. 흐름 → DRC → LVS → STA 점검을 돌리고 PASS·FAIL·ERROR를 정한다 |
+| `selftest_run_asic.py` | 실행기 판정 자체 시험. 가짜 STA 점검 출력·지표 JSON·DRC 보고서를 판정 함수에 넣는다(도구를 부르지 않는다, 7.4절) |
 
 ### 7.2 부르는 법
 
@@ -206,7 +207,7 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 | DRC | `make … drc` | `drc.log` |
 | LVS 1 | `make … CDL_FILE=<보정 폴더>/sky130hd.cdl <objects>/6_final_concat.cdl` (5절 1번) | `lvs_cdl.log` |
 | LVS 2 | `klayout -b … -rd top_cell=<설계> … -r <보정 폴더>/sky130hd.lylvs` (5절 2번) | `lvs.log` |
-| STA 점검 | 실행 폴더에 `sta_check.tcl`을 쓰고 `make … run RUN_SCRIPT=…`. ORFS `final_report.tcl`처럼 `6_final.odb`·`6_final.sdc`를 읽고 `6_final.spef`를 붙인다 | `sta_check.log` |
+| STA 점검 | 실행 폴더에 `sta_check.tcl`을 쓰고 `make … run RUN_SCRIPT=…`. ORFS `final_report.tcl`처럼 `6_final.odb`·`6_final.sdc`를 읽고 `6_final.spef`를 붙인다. `check_setup`, 최소 주기, 같은 클럭 hold, async_fifo는 두 클럭 사이 경로와 동기화기 hold 경로를 본다 | `sta_check.log` |
 
 도구 한 번의 벽시계 제한(초)은 실행기 머리의 상수다. 넘으면 프로세스 묶음을 끝내고 실행은 ERROR다.
 
@@ -256,20 +257,26 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 |---|---|
 | PASS | 아래 기준을 모두 채움 |
 | FAIL | 끝까지 돌았지만 기준을 못 채움. 못 채운 기준을 모두 사유에 적는다 |
-| ERROR | 끝까지 돌지 못함 : 소스 없음(`source missing: <경로>`), make·KLayout의 종료 코드가 0이 아님, 시간 초과, 결과 파일 없음(`6_final.gds`·`.v`·`.odb`·`.sdc`·`.spef`, 기준이 읽는 로그·보고서), LVS 결과 줄 없음, STA 점검의 끝 줄 없음 |
+| ERROR | 끝까지 돌지 못했거나 판정에 필요한 값을 읽지 못함 : 소스 없음(`source missing: <경로>`), make·KLayout의 종료 코드가 0이 아님, 시간 초과, 결과 파일 없음(`6_final.gds`·`.v`·`.odb`·`.sdc`·`.spef`, 기준이 읽는 로그·보고서), LVS 결과 줄 없음, STA 점검의 끝 줄이나 `same_clock_hold` 구역(async_fifo는 `sync_hold` 구역도) 없음, 아래 기준 6 ~ 8의 ERROR 경우. ERROR인 기준이 하나라도 있으면 FAIL인 기준이 함께 있어도 실행은 ERROR이고, 사유에는 ERROR인 기준만 적는다 |
 
 | 번호 | 기준 | 보는 곳 |
 |---|---|---|
 | 1 | SV 앞단이 slang | `1_1_yosys_canonicalize.log`에 `Executing SLANG frontend.` |
 | 2 | 합성 경고 0 (0-2 설계 문서 1절) | `1_1_yosys_canonicalize.log`(slang이 RTL을 읽는 단계)와 `1_2_yosys.log`(합성)에 `Warning:`이 든 줄이 없다. slang 진단은 `<파일>:<줄>: Warning: …`, Yosys 경고는 `Warning: …` 모양이다 |
 | 3 | SDC를 경고·오류 없이 받아들임 | `1_synth.log`(사용자 SDC의 사본을 처음 `read_sdc`로 읽는 단계, `scripts/synth_odb.tcl`)에 `[WARNING`, `[ERROR`, `Warning:`, `Error:`가 든 줄이 없다 |
-| 4 | DRC·LVS | 상세 배선 `5_route_drc.rpt`의 위반 0, KLayout `6_drc_count.rpt` = 0, LVS `Netlists match.` |
-| 5 | 제약 없는 타이밍 없음 | STA 점검의 `check_setup -verbose`가 경고를 내지 않는다(제약 없는 끝점, 입출력 지연 없음, 클럭 없음, 여러 클럭, 루프, 생성 클럭) |
-| 6 | async_fifo 두 클럭 사이 | STA 점검이 `find_timing_paths -from <클럭> -to <클럭>`으로 끝점마다 경로 하나를 모은다. 방향마다(wr_clk → rd_clk, rd_clk → wr_clk) 끝점이 레지스터인 `set_max_delay` 경로가 있고, `set_max_delay`가 아닌 setup 경로가 없으며, `set_max_delay` 경로 전체의 최악 여유 ≥ 0. 두 방향 모두 hold 쪽 끝점 0. 출력 포트 끝점(메모리 → `rd_data`)은 `-allow_paths`가 없어도 남으므로 레지스터 끝점으로 판정한다. 방향별 끝점 수(레지스터, 포트)와 최악 여유는 측정 기록에 적는다 |
+| 4 | DRC·LVS | 상세 배선 `5_route_drc.rpt`의 위반 0, KLayout `6_drc_count.rpt` = 0, LVS `Netlists match.`. 상세 배선 보고서의 `violation type:` 줄은 앞에 공백이 있어도 센다(우리 OpenROAD 판은 열 0에 찍지만 ORFS `util/viewDrc.py`도 `" *violation type:"`로 앞 공백을 허용한다) |
+| 5 | 제약 없는 타이밍 없음 | STA 점검의 `check_setup -verbose`가 경고를 내지 않는다(제약 없는 끝점, 입출력 지연 없음, 클럭 없음, 여러 클럭, 루프, 생성 클럭). `Warning:` 줄은 앞에 공백이 있어도 센다 |
+| 6 | async_fifo 두 클럭 사이 | STA 점검이 `find_timing_paths -from <클럭> -to <클럭>`으로 끝점마다 경로 하나를 모은다. 방향마다(wr_clk → rd_clk, rd_clk → wr_clk) 끝점이 레지스터인 `set_max_delay` 경로가 있고, `set_max_delay`가 아닌 setup 경로가 없으며, `set_max_delay` 경로 전체의 최악 여유 ≥ 0. 두 방향 모두 hold 쪽 끝점 0(`set_false_path -hold`가 걸렸는지를 보는 것이고, hold 위반 여부는 기준 7·8이 본다). 출력 포트 끝점(메모리 → `rd_data`)은 `-allow_paths`가 없어도 남으므로 레지스터 끝점으로 판정한다. 방향별 끝점 수(레지스터, 포트)와 최악 여유는 측정 기록에 적는다. ERROR : 같은 `RESULT cross_max`·`cross_min` 줄이 두 번 이상 나옴, 최악 여유를 유한한 숫자로 읽지 못함(아래 여유 읽기 규칙). 사유에 방향과 읽지 못한 글을 적는다 |
+| 7 | 같은 클럭 hold (mac_pipe `clk`, async_fifo `wr_clk`·`rd_clk` 각각) | STA 점검이 클럭마다 `find_timing_paths -from <클럭> -to <같은 클럭> -path_delay min`으로 끝점마다 경로 하나를 모으고, 시작점이나 끝점이 최상위 포트인 경로(입출력 지연을 가정한 경로)는 뺀다. 남은 레지스터 사이 경로의 최악 여유 < 0 ns이거나 위반 끝점이 있으면 FAIL. 음의 허용 오차는 두지 않는다(0 ns는 통과). ERROR : 줄이 없음, 같은 줄이 두 번 이상, 클럭이 없음(`clock_found 0`), 레지스터 사이 min 경로 0개, 최악 여유를 유한한 숫자로 읽지 못함 |
+| 8 | async_fifo 동기화기 첫 단 → 둘째 단 hold | 첫 단 레지스터는 이름이 아니라 경로로 고른다 : 기준 6에서 찾은 두 클럭 사이 `set_max_delay` 경로의 레지스터 끝점이다. 클럭마다 그 레지스터에서 출발하는 같은 클럭 min 경로를 센다(첫 단의 Q는 둘째 단의 D만 몬다). 경로 0개면 FAIL(두 클럭 사이 hold를 빼는 `set_false_path -hold`가 같은 클럭 경로까지 지웠거나 동기화기가 없음). 최악 여유 < 0 ns이거나 위반 경로가 있어도 FAIL. ERROR : 줄이 없음, 같은 줄이 두 번 이상, 클럭이 없음, 최악 여유를 유한한 숫자로 읽지 못함 |
 
+- 여유 읽기 규칙(`slack_number`) : 실수로 읽히지 않는 글(`none`, `unconstrained` 등), 유한하지 않은 값(`NaN`, `INF`, `-INF`), 절댓값이 `NO_VALUE_NS`(1e+30) 이상인 값은 읽지 못한 것으로 보고 ERROR로 둔다. 도구가 값이 없을 때 적는 큰 수(ORFS 지표 JSON의 `1e+39`)를 실제 여유로 쓰지 않으려는 것이다 [판단]. 전에는 `none`이면 검사를 건너뛰고 `NaN`·`INF`는 음수 비교가 참이 되지 않아 PASS였으며 `unconstrained`는 실행기가 예외로 멈췄다.
+- 같은 `RESULT` 줄(`cross_max`, `cross_min`, `same_clock_hold`, `sync_hold`)이 두 번 이상 나오면 어느 줄을 믿을지 정할 수 없으므로 ERROR다. 전에는 첫 줄만 썼다.
+- ORFS hold 지표는 기준이 아니라 대조용 기록이다 : `6_report.json`의 `finish__timing__hold__ws`·`finish__timing__hold__tns`·`finish__timing__drv__hold_violation_count`. 전역 지표에는 입출력 지연을 가정한 포트 경로가 섞여 있고, 경로가 하나도 없을 때도 위반 0건과 `1e+39`를 적어 ORFS 회귀 규칙도 그대로 통과한다. ORFS는 hold 위반이 남아도 종료 코드가 0이다. 그래서 hold 판정은 기준 7·8로 하고, 기준 7이 통과인데 전역 hold 최악 여유가 음수면 기준 7 사유에 그 사실을 적는다.
+- 판정 자체 시험 : `python3 v2/flow/asic/selftest_run_asic.py` (저장소 루트에서, ORFS 없이). 기준 4 ~ 8과 상태 묶기를 가짜 입력으로 확인한다. 슬랙 `NaN`·`INF`·`none`·`unconstrained`·`1e+39`, 같은 `RESULT` 줄 두 번, 줄 앞 공백이 있는 `violation type:`·`Warning:`, 경로 0개, 클럭 없음, 전역 hold 지표만 음수, 지표 JSON에 hold 키 없음, ERROR와 FAIL이 함께 있는 경우가 들어 있다. 사례마다 준비 → 실행 → 기대값 비교로 풀어 썼다. 판정 함수나 STA 점검 줄 모양을 고치면 다시 돌린다(모두 맞으면 종료 코드 0).
 - 목표 클럭에서의 WNS·TNS는 적는 값이고 기준이 아니다(FPGA README 3절과 같다).
 - 허용 경고 : 없음. 4절 R15 로그와 확인용 구현의 모든 실행에서 기준 2·3이 보는 로그에 경고 줄이 없어, ORFS가 RTL과 상관없이 내는 경고를 허용 목록으로 둘 필요가 없었다. 작업자 RTL에서 ORFS 자체 경고가 나오면 정확한 글과 [판단]을 여기에 적고 실행기에 더한다. 그 밖에는 기준을 늦추지 않는다.
-- 측정 기록(기준이 아님) : 표준 셀 면적, 코어 면적, 이용률, WNS(최악 setup 여유)·TNS, 전력 합계는 ORFS 마지막 보고 단계의 `6_report.json`에서 읽는다. 클럭마다 최소 주기는 STA 점검의 `report_clock_min_period`를 `-include_port_paths` 없이와 있이 두 번 적는다. 입출력 지연(주기의 20 %)이 포트 경로에 들어가므로 둘을 나눠 본다. 상세 배선·KLayout DRC 위반 수와, async_fifo는 방향별 `set_max_delay` 끝점 수(레지스터, 포트)와 최악 여유도 적는다.
+- 측정 기록(기준이 아님) : 표준 셀 면적, 코어 면적, 이용률, WNS(최악 setup 여유)·TNS, 전력 합계는 ORFS 마지막 보고 단계의 `6_report.json`에서 읽는다. 클럭마다 최소 주기는 STA 점검의 `report_clock_min_period`를 `-include_port_paths` 없이와 있이 두 번 적는다. 입출력 지연(주기의 20 %)이 포트 경로에 들어가므로 둘을 나눠 본다. 상세 배선·KLayout DRC 위반 수, 클럭마다 같은 클럭 hold(레지스터 끝점 수, 위반 끝점 수, 최악 여유), ORFS 전역 hold 지표 세 값과, async_fifo는 방향별 `set_max_delay` 끝점 수(레지스터, 포트)와 최악 여유도 적는다.
 
 ### 7.5 OpenSTA로 못 하는 것
 
@@ -302,6 +309,23 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 - 그 밖에 확인 중 기준과 실행기 판정은 고치지 않았다. 설정에는 `CORE_MARGIN = 2`를 더했다(7.3절). 확인용 구현은 고치지 않았다.
 - 게이트 수준 시뮬레이션은 실행기 밖에서 6절 명령으로 돌렸다(`xelab`에 `--relax`, `--timescale 1ns/1ps`). 실행기에 넣는 일은 7.7절이다.
 
+판정 보강 뒤 다시 확인했다 (2026-12-14 ~ 12-19). 7.4절의 기준 7·8, 여유 읽기 규칙, 같은 `RESULT` 줄, 줄 앞 공백이 새로 들어간 판이다. 같은 확인용 구현과 저장소 밖 사본을 썼고, 반대 시험은 사본의 SDC·설정만 바꿨다.
+
+| 실행 | 기대 | 결과 |
+|---|---|---|
+| `selftest_run_asic.py` (가짜 입력) | 사례마다 정한 PASS·FAIL·ERROR | 모두 기대대로 |
+| 대조 : 같은 자체 시험을 일부러 예전 동작으로 되돌린 실행기 사본 세 개에 돌림 (`NaN`·`INF`를 숫자로 받음, 같은 줄이 여러 번이면 첫 줄만 씀, 줄 앞 공백을 허용하지 않음) | 각각 BAD | 세 사본 모두 해당 사례가 BAD, 종료 코드 1 |
+| 대조 : 고치기 전 실행기(HEAD)에 같은 가짜 입력 | — | 교차 여유 `NaN`·`INF`·`none`과 같은 `cross_max` 줄 두 번이 PASS, 앞 공백이 있는 `Warning:`이 PASS, `unconstrained`에서 `ValueError`로 멈춤 |
+| mac_pipe, MUL_STAGES 1 | PASS | PASS (기준 8개). 기준 7이 `same_clock_hold clk` 줄의 끝점 수와 최악 여유를 숫자로 읽음 |
+| async_fifo | PASS | PASS (기준 14개). 기준 7이 `wr_clk`·`rd_clk` 줄을, 기준 8이 두 클럭의 동기화기 첫 단 → 둘째 단 경로를 읽음. 동기화기 경로는 클럭마다 그레이 포인터 비트 수만큼 남아 있어, 두 클럭 사이 hold를 빼는 제약이 같은 클럭 경로를 지우지 않았음 |
+| 반대 : mac_pipe 사본 SDC에 `set_min_delay 1.0 -from [get_clocks clk] -to [get_clocks clk]`, 설정에 `SKIP_CTS_REPAIR_TIMING = 1`·`SKIP_INCREMENTAL_REPAIR = 1` (hold 보정 끔) | FAIL (기준 7) | FAIL, 종료 코드 1. 기준 7만 FAIL(위반 끝점 있음), 나머지 7개 기준은 PASS. ORFS 흐름 자체는 종료 코드 0으로 끝났다 |
+| 반대 : 같은 `set_min_delay`, hold 보정은 켬 | PASS | PASS (기준 8개). CTS 단계에서 ORFS가 hold 위반 끝점을 찾아 hold 버퍼를 넣었고(`4_1_cts.log`), 배선 뒤 같은 클럭 hold 위반이 남지 않음 |
+| 반대 : async_fifo 사본 SDC에 `set_false_path -hold -from [get_clocks wr_clk] -to [get_clocks wr_clk]` | ERROR (기준 7 wr_clk 경로 0개), 기준 8 wr_clk FAIL | ERROR, 종료 코드 1. 사유 `7 wr_clk same-clock hold : … no same-clock register min path for wr_clk`. 기준 8 wr_clk는 FAIL(동기화기 경로 없음), rd_clk 쪽 기준 7·8과 나머지 기준은 PASS |
+| async_fifo SDC에서 `-allow_paths`만 뺀 사본 (위 표와 같은 조건) | ERROR (기준 6 rd_clk → wr_clk 여유 `none`) | ERROR, 종료 코드 1. 사유 `6 rd_clk -> wr_clk max_delay : … slack "none" is not a number`. 기준 6 wr_clk → rd_clk는 예전처럼 FAIL(레지스터 끝점 없음, 포트 끝점만), 기준 8은 두 클럭 모두 FAIL(첫 단을 고를 레지스터 끝점이 없음). 위 표의 같은 사례는 보강 전 판정으로 FAIL이었다 |
+
+- 위 반대 시험은 모두 ORFS 흐름·DRC·LVS·STA 점검의 종료 코드가 0이었다. `set_min_delay`(보정 끔) 사본의 hold 위반과 `wr_clk` false path 사본의 hold 경로 없음은 기준 7·8만 잡았고, 다른 기준은 모두 PASS였다.
+- 반대 시험 사본의 SDC·설정 변경은 저장소에 넣지 않았다. 저장소의 `constraint.sdc` 두 개는 고치지 않았다.
+
 ### 7.7 남은 일
 
 - 작업자 RTL이 생기면 0-2 설계 문서 6절 예측을 먼저 커밋한 뒤 네 실행을 돌려 결과를 여기에 적는다.
@@ -309,11 +333,6 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 - 오른쪽 변 핀 대조 실험(4절) : 4절 R15의 상세 배선 반복도 오른쪽 변 met3 핀과 전원 형상 사이 간격이었고, 그때 오른쪽 여백은 1.085 µm였다(다이 111.025 µm, 코어 오른쪽 끝 109.94 µm). 그래서 `CORE_MARGIN = 2`가 그 반복에도 영향을 줄 수 있다 [판단]. 핀 배치는 ORFS 기본 그대로이고, 대조 실험(여백 1과 2, 또는 오른쪽 변을 비운 핀 배치)은 따로 한다.
 - 동기화 플립플롭의 dont_touch·배치 묶음(7.5절).
 - Fmax 스윕 : 주기를 바꿔 실제로 통과하는 값을 찾는 스크립트가 없다. SDC의 주기와 `ABC_CLOCK_PERIOD_IN_PS`를 함께 바꾼다.
-- `run_asic.py` 판정 보강 (2026-12-14 교차 검토) : 아래 네 가지다.
-  1. 같은 클럭 hold 기준을 더한다. STA 점검에서 클럭마다 같은 클럭 레지스터 사이 min 경로를 모아, 최악 여유가 0 ns보다 작거나 위반 끝점이 있으면 FAIL로 한다. 음의 허용 오차는 두지 않는다. 클럭·경로가 없거나 여유를 숫자로 읽지 못하면 ERROR로 한다. 지표 JSON의 `finish__timing__hold__ws`·`__tns`·위반 수는 기준이 아니라 대조용 기록으로 남긴다. 전역 지표에는 입출력 지연 가정이 섞인 포트 경로가 들어가기 때문이다. 경로가 없을 때 지표 JSON은 위반 0건과 `1e+39`를 적고 ORFS 회귀 규칙도 그대로 통과하므로, 경로가 있는지를 따로 확인해야 한다.
-  2. 교차 경로 여유가 `none`·`NaN`·`INF`이거나 숫자로 읽히지 않을 때 PASS가 되지 않게 한다.
-  3. 같은 `RESULT` 줄이 두 번 이상 나오면 ERROR로 한다.
-  4. DRC 보고서와 `check_setup` 줄 앞의 공백을 허용한다(ORFS `util/viewDrc.py`의 `" *violation type:"`도 허용한다).
 
 ### 7.8 동기화 플립플롭 보호 조사 (2026-12-14)
 
@@ -332,7 +351,7 @@ ORFS에 들어 있는 sky130hd 예제(chameleon의 I²C 모듈)에서 같은 클
 - [판단] 전용 넷만 보호하고 플립플롭 자체는 보호하지 않는다. 플립플롭을 잠그면 클럭과 리셋 연결까지 막혀 흐름이 멈춘다.
 - 보호 대상은 이름만으로 고르지 않는다. 합성 뒤에 같은 클럭, Q → D 전용 넷, 단자 2개, 외부 포트 없음을 확인해 고른다. 실제 `sync_2ff`의 합성 뒤 이름은 [미확인]이다.
 - 보호해도 배선 모양·길이·층은 고정되지 않는다. 그래서 적용한 뒤에는 최종 넷리스트의 연결, 두 단 사이 배선 길이, 같은 클럭 hold를 함께 본다.
-- 넷을 보호하면 그 구간의 hold 보정용 지연 셀 삽입도 막힌다. ORFS는 hold 위반이 남아도 경고로 끝나고 종료 코드는 0이다. 그래서 실행기에 같은 클럭 hold 판정을 더한다(7.7절).
+- 넷을 보호하면 그 구간의 hold 보정용 지연 셀 삽입도 막힌다. ORFS는 hold 위반이 남아도 경고로 끝나고 종료 코드는 0이다. 그래서 실행기에 같은 클럭 hold 판정을 더했다(7.4절 기준 7·8).
 
 ## 8. 남은 일
 
