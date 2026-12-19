@@ -4,13 +4,10 @@ __pycache__/
 *.pyc
 *.jou
 *.log
-!/docs/evidence/2026-09-17_tb_*.log
-!/docs/evidence/vhdl_2026-11-15/*.log
-!/docs/evidence/vhdl_structure_2026-11-15/*.log
-!/docs/evidence/vhdl_pid_readability_2026-11-15/*.log
-!/docs/evidence/readability_complete_2026-11-15/*.log
-!/docs/evidence/reference_move_2026-12-07/verilog/*.log
-!/docs/evidence/reference_move_2026-12-07/equivalence/*.log
 *.str
 *.wdb
 .Xil/
+!/docs/evidence/**/*.log
+!/docs/evidence/**/*.wdb
+!/v2/docs/evidence/**/*.log
+!/v2/docs/evidence/**/*.wdb
