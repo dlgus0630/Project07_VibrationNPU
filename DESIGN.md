@@ -4,7 +4,7 @@
 
 현재 동작하는 FPGA RTL은 `fourier/vhdl/`와 `common/reset_sync.vhd`의 VHDL이다.
 v1은 2026-12에 VHDL 설계(`fourier/vhdl`)를 동작 기준으로 고정했다.
-SystemVerilog 이전은 Verilog 참조 15개 모듈 중 10개에서 멈췄다([`fourier/rtl/README.md`](fourier/rtl/README.md)). 새 설계는 v2([`v2/`](v2/))에서 SystemVerilog로 진행한다.
+SystemVerilog 이전은 Verilog 참조 15개 모듈 중 10개에서 멈췄다([`fourier/rtl/README.md`](fourier/rtl/README.md)). 새 설계는 v2([main 브랜치](https://github.com/dlgus0630/Project07_VibrationNPU/tree/main))에서 SystemVerilog로 진행한다.
 Zybo 보드 검증 기준은 2026-09의 Verilog 구현이며 [`reference/verilog_2026-09/`](reference/verilog_2026-09/README.md)에 둔다
 (설계 `rtl/`, 시험 `tb/`). 비교 기준으로만 쓰고 합성하지 않는다.
 FFT·INT8 NPU·AXI·SPI·인코더·PI·PWM·안전 회로가 이 문서의 수치·주소·타이밍 계약을 따른다.

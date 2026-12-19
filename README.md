@@ -1,3 +1,5 @@
+> 이 브랜치는 v1 기록입니다(2026-12 고정). 현재 개발(v2)은 [main 브랜치](https://github.com/dlgus0630/Project07_VibrationNPU/tree/main)에 있습니다.
+
 <div align="center">
 
 # 📈 Zybo Z7 FFT·INT8 MLP 가속기 : 진동 분류 기반 모터 제어 시스템
@@ -34,7 +36,7 @@ ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에�
 
 언어 이력 : Verilog로 만들어 Zybo에서 보드 검증(2026-09) → 안전 분야 FPGA에서 많이 쓰는 VHDL 설계 경험을 쌓으려고 같은 설계를 VHDL로 다시 구현하고, 클럭 단위 동등성 시험으로 동작이 같음을 확인(2026-11) → SystemVerilog 이전은 10개 모듈에서 멈추고 v1을 VHDL로 고정했습니다(2026-12). 보드 수치는 2026-09 Verilog 구현의 Zybo 결과이며, VHDL은 아직 Zybo 전체 시스템에서 실행하지 않았습니다.
 
-이 문서는 v1입니다. 다음 판 v2는 [`v2/`](v2/)에서 SystemVerilog로 진행합니다.
+이 문서는 v1입니다. 다음 판 v2는 [main 브랜치](https://github.com/dlgus0630/Project07_VibrationNPU/tree/main)에서 SystemVerilog로 진행합니다.
 
 | 확인 항목 | 결과 | 근거 |
 |---|---|---|

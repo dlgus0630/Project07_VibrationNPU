@@ -3,7 +3,7 @@
 - 기준일 : 2026-12-19
 - 기준 커밋 : `40432e9`. 이 뒤의 2026-12-19 정리 커밋은 `.md` 파일과 `docs/` 아래 문서만 바꿨다.
 
-v1은 2026-12에 VHDL 설계(`fourier/vhdl`)를 동작 기준으로 고정했다. SystemVerilog 이전은 Verilog 참조 15개 모듈 중 10개에서 멈췄다([`fourier/rtl/README.md`](fourier/rtl/README.md)). 새 설계는 v2([`v2/`](v2/))에서 SystemVerilog로 진행한다.
+v1은 2026-12에 VHDL 설계(`fourier/vhdl`)를 동작 기준으로 고정했다. SystemVerilog 이전은 Verilog 참조 15개 모듈 중 10개에서 멈췄다([`fourier/rtl/README.md`](fourier/rtl/README.md)). 새 설계는 v2([main 브랜치](https://github.com/dlgus0630/Project07_VibrationNPU/tree/main))에서 SystemVerilog로 진행한다.
 
 ## 언어별 상태
 
@@ -12,7 +12,7 @@ v1은 2026-12에 VHDL 설계(`fourier/vhdl`)를 동작 기준으로 고정했다
 | Verilog 참조 | `reference/verilog_2026-09/` | Zybo 보드에서 확인(2026-09). 합성하지 않는다 | 아래 "빌드" 표의 비트스트림 SHA-256 `96ab94c7…` |
 | VHDL | `fourier/vhdl/` | v1 동작 기준(고정). XSim 동등성 통과. Zybo 전체 시스템에서는 아직 실행하지 않았다 | [README](README.md)의 언어 이력 문단, [VHDL RTL 설계·검증](docs/VHDL_DESIGN.md) |
 | SystemVerilog | `fourier/rtl/`, `fourier/tb/`, `ip/reset_sync/` | 10/15 모듈에서 멈춤. 빌드에 쓰지 않는다 | [`fourier/rtl/README.md`](fourier/rtl/README.md) |
-| v2 | `v2/` | 진행 중 | [`v2/`](v2/) |
+| v2 | main 브랜치 | 진행 중 | [main](https://github.com/dlgus0630/Project07_VibrationNPU/tree/main) |
 
 Verilog 참조 위치 : `reference/verilog_2026-09/rtl/`(TB는 `reference/verilog_2026-09/tb/`). 2026-12-07 `fourier/rtl/*.v`, `common/reset_sync.v`, `fourier/tb/*.v`에서 내용 변경 없이 옮겼다. 옮긴 뒤 XSim 회귀 22개(Verilog 참조 단독 9개, Verilog↔VHDL 13개)가 이전 기록과 같은 결과로 통과했다([기록](docs/evidence/reference_move_2026-12-07/README.md)).
 
@@ -46,7 +46,7 @@ Verilog 참조 위치 : `reference/verilog_2026-09/rtl/`(TB는 `reference/verilo
 | 번호 | 항목 | 결정 |
 |---|---|---|
 | D-P0 | VHDL 이전 이유 | 안전 분야 FPGA에서 많이 쓰는 VHDL 설계 경험을 쌓으려고 같은 설계를 VHDL로 다시 구현했고, 클럭 단위 동등성 시험으로 동작이 같음을 확인했다. |
-| D-P0 | v1 고정 태그 이름 | [사용자 결정 대기] 2026-12-07에 정한 `vhdl-2026-11-15`는 VHDL판을 작업 폴더에서 내리기 직전 커밋에 붙이기로 한 이름이다. VHDL판을 내리지 않게 되어 그 시점은 오지 않는다. 추천 이름은 `v1-freeze-2026-12`다. 태그는 사용자가 직접 붙이며, 아직 붙이지 않았다. |
+| D-P0 | v1 고정 태그 이름 | `v1-freeze-2026-12` (2026-12-19 결정). 이 `v1` 브랜치의 고정 커밋에 사용자가 직접 붙인다. 2026-12-07에 정한 `vhdl-2026-11-15`는 VHDL판을 작업 폴더에서 내리기 직전 커밋에 붙이기로 한 이름이었으나, VHDL판을 내리지 않게 되어 쓰지 않는다. |
 | — | 새 설계·시험 폴더 구조 | 2026-12-07 결정. `reference/verilog_2026-09/` 이동과 옮긴 10개 모듈의 폴더(`fourier/rtl/`, `fourier/tb/`, `ip/reset_sync/`)까지 적용했고, SystemVerilog 이전 중단으로 거기서 멈췄다. |
 
 ## 이전 판
