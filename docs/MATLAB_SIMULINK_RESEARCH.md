@@ -117,7 +117,7 @@ animation = animate_vibration_3d(result, p, outdir, ...
 상위 진입점 옵션은 `Visible`, `ExportVideo`처럼 대문자로 시작하고, 3D 함수의 직접 호출
 옵션은 `visible`, `exportVideo`처럼 소문자로 시작한다. NPU 프레임 분석까지 포함하는 표준
 경로는 `RUN_RESEARCH_STUDY`를 사용한다. MATLAB Online으로 옮길 때는 연구 코드와 데이터를
-포함하는 `artifacts/matlab_research_input.zip`을 이용할 수 있다.
+포함하는 `artifacts/matlab_research_input_v5.zip`을 이용할 수 있다.
 
 실행 후 먼저 `reports/research/research_run_status.json`에서 어떤 경로를 실행했는지 확인하고,
 시나리오의 `run_summary.json`과 아래 자료를 읽는다. MATLAB 수치 경로의 성공과 Simulink
