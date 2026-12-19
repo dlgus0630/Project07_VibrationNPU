@@ -1,9 +1,9 @@
 # System Architecture & Verification
 
-**진동 분류 NPU 기반 모터 속도 제어·보호 시스템 — Zybo Z7-20 / Zynq-7000 SoC**
+**진동 분류 INT8 MLP 기반 모터 속도 제어·보호 시스템 — Zybo Z7-20 / Zynq-7000 SoC**
 
 PS는 센서 수집·윈도우 구성·정수 기준 연산·통신을 담당하고,
-PL은 FFT·INT8 NPU 추론과 인코더 기반 속도 제어·안전 보호를 수행한다.
+PL은 FFT·INT8 MLP 추론과 인코더 기반 속도 제어·안전 보호를 수행한다.
 
 복사해 사용할 [텍스트 블록도](PORTFOLIO_ARCHITECTURE.txt)와 아래 Mermaid 원본을 함께 제공한다.
 실제 신호명·폭·방향이 들어간 [모듈·신호 도면 3장](architecture/README.md)도 제공한다.
@@ -35,7 +35,7 @@ flowchart LR
             SPI["SPI Master · Mode 0<br/>명령 송신 · 1/2바이트 수신"]
             RAMCTRL["AXI BRAM Controller<br/>PS 접근 · Port A"]
             RAM["Dual-Port BRAM · 4 KiB<br/>입력 64개 · 특징/은닉/점수/클래스"]
-            CORE["FFT + INT8 NPU 가속기<br/>64-point FFT → 대역 특징 4개<br/>MLP 4 → 4 ReLU → 2 / MAC PE × 2"]
+            CORE["FFT + INT8 MLP 가속기<br/>64-point FFT → 대역 특징 4개<br/>MLP 4 → 4 ReLU → 2 / MAC PE × 2"]
             SAFE["안전 감시<br/>Warning → Derate → Fault Latch<br/>PS heartbeat watchdog"]
             SPEED["인코더 A 속도 추정<br/>펄스 주기 + 창 내 펄스 수"]
             PI["고정소수점 PI<br/>Anti-windup / 100 Hz"]

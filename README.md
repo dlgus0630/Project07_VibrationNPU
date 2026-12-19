@@ -1,8 +1,8 @@
 <div align="center">
 
-# 📈 Zybo Z7 NPU 가속기 : 진동 분류 기반 모터 제어 시스템
+# 📈 Zybo Z7 FFT·INT8 MLP 가속기 : 진동 분류 기반 모터 제어 시스템
 
-### FPGA FFT and INT8 NPU for Vibration-Based Motor Control on Zynq-7000
+### FPGA FFT and Fixed INT8 MLP Accelerator for Vibration-Based Motor Control on Zynq-7000
 
 <br>
 
@@ -15,7 +15,7 @@
 
 <img src="https://img.shields.io/badge/Bus-AXI4--Lite-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="AXI4-Lite" />
 <img src="https://img.shields.io/badge/Input-MPU--6500-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="MPU-6500" />
-<img src="https://img.shields.io/badge/Accelerator-FFT64_%2B_INT8_NPU-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="64점 FFT와 INT8 NPU" />
+<img src="https://img.shields.io/badge/Accelerator-FFT64_%2B_INT8_MLP-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="64점 FFT와 INT8 MLP" />
 <img src="https://img.shields.io/badge/Control-PI_%2B_20_kHz_PWM-7DA0C4?style=flat-square&labelColor=5A6C7D" alt="PI와 20 kHz PWM" />
 
 <br><br>
@@ -28,7 +28,9 @@
 
 모터 하우징의 진동을 읽어 정상 운전과 주입한 32 Hz 토크 리플을 분류합니다. 이상이 이어지면 FPGA가 경고를 보내고, PWM 듀티를 제한한 뒤 모터 출력을 차단합니다.
 
-ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에는 64점 FFT·INT8 NPU, 엔코더 기반 PI·PWM, ARM 정지를 감시하는 watchdog을 VHDL로 구현했습니다.
+ARM Cortex-A9는 센서 수집과 UART 로그를 담당합니다. 100 MHz PL에는 64점 FFT·INT8 MLP 추론 회로, 엔코더 기반 PI·PWM, ARM 정지를 감시하는 watchdog을 VHDL로 구현했습니다.
+
+신호·파일 이름의 `npu`(예 : `npu_2pe_fsm.vhd`, `npu_busy`)는 이 고정 4 → 4 → 2 INT8 MLP 회로를 가리킵니다. 실행 중에 모델을 바꾸는 NPU는 v2에서 만듭니다.
 
 언어 이력 : Verilog로 만들어 Zybo에서 보드 검증(2026-09) → 안전 분야 FPGA에서 많이 쓰는 VHDL 설계 경험을 쌓으려고 같은 설계를 VHDL로 다시 구현하고, 클럭 단위 동등성 시험으로 동작이 같음을 확인(2026-11) → SystemVerilog 이전은 10개 모듈에서 멈추고 v1을 VHDL로 고정했습니다(2026-12). 보드 수치는 2026-09 Verilog 구현의 Zybo 결과이며, VHDL은 아직 Zybo 전체 시스템에서 실행하지 않았습니다.
 
