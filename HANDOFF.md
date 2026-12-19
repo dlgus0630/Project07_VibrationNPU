@@ -1,6 +1,6 @@
 # 작업 인수인계
 
-이후 변경 : VHDL 이전(2026-11), SystemVerilog 통일(진행 중), 현재 상태는 [STATUS.md](STATUS.md)
+이후 변경 : VHDL 이전(2026-11), SystemVerilog 이전 중단·v1 고정(2026-12), 현재 상태는 [STATUS.md](STATUS.md)
 
 기준 시각은 2026-09-15이며, 다음 작업 세션은 이 문서와 `docs/PROJECT_RULES.md`, `DESIGN.md`를
 먼저 읽는다. 기록된 결과와 실제 파일을 대조하고 실행하지 않은 항목을 PASS로 쓰지 않는다.
@@ -409,6 +409,8 @@ deep-reasoner로 분석하고 실물 재현을 시도했다.
   XSim을 다시 통과시켜야 한다 — 이번 세션에서는 수행하지 않았다.
 
 ## 다음 작업 순서 — Zybo 단일보드 완전 통합 (2026-09-15 결정)
+
+> 2026-09-15의 계획 기록이다. 1~5번은 완료했고(이 절 끝의 기록), 6번은 v1 고정(2026-12)으로 끝냈다.
 
 **최종 목표가 바뀌었다.** `Project07_MotorControl`(Basys3)의 encoder hybrid estimator와
 PI/anti-windup을 이 저장소의 Zybo PL로 이식해 한 보드로 통합한다. Basys3 프로젝트는 삭제하지
