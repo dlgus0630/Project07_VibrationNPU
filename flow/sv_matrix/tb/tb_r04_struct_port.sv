@@ -1,14 +1,14 @@
 //------------------------------------------------------------
 // r04_struct_port 모듈 단독 TB (SV 도구 호환 매트릭스 R04)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r04_struct_port.sv
+// DUT  : flow/sv_matrix/cases/r04_struct_port.sv
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 // 확인 : TC1 리셋 2클럭 → out_sample의 data·tag·valid 모두 0
 //        TC2 in_sample {data 3C, tag 101, valid 1} → 한 클럭 뒤 data 3D, tag 010, valid 1
 //        TC3 비트 배치 : TC2 출력 전체 12비트 = 12'h3D5 (첫 필드가 MSB)
 //        TC4 in_sample {data FF, tag 000, valid 0} → data 00 (넘침 버림), tag 111, valid 0, 전체 12'h00E
 //        TC5 리셋 중 입력 {data 3C, tag 101, valid 1} → 출력 모두 0
-// 근거 : v2/flow/sv_matrix/README.md 3절 R04, IEEE 1800-2017 7.2.1 (packed struct의 첫 필드가 MSB)
+// 근거 : flow/sv_matrix/README.md 3절 R04, IEEE 1800-2017 7.2.1 (packed struct의 첫 필드가 MSB)
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v2 0-2 흐름 시험 실행기 (mac_pipe, async_fifo).
 
-    python3 v2/flow/flow02/run_flow02.py [--module mac_pipe|async_fifo] [--only lint|tb|formal|fpga|gls]
+    python3 flow/flow02/run_flow02.py [--module mac_pipe|async_fifo] [--only lint|tb|formal|fpga|gls]
 
 두 선택 모두 없으면 모든 작업을 돈다. 작업은 lint → tb → formal → fpga → gls 순서로 돌고,
 작업마다 함수 하나다. 작업의 로그와 산출물은 build/flow02/run_*/<작업 이름>/ 에 남는다 (build/는 Git 제외).
@@ -14,7 +14,7 @@
     NA     해당 없음
 
 gls 작업은 같은 실행의 fpga 작업이 만든 넷리스트를 쓴다. 그래서 --only gls만 돌리면 gls 작업은 모두 ERROR다.
-ASIC 흐름은 v2/flow/asic/run_asic.py로 따로 돌리고, 이 실행기에는 아직 넣지 않았다 (summary.md에 한 줄로 적는다).
+ASIC 흐름은 flow/asic/run_asic.py로 따로 돌리고, 이 실행기에는 아직 넣지 않았다 (summary.md에 한 줄로 적는다).
 
 종료 코드 : 고른 작업이 모두 PASS면 0, 하나라도 PASS가 아니면 1, 도구 실행 파일이 없으면 2.
 """
@@ -27,8 +27,8 @@ import subprocess
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / 'tools'))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'flow' / 'common'))
 import sim_runner  # noqa: E402  도구 실행(execute), xsim 판정(judge_tool, judge_simulation), 실행 폴더, sha256을 같이 쓴다
 
 # 도구 위치 : 저장소 밖 ~/tools (설치 기록 ~/tools/INSTALLED.txt). PATH에 없으므로 전체 경로로 부른다.
@@ -46,28 +46,28 @@ SBY_FIFO_COVER_S = 600     # async_fifo cover
 VIVADO_FLOW_S = 1800       # run_fpga.tcl 한 번 (합성 → 배치 → 배선 → 보고서)
 
 # 작업자 RTL (아직 저장소에 없을 수 있다. 작업마다 시작할 때 있는지 본다)
-MAC_PIPE = ROOT / 'v2/rtl/core/mac_pipe.sv'
-SYNC_2FF = ROOT / 'v2/rtl/common/sync_2ff.sv'
-ASYNC_FIFO = ROOT / 'v2/rtl/common/async_fifo.sv'
+MAC_PIPE = ROOT / 'rtl/core/mac_pipe.sv'
+SYNC_2FF = ROOT / 'rtl/common/sync_2ff.sv'
+ASYNC_FIFO = ROOT / 'rtl/common/async_fifo.sv'
 
-# TB (v2/tb/README.md)
-TB_MAC_PIPE = ROOT / 'v2/tb/tb_mac_pipe.sv'
-TB_ASYNC_FIFO = ROOT / 'v2/tb/tb_async_fifo.sv'
+# TB (tb/README.md)
+TB_MAC_PIPE = ROOT / 'tb/tb_mac_pipe.sv'
+TB_ASYNC_FIFO = ROOT / 'tb/tb_async_fifo.sv'
 
-# 형식 검증 (v2/flow/formal/*/README.md). .sby의 [files]가 ../../../rtl/… 상대 경로라 sby는 이 폴더에서 부른다.
-FORMAL_MAC = ROOT / 'v2/flow/formal/mac_pipe'
-FORMAL_FIFO = ROOT / 'v2/flow/formal/async_fifo'
+# 형식 검증 (formal/*/README.md). .sby의 [files]가 ../../rtl/… 상대 경로라 sby는 이 폴더에서 부른다.
+FORMAL_MAC = ROOT / 'formal/mac_pipe'
+FORMAL_FIFO = ROOT / 'formal/async_fifo'
 MAC_CHECKER = FORMAL_MAC / 'mac_pipe_checker.sv'
 MAC_BIND = FORMAL_MAC / 'mac_pipe_bind.sv'
 FIFO_CHECKER = FORMAL_FIFO / 'async_fifo_checker.sv'
 FIFO_BIND = FORMAL_FIFO / 'async_fifo_bind.sv'
 
-# FPGA 흐름 (v2/flow/fpga/README.md). sync_2ff.xdc는 run_fpga.tcl이 소스에 sync_2ff.sv가 있을 때 스스로 읽는다.
-FPGA_DIR = ROOT / 'v2/flow/fpga'
+# FPGA 흐름 (flow/fpga/README.md). sync_2ff.xdc는 run_fpga.tcl이 소스에 sync_2ff.sv가 있을 때 스스로 읽는다.
+FPGA_DIR = ROOT / 'flow/fpga'
 RUN_FPGA = FPGA_DIR / 'run_fpga.tcl'
-MAC_XDC = FPGA_DIR / 'mac_pipe.xdc'
-FIFO_XDC = FPGA_DIR / 'async_fifo.xdc'
-SYNC_XDC = FPGA_DIR / 'sync_2ff.xdc'
+MAC_XDC = ROOT / 'constraints/fpga/mac_pipe.xdc'
+FIFO_XDC = ROOT / 'constraints/fpga/async_fifo.xdc'
+SYNC_XDC = ROOT / 'constraints/fpga/sync_2ff.xdc'
 FPGA_OUT = 'out'   # fpga 작업 폴더 안의 run_fpga.tcl 출력 폴더 (보고서, <최상위>_funcsim.v)
 
 # async_fifo FPGA 기준 (FPGA README 3절)
@@ -763,12 +763,12 @@ def run_tb_vl_async_fifo(folder, wr_period, rd_period):
 
 
 #------------------------------------------------------------
-# C. formal : sby (v2/flow/formal/*/README.md 3절)
+# C. formal : sby (formal/*/README.md 3절)
 #------------------------------------------------------------
 def run_formal_mac_pipe(folder, mode):
     """formal_mac_pipe_<mode> : mac_pipe_<mode>.sby (mode는 prove 또는 cover)의 작업 m1 m2 m3를 한 번에 돌린다.
 
-    명령 : cwd v2/flow/formal/mac_pipe, sby -f --prefix <작업 폴더>/mac_pipe_<mode> mac_pipe_<mode>.sby
+    명령 : cwd formal/mac_pipe, sby -f --prefix <작업 폴더>/mac_pipe_<mode> mac_pipe_<mode>.sby
            sby가 작업마다 <작업 폴더>/mac_pipe_<mode>_m1 ~ _m3 폴더를 만들고 세 작업을 나란히 돌린다.
     기준 : m1·m2·m3의 DONE 줄이 모두 PASS면 PASS.
            하나라도 FAIL(prove는 반례, cover는 닿지 못한 cover)이면 FAIL (사유에 failed assertion 줄).
@@ -808,7 +808,7 @@ def run_formal_mac_pipe(folder, mode):
 def run_formal_async_fifo(folder, mode, limit):
     """formal_async_fifo_<mode> : async_fifo_<mode>.sby (mode는 prove 또는 cover)를 돌린다.
 
-    명령 : cwd v2/flow/formal/async_fifo, sby -f -d <작업 폴더>/async_fifo_<mode> async_fifo_<mode>.sby
+    명령 : cwd formal/async_fifo, sby -f -d <작업 폴더>/async_fifo_<mode> async_fifo_<mode>.sby
     limit : 벽시계 제한 (prove SBY_FIFO_PROVE_S, cover SBY_FIFO_COVER_S)
     기준 : DONE 줄이 PASS면 PASS, FAIL이면 FAIL (사유에 failed assertion 줄),
            그 밖(DONE 줄 없음, ERROR, UNKNOWN, 시간 초과)은 ERROR.
@@ -837,7 +837,7 @@ def run_formal_async_fifo(folder, mode, limit):
 
 
 #------------------------------------------------------------
-# D. fpga : Vivado 비프로젝트 흐름 (v2/flow/fpga/README.md)
+# D. fpga : Vivado 비프로젝트 흐름 (flow/fpga/README.md)
 #------------------------------------------------------------
 def run_fpga_mac_pipe(folder, mul_stages):
     """fpga_mac_pipe_ms<n> : mac_pipe를 MUL_STAGES n으로 out of context 합성 → 배치 → 배선 → 보고서.
@@ -962,7 +962,7 @@ def run_gls_async_fifo(folder, wr_period, rd_period):
 # 실행 기록과 결과 출력
 #------------------------------------------------------------
 def git_state():
-    """results.json의 git 칸 : HEAD와, v2/rtl·v2/tb·v2/flow 아래 커밋되지 않은 변경 (git status --porcelain 줄 목록).
+    """results.json의 git 칸 : HEAD와, rtl·tb·flow·formal·constraints 아래 커밋되지 않은 변경 (git status --porcelain 줄 목록).
 
     git이 없거나 저장소 루트가 Git 저장소가 아니면 {"error": "…"}를 돌려주고 실행은 이어 간다.
     """
@@ -975,7 +975,7 @@ def git_state():
         return {'error': f'git rev-parse HEAD : exit code {head.returncode}: {last_line(head.stderr)}'}
 
     try:
-        status = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain', '--', 'v2/rtl', 'v2/tb', 'v2/flow'],
+        status = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain', '--', 'rtl', 'tb', 'flow', 'formal', 'constraints'],
                                 capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {'error': f'git status : {exc}'}
@@ -1015,14 +1015,14 @@ def write_summary(run, args, git, jobs):
     if 'error' in git:
         git_text = f'Git 정보 없음 ({git["error"]})'
     else:
-        git_text = f'HEAD {git["head"]}, v2/rtl·v2/tb·v2/flow 변경 {len(git["dirty"])}건'
+        git_text = f'HEAD {git["head"]}, rtl·tb·flow·formal·constraints 변경 {len(git["dirty"])}건'
 
     lines = ['# v2 0-2 흐름 시험 실행 결과',
              '',
              f'- 실행 폴더 : {relative(run)}',
              f'- 고른 작업 : --module {module}, --only {only}',
              f'- {git_text}',
-             '- 작업 목록과 기준 : v2/flow/flow02/README.md',
+             '- 작업 목록과 기준 : flow/flow02/README.md',
              '',
              '## 작업',
              '',
@@ -1063,7 +1063,7 @@ def write_summary(run, args, git, jobs):
     lines += ['',
               '## ASIC',
               '',
-              'ASIC 흐름 : 이 실행기에는 아직 없음. v2/flow/asic/run_asic.py로 따로 돌린다 (v2/flow/asic/README.md 7절)']
+              'ASIC 흐름 : 이 실행기에는 아직 없음. flow/asic/run_asic.py로 따로 돌린다 (flow/asic/README.md 7절)']
     (run / 'summary.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 

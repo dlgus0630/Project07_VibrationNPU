@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r06_delay_line 모듈 단독 TB (SV 도구 호환 매트릭스 R06)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r06_delay_line.sv, 기본 parameter (WIDTH 8, DEPTH 5, tap_sel 3비트)
+// DUT  : flow/sv_matrix/cases/r06_delay_line.sv, 기본 parameter (WIDTH 8, DEPTH 5, tap_sel 3비트)
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 // 확인 : TC1 리셋 2클럭 → out_data 0
 //        TC2 in_data 11, 22, 33, 44, 55를 한 클럭씩 → out_data 8'h11 (5단 지연)
@@ -9,7 +9,7 @@
 //        TC4 tap_sel 4 → tap_data 8'h11 (가장 오래된 값, out_data와 같음)
 //        TC5 tap_sel 2 → tap_data 8'h33
 //        TC6 rst '1' 한 클럭 (in_data 66) → out_data 0, tap_data 0 (리셋 우선)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R06
+// 근거 : flow/sv_matrix/README.md 3절 R06
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

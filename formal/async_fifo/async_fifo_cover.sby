@@ -17,7 +17,7 @@ read_slang -D FORMAL -G ADDR_W=2 sync_2ff.sv async_fifo.sv async_fifo_checker.sv
 prep -top async_fifo
 
 [files]
-../../../rtl/common/sync_2ff.sv
-../../../rtl/common/async_fifo.sv
+../../rtl/common/sync_2ff.sv
+../../rtl/common/async_fifo.sv
 async_fifo_checker.sv
 async_fifo_bind.sv

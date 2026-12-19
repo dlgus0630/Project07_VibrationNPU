@@ -4,10 +4,10 @@
 
 | TB | DUT (작업자 RTL, 가정한 위치) | 목적 | parameter | 돌릴 조합 |
 |---|---|---|---|---|
-| `tb_mac_pipe.sv` | `v2/rtl/core/mac_pipe.sv` | 리셋, clear 시작, 누산, in_valid 없는 clear 무시, 양 끝 값, 음수 누산, 거품, 26비트 되돌아감(양수·음수), 리셋 우선, 입력 비트 구별, 연속 두 clear, 곱이 0인 유효 항, 유효하지 않은 clear, 파이프라인이 찬 채로 리셋 (TC1 ~ TC15). 지연 LATENCY = MUL_STAGES + 2로 기다린다 | `MUL_STAGES` (기본 1) | 1, 2, 3 |
-| `tb_async_fifo.sv` | `v2/rtl/common/async_fifo.sv`, `v2/rtl/common/sync_2ff.sv` | 리셋, 하나 쓰고 읽기, 가득 참, 가득 찼을 때 쓰기 무시, 비움, 비었을 때 꺼내기 무시, 가득 참 해제, 동시 흐름 20개, 데이터가 있는 채로 다시 리셋, 하나만 든 채로 기다림 (TC1 ~ TC10). 도메인을 넘는 지연은 한도 4 하강 에지와 하한(첫 하강 에지)으로 확인한다 | `WR_PERIOD`, `RD_PERIOD` (ns, 기본 10, 13) | 10/13, 13/10 |
+| `tb_mac_pipe.sv` | `rtl/core/mac_pipe.sv` | 리셋, clear 시작, 누산, in_valid 없는 clear 무시, 양 끝 값, 음수 누산, 거품, 26비트 되돌아감(양수·음수), 리셋 우선, 입력 비트 구별, 연속 두 clear, 곱이 0인 유효 항, 유효하지 않은 clear, 파이프라인이 찬 채로 리셋 (TC1 ~ TC15). 지연 LATENCY = MUL_STAGES + 2로 기다린다 | `MUL_STAGES` (기본 1) | 1, 2, 3 |
+| `tb_async_fifo.sv` | `rtl/common/async_fifo.sv`, `rtl/common/sync_2ff.sv` | 리셋, 하나 쓰고 읽기, 가득 참, 가득 찼을 때 쓰기 무시, 비움, 비었을 때 꺼내기 무시, 가득 참 해제, 동시 흐름 20개, 데이터가 있는 채로 다시 리셋, 하나만 든 채로 기다림 (TC1 ~ TC10). 도메인을 넘는 지연은 한도 4 하강 에지와 하한(첫 하강 에지)으로 확인한다 | `WR_PERIOD`, `RD_PERIOD` (ns, 기본 10, 13) | 10/13, 13/10 |
 
-- 근거와 기대값 : `v2/docs/0-2_flow_test_design.md` 3 ~ 5절, 7절. TC마다 기대값을 TB 머리말과 TC 주석에 적었다.
+- 근거와 기대값 : `docs/0-2_flow_test_design.md` 3 ~ 5절, 7절. TC마다 기대값을 TB 머리말과 TC 주석에 적었다.
 - 두 TB 모두 포트만 쓰므로 같은 TB로 Vivado·Yosys 넷리스트를 시뮬레이션할 수 있다(GSR 100 ns를 기다림).
 - 모든 기다림이 정해진 클럭 수이거나 한도가 있어 DUT가 멈춰도 TB는 끝까지 돈다.
 - `tb_mac_pipe.sv`는 감시 구간(TC1·TC4·TC9·TC15)에서 하강 에지마다 `acc_valid == 1'b0`을 확인한다. 횟수만 세면 X·Z가 지나간다.
@@ -22,11 +22,11 @@ xsim (Vivado 2024.2) :
 ```
 V=/tools/Xilinx/Vivado/2024.2/bin
 mkdir -p build/tb02/xsim && cd build/tb02/xsim
-$V/xvlog -sv --nolog ../../../v2/rtl/core/mac_pipe.sv ../../../v2/tb/tb_mac_pipe.sv
+$V/xvlog -sv --nolog ../../../rtl/core/mac_pipe.sv ../../../tb/tb_mac_pipe.sv
 $V/xelab --nolog --timescale 1ns/1ps tb_mac_pipe -generic_top "MUL_STAGES=2" -s mac_m2
 $V/xsim mac_m2 -runall --nolog
 
-$V/xvlog -sv --nolog ../../../v2/rtl/common/sync_2ff.sv ../../../v2/rtl/common/async_fifo.sv ../../../v2/tb/tb_async_fifo.sv
+$V/xvlog -sv --nolog ../../../rtl/common/sync_2ff.sv ../../../rtl/common/async_fifo.sv ../../../tb/tb_async_fifo.sv
 $V/xelab --nolog --timescale 1ns/1ps tb_async_fifo -generic_top "WR_PERIOD=13" -generic_top "RD_PERIOD=10" -s fifo_13_10
 $V/xsim fifo_13_10 -runall --nolog
 ```
@@ -35,11 +35,11 @@ Verilator 5.055 :
 
 ```
 VL=$HOME/tools/oss-cad-suite-20261211/oss-cad-suite/bin/verilator
-$VL --lint-only -Wall --timing --top-module tb_mac_pipe ../../../v2/rtl/core/mac_pipe.sv ../../../v2/tb/tb_mac_pipe.sv
-$VL --binary --timing -GMUL_STAGES=2 --top-module tb_mac_pipe --Mdir obj_mac_m2 ../../../v2/rtl/core/mac_pipe.sv ../../../v2/tb/tb_mac_pipe.sv
+$VL --lint-only -Wall --timing --top-module tb_mac_pipe ../../../rtl/core/mac_pipe.sv ../../../tb/tb_mac_pipe.sv
+$VL --binary --timing -GMUL_STAGES=2 --top-module tb_mac_pipe --Mdir obj_mac_m2 ../../../rtl/core/mac_pipe.sv ../../../tb/tb_mac_pipe.sv
 ./obj_mac_m2/Vtb_mac_pipe
 
-$VL --binary --timing -GWR_PERIOD=13 -GRD_PERIOD=10 --top-module tb_async_fifo --Mdir obj_fifo_13_10 ../../../v2/rtl/common/sync_2ff.sv ../../../v2/rtl/common/async_fifo.sv ../../../v2/tb/tb_async_fifo.sv
+$VL --binary --timing -GWR_PERIOD=13 -GRD_PERIOD=10 --top-module tb_async_fifo --Mdir obj_fifo_13_10 ../../../rtl/common/sync_2ff.sv ../../../rtl/common/async_fifo.sv ../../../tb/tb_async_fifo.sv
 ./obj_fifo_13_10/Vtb_async_fifo
 ```
 

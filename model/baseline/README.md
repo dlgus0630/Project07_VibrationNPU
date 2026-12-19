@@ -4,8 +4,8 @@ INT8 MLP와 같은 run 분할에서, 특징값 하나에 임계값 하나만 쓰
 
 ## 데이터
 
-- `measurements/dataset_50pct/`의 `train_samples.csv`·`train_labels.csv`(240창)와 `val_samples.csv`·`val_labels.csv`(120창)
-- README와 [실측 데이터 문서](../../REAL_DATASET.md)가 쓰는 분할과 같다. 각 조건의 run 1·2가 학습, run 3이 검증이다.
+- `model/baseline/v1_dataset/`의 `train_samples.csv`·`train_labels.csv`(240창)와 `val_samples.csv`·`val_labels.csv`(120창)
+- README와 [실측 데이터 문서](https://github.com/dlgus0630/Project07_VibrationNPU/blob/v1.0/docs/REAL_DATASET.md)가 쓰는 분할과 같다. 각 조건의 run 1·2가 학습, run 3이 검증이다.
 - 입력 파일의 SHA-256은 [result.txt](result.txt) 첫 부분에 있다.
 
 ## 방법
@@ -29,7 +29,7 @@ INT8 MLP와 같은 run 분할에서, 특징값 하나에 임계값 하나만 쓰
 | (비교) INT8 MLP | — | 118/120 | `[[58,2],[0,60]]` |
 
 - 혼동행렬의 행은 실제 라벨(정상, 이상), 열은 예측이다.
-- INT8 MLP 값은 [실측 데이터 문서](../../REAL_DATASET.md)의 2026-09-14 결과다.
+- INT8 MLP 값은 [실측 데이터 문서](https://github.com/dlgus0630/Project07_VibrationNPU/blob/v1.0/docs/REAL_DATASET.md)의 2026-09-14 결과다.
 - 다섯 특징 모두 "값이 크면 이상"으로 정해졌다. 임계값은 [result.txt](result.txt)에 있다.
 
 보조 출력은 bin마다 이상 class 평균 크기가 정상 class의 몇 배인지 보여 준다.
@@ -49,8 +49,8 @@ INT8 MLP와 같은 run 분할에서, 특징값 하나에 임계값 하나만 쓰
 
 bin을 Hz로 바꾸려면 표본화 주파수가 필요한데, 기록이 서로 다르다.
 
-- `measurements/dataset_50pct/dataset.json`과 수집 JSON은 `sample_rate_hz` 1000을 적는다.
-- 2026-09-16 조사는 타이머 환산 오류를 고친 뒤 센서 간격이 약 4 ms(약 250 Hz)로 보고됐고, 그 전의 약 1 ms 값은 이 오류 때문이었다고 적는다([HANDOFF.md](../../../HANDOFF.md)의 "2026-09-16 분류 패턴 재현 시도" 절).
+- `model/baseline/v1_dataset/dataset.json`과 수집 JSON은 `sample_rate_hz` 1000을 적는다.
+- 2026-09-16 조사는 타이머 환산 오류를 고친 뒤 센서 간격이 약 4 ms(약 250 Hz)로 보고됐고, 그 전의 약 1 ms 값은 이 오류 때문이었다고 적는다([HANDOFF.md](https://github.com/dlgus0630/Project07_VibrationNPU/blob/v1.0/HANDOFF.md)의 "2026-09-16 분류 패턴 재현 시도" 절).
 - 이 데이터셋(2026-09-14 수집)의 실제 표본화 주파수는 이번에 확인하지 않았다.
 
 그래서 주입한 32 Hz 리플이 어느 bin에 해당하는지 이 문서에서는 정하지 않는다. 보조 출력의 `hz@250` 칸은 250 Hz로 환산한 참고값이다. 250 Hz라면 32 Hz는 bin 8(대역 2)이고, 이 bin의 비율은 1.63배(학습)와 1.84배(검증)다.
@@ -60,8 +60,7 @@ bin을 Hz로 바꾸려면 표본화 주파수가 필요한데, 기록이 서로 
 저장소 루트에서 실행한다. 출력은 [result.txt](result.txt)와 같아야 한다.
 
 ```bash
-python3 docs/evidence/baseline_threshold_2026-12-19/baseline_threshold.py measurements/dataset_50pct
+python3 model/baseline/baseline_threshold.py model/baseline/v1_dataset
 ```
 
 - Python 3 표준 라이브러리만 쓴다.
-- `docs/` 아래에 두어 gate digest에 들어가지 않는다.

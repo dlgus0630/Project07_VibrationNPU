@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """v2 0-2 ASIC 흐름 실행기 (ORFS + sky130hd, mac_pipe·async_fifo).
 
-    python3 v2/flow/asic/run_asic.py --design mac_pipe --mul-stages 1|2|3
-    python3 v2/flow/asic/run_asic.py --design async_fifo
+    python3 flow/asic/run_asic.py --design mac_pipe --mul-stages 1|2|3
+    python3 flow/asic/run_asic.py --design async_fifo
 
 저장소 루트에서 부른다. 실행마다 새 폴더 build/asic/run_*/ 를 만들고 ORFS의 WORK_HOME으로 쓴다 (build/는 Git 제외).
 ORFS 작업 사본(<도구 폴더>/OpenROAD-flow-scripts)에는 아무것도 쓰지 않는다.
@@ -32,8 +32,8 @@ import subprocess
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / 'tools'))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'flow' / 'common'))
 import sim_runner  # noqa: E402  도구 실행(execute), 실행 폴더, sha256을 같이 쓴다
 
 # 도구 위치 : 저장소 밖 ~/tools (설치 기록 ~/tools/INSTALLED.txt, README.md 2절). PATH에 없으므로 전체 경로로 부른다.
@@ -57,14 +57,14 @@ LVS_S = 900         # klayout LVS
 STA_S = 600         # make run (STA 점검 스크립트)
 
 # 설계 설정과 작업자 RTL (아직 저장소에 없을 수 있다. 시작할 때 있는지 본다)
-ASIC_DIR = ROOT / 'v2/flow/asic'
+ASIC_DIR = ROOT / 'flow/asic'
 MAC_CONFIG = ASIC_DIR / 'mac_pipe/config.mk'
-MAC_SDC = ASIC_DIR / 'mac_pipe/constraint.sdc'
+MAC_SDC = ROOT / 'constraints/asic/mac_pipe.sdc'
 FIFO_CONFIG = ASIC_DIR / 'async_fifo/config.mk'
-FIFO_SDC = ASIC_DIR / 'async_fifo/constraint.sdc'
-MAC_PIPE = ROOT / 'v2/rtl/core/mac_pipe.sv'
-SYNC_2FF = ROOT / 'v2/rtl/common/sync_2ff.sv'
-ASYNC_FIFO = ROOT / 'v2/rtl/common/async_fifo.sv'
+FIFO_SDC = ROOT / 'constraints/asic/async_fifo.sdc'
+MAC_PIPE = ROOT / 'rtl/core/mac_pipe.sv'
+SYNC_2FF = ROOT / 'rtl/common/sync_2ff.sv'
+ASYNC_FIFO = ROOT / 'rtl/common/async_fifo.sv'
 
 # results.json의 sources 칸에 해시를 적는 입력 파일 (없으면 null)
 SOURCES = [MAC_PIPE, SYNC_2FF, ASYNC_FIFO, MAC_CONFIG, MAC_SDC, FIFO_CONFIG, FIFO_SDC, LVS_CDL, LVS_RULES]
@@ -1003,7 +1003,7 @@ def run_asic(job, steps):
 # 실행 기록과 결과 출력
 #------------------------------------------------------------
 def git_state():
-    """results.json의 git 칸 : HEAD와, v2/rtl·v2/flow/asic 아래 커밋되지 않은 변경 (git status --porcelain 줄 목록).
+    """results.json의 git 칸 : HEAD와, rtl·flow/asic·constraints/asic 아래 커밋되지 않은 변경 (git status --porcelain 줄 목록).
 
     git이 없거나 저장소 루트가 Git 저장소가 아니면 {"error": "…"}를 돌려주고 실행은 이어 간다.
     """
@@ -1016,7 +1016,7 @@ def git_state():
         return {'error': f'git rev-parse HEAD : exit code {head.returncode}: {last_line(head.stderr)}'}
 
     try:
-        status = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain', '--', 'v2/rtl', 'v2/flow/asic'],
+        status = subprocess.run(['git', '-C', str(ROOT), 'status', '--porcelain', '--', 'rtl', 'flow/asic', 'constraints/asic'],
                                 capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {'error': f'git status : {exc}'}
@@ -1087,7 +1087,7 @@ def write_summary(job, git, report):
     if 'error' in git:
         git_text = f'Git 정보 없음 ({git["error"]})'
     else:
-        git_text = f'HEAD {git["head"]}, v2/rtl·v2/flow/asic 변경 {len(git["dirty"])}건'
+        git_text = f'HEAD {git["head"]}, rtl·flow/asic·constraints/asic 변경 {len(git["dirty"])}건'
 
     lines = ['# v2 0-2 ASIC 흐름 실행 결과',
              '',
@@ -1096,7 +1096,7 @@ def write_summary(job, git, report):
              f'- {git_text}',
              f'- 상태 : **{report["status"]}**, 걸린 초 {report["wall_s"]}',
              f'- 사유 : {report["reason"]}',
-             '- 설정과 기준 : v2/flow/asic/README.md 7절',
+             '- 설정과 기준 : flow/asic/README.md 7절',
              '',
              '## 단계',
              '',

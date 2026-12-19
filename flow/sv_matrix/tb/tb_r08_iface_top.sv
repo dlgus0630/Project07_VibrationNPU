@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r08_iface_top 모듈 단독 TB (SV 도구 호환 매트릭스 R08)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r08_iface_top.sv
+// DUT  : flow/sv_matrix/cases/r08_iface_top.sv
 //        (인터페이스 r08_link_if.sv, 하위 모듈 r08_sender.sv·r08_receiver.sv)
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 //        DUT 포트는 1차원 벡터라 TB는 인터페이스를 쓰지 않는다.
@@ -10,7 +10,7 @@
 //        TC3 in_valid 0 → 두 클럭 뒤 out_valid 0
 //        TC4 in_data 8'hFF, in_valid 1 → 두 클럭 뒤 out_data 8'h00 (넘침 버림), out_valid 1
 //        TC5 in_data 8'h10, in_valid 1인 채로 rst '1' 한 클럭 → out_data 0, out_valid 0 (리셋 우선)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R08
+// 근거 : flow/sv_matrix/README.md 3절 R08
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

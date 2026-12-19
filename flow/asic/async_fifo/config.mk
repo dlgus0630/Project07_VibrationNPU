@@ -7,19 +7,19 @@
 # DESIGN_CONFIG에는 이 파일의 절대 경로를 준다 (ORFS는 make -C <ORFS flow 폴더>로 돈다).
 #------------------------------------------------------------
 
-# 저장소 루트 : 이 파일 자리(v2/flow/asic/async_fifo/)에서 네 단계 위.
+# 저장소 루트 : 이 파일 자리(flow/asic/async_fifo/)에서 세 단계 위.
 # ORFS Makefile이 이 파일을 include하는 순간의 MAKEFILE_LIST 마지막 이름이 이 파일이므로 := 로 바로 정한다.
 ASYNC_FIFO_CONFIG_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
-ASYNC_FIFO_REPO_ROOT  := $(abspath $(ASYNC_FIFO_CONFIG_DIR)/../../../..)
+ASYNC_FIFO_REPO_ROOT  := $(abspath $(ASYNC_FIFO_CONFIG_DIR)/../../..)
 
 export DESIGN_NAME = async_fifo
 export PLATFORM    = sky130hd
 
 # SV 앞단 : slang (0-1 결정 C, ../README.md 4절). slang은 파일을 한 번에 읽으므로 순서는 상관없다.
 export SYNTH_HDL_FRONTEND = slang
-export VERILOG_FILES      = $(ASYNC_FIFO_REPO_ROOT)/v2/rtl/common/sync_2ff.sv \
-                            $(ASYNC_FIFO_REPO_ROOT)/v2/rtl/common/async_fifo.sv
-export SDC_FILE           = $(ASYNC_FIFO_CONFIG_DIR)/constraint.sdc
+export VERILOG_FILES      = $(ASYNC_FIFO_REPO_ROOT)/rtl/common/sync_2ff.sv \
+                            $(ASYNC_FIFO_REPO_ROOT)/rtl/common/async_fifo.sv
+export SDC_FILE           = $(ASYNC_FIFO_REPO_ROOT)/constraints/asic/async_fifo.sdc
 
 # parameter : 넘기지 않는다. RTL 기본값(0-2 설계 문서 4.2절, DATA_W 8, ADDR_W 3)으로 합성한다.
 #   FPGA 흐름(generic 없음)과 TB(기본값)와 같은 값이라, 배선 뒤 넷리스트에 TB를 그대로 붙일 수 있다.

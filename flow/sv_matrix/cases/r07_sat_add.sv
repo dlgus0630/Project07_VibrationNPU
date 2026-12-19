@@ -1,9 +1,9 @@
 //------------------------------------------------------------
 // r07_sat_add : 8비트 포화 덧셈 레지스터
 //------------------------------------------------------------
-// 영역 : v2 0-1 SV 도구 호환 매트릭스 (v2/flow/sv_matrix/cases)
+// 영역 : v2 0-1 SV 도구 호환 매트릭스 (flow/sv_matrix/cases)
 // 목적 : R07 : 모듈 안 function automatic을 조합 논리에서 부를 때 도구마다 같은 회로가 나오는지 확인한다.
-//        함수 위치와 형식은 승인된 fourier/rtl/accel/fft64_features.sv·npu_2pe.sv의 모듈 안 함수와 같게 쓴다.
+//        함수 위치와 형식은 승인된 https://github.com/dlgus0630/Project07_VibrationNPU/blob/v1.0/fourier/rtl/accel/fft64_features.sv·npu_2pe.sv의 모듈 안 함수와 같게 쓴다.
 //        이 파일에는 R07의 문법과 앞 행(R01 ~ R06)의 문법만 쓴다 (README 7절 시험 방법).
 // 동작 : 한 클럭 지연. 리셋 우선, 리셋 중에는 sum_out 0이다.
 //        sum_out : a_in + b_in, 255를 넘으면 255 (8'hFF)에서 포화

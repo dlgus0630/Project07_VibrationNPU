@@ -1,8 +1,8 @@
 //------------------------------------------------------------
 // async_fifo 모듈 단독 TB (v2 0-2 흐름 시험)
 //------------------------------------------------------------
-// DUT  : v2/rtl/common/async_fifo.sv (작업자 RTL), parameter DATA_W 8, ADDR_W 3 (깊이 8)
-//        안에서 쓰는 동기화기 v2/rtl/common/sync_2ff.sv도 함께 컴파일한다
+// DUT  : rtl/common/async_fifo.sv (작업자 RTL), parameter DATA_W 8, ADDR_W 3 (깊이 8)
+//        안에서 쓰는 동기화기 rtl/common/sync_2ff.sv도 함께 컴파일한다
 //        두 클럭 주기는 TB parameter WR_PERIOD, RD_PERIOD (단위 ns, 기본 10, 13). 반대 조합(13, 10)으로도 돌린다.
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (포트만 쓰고 내부 신호는 보지 않는다).
 // 읽기 : show-ahead (7절 F3). rd_empty '0'이면 rd_data가 맨 앞 데이터이고, rd_en '1'이면 그 상승 에지에 꺼낸다.
@@ -23,7 +23,7 @@
 //        TC9 몇 개를 써 둔 채로 두 리셋을 다시 건다 (리셋 중 wr_en·rd_en '1', wr_data 바꿈)
 //            → 해제 뒤 rd_empty '1'·wr_full '0'이 범위 안에 나와 HOLD_CLOCKS 동안 남고, 새로 쓴 9C가 나온 뒤 비워짐
 //        TC10 C5 하나만 든 채로 기다림 : HOLD_CLOCKS 동안 클럭마다 rd_empty '0'·rd_data C5, 그 뒤 꺼내면 비워짐
-// 근거 : v2/docs/0-2_flow_test_design.md 4절(4.2 인터페이스, 4.4 타이밍), 5절, 7절 F1 ~ F4
+// 근거 : docs/0-2_flow_test_design.md 4절(4.2 인터페이스, 4.4 타이밍), 5절, 7절 F1 ~ F4
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언. parameter만 받는다.

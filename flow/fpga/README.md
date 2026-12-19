@@ -7,9 +7,9 @@
 | 파일 | 내용 |
 |---|---|
 | `run_fpga.tcl` | Vivado 비프로젝트 모드. out of context 합성 → 배치 → 배선 → 보고서, 시뮬레이션용 넷리스트(funcsim) |
-| `mac_pipe.xdc` | 클럭 `clk` 10 ns |
-| `async_fifo.xdc` | 클럭 `wr_clk` 10 ns, `rd_clk` 8 ns. 두 클럭 사이 `set_max_delay -datapath_only`(보내는 클럭 주기), 그레이 포인터 `set_bus_skew`(두 주기 중 작은 값) |
-| `sync_2ff.xdc` | `sync_2ff` 모듈 범위 제약. 모듈 안 모든 플립플롭에 `ASYNC_REG` (0-2 설계 문서 4.2절, 7절 F6) |
+| `constraints/fpga/mac_pipe.xdc` | 클럭 `clk` 10 ns |
+| `constraints/fpga/async_fifo.xdc` | 클럭 `wr_clk` 10 ns, `rd_clk` 8 ns. 두 클럭 사이 `set_max_delay -datapath_only`(보내는 클럭 주기), 그레이 포인터 `set_bus_skew`(두 주기 중 작은 값) |
+| `constraints/fpga/sync_2ff.xdc` | `sync_2ff` 모듈 범위 제약. 모듈 안 모든 플립플롭에 `ASYNC_REG` (0-2 설계 문서 4.2절, 7절 F6) |
 
 - 부품은 0-1 매트릭스와 같은 xc7z020clg400-1이다.
 - 10 ns는 clk_sys 100 MHz와 같게 둔 값이다. `rd_clk` 8 ns는 더 빠른 연산 클럭을 흉내 낸 0-2 시험용 값이고, 두 클럭의 주기가 서로 나누어떨어지지 않게 했다 [판단].
@@ -22,14 +22,14 @@ Vivado는 PATH에 없으므로 설정 파일을 먼저 읽는다. 작업 폴더�
 
 ```
 source /tools/Xilinx/Vivado/2024.2/settings64.sh
-F=$PWD/v2/flow/fpga
+F=$PWD/flow/fpga
 mkdir -p build/fpga02/run && cd build/fpga02/run
 
 # mac_pipe : MUL_STAGES 1, 2, 3을 따로 돌린다
-vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs mac_pipe ../mac_m2 MUL_STAGES=2 $F/mac_pipe.xdc ../../../v2/rtl/core/mac_pipe.sv
+vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs mac_pipe ../mac_m2 MUL_STAGES=2 ../../../constraints/fpga/mac_pipe.xdc ../../../rtl/core/mac_pipe.sv
 
 # async_fifo : sync_2ff.sv가 소스에 있으면 sync_2ff.xdc를 모듈 범위로 읽는다
-vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs async_fifo ../fifo none $F/async_fifo.xdc ../../../v2/rtl/common/sync_2ff.sv ../../../v2/rtl/common/async_fifo.sv
+vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs async_fifo ../fifo none ../../../constraints/fpga/async_fifo.xdc ../../../rtl/common/sync_2ff.sv ../../../rtl/common/async_fifo.sv
 ```
 
 출력 폴더에 남는 것 : `synth_utilization.rpt`, `route_utilization.rpt`, `route_timing_summary.rpt`, `route_cdc_summary.rpt`, `route_cdc.rpt`, `route_bus_skew.rpt`, `route_methodology.rpt`, `route_drc.rpt`, `route_power.rpt`, `<최상위>_funcsim.v`. 콘솔에는 `RESULT WNS_ns …`와 `RESULT ASYNC_REG_cells …` 줄이 나온다.
@@ -53,12 +53,12 @@ vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs async_fifo
 
 ## 4. 넷리스트 시뮬레이션
 
-`<최상위>_funcsim.v`에 `v2/tb/`의 TB를 그대로 붙인다. 넷리스트에는 parameter가 남지 않아, TB가 DUT에 넘기는 parameter가 xelab에서 VRFC 10-2861 오류가 된다. `--relax`를 붙이면 경고로 바뀌고 넘긴 값은 무시된다. 그래서 **넷리스트를 만든 generic과 TB parameter를 같게** 돌린다(mac_pipe는 `MUL_STAGES`, async_fifo는 기본값 DATA_W 8·ADDR_W 3이 TB 값과 같다).
+`<최상위>_funcsim.v`에 `tb/`의 TB를 그대로 붙인다. 넷리스트에는 parameter가 남지 않아, TB가 DUT에 넘기는 parameter가 xelab에서 VRFC 10-2861 오류가 된다. `--relax`를 붙이면 경고로 바뀌고 넘긴 값은 무시된다. 그래서 **넷리스트를 만든 generic과 TB parameter를 같게** 돌린다(mac_pipe는 `MUL_STAGES`, async_fifo는 기본값 DATA_W 8·ADDR_W 3이 TB 값과 같다).
 
 ```
 GL=$XILINX_VIVADO/data/verilog/src/glbl.v
 xvlog --nolog ../mac_m2/mac_pipe_funcsim.v $GL
-xvlog -sv --nolog ../../../v2/tb/tb_mac_pipe.sv
+xvlog -sv --nolog ../../../tb/tb_mac_pipe.sv
 xelab --nolog --relax --timescale 1ns/1ps -L unisims_ver tb_mac_pipe glbl -generic_top "MUL_STAGES=2" -s gm2
 xsim gm2 -runall --nolog
 ```
@@ -67,7 +67,7 @@ async_fifo는 같은 방법으로 `tb_async_fifo`를 `-generic_top "WR_PERIOD=�
 
 ## 5. 확인 (2026-12-14, 저장소 밖)
 
-작업자 RTL 대신 형식 검증 확인에 쓴 저장소 밖 구현(`v2/flow/formal/*/README.md` 4절)에 붙였다. 결과는 스크립트와 제약이 맞게 걸리는지만 말한다.
+작업자 RTL 대신 형식 검증 확인에 쓴 저장소 밖 구현(`formal/*/README.md` 4절)에 붙였다. 결과는 스크립트와 제약이 맞게 걸리는지만 말한다.
 
 | 대상 | 결과 |
 |---|---|

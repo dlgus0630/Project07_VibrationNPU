@@ -2,7 +2,7 @@
 # async_fifo : ORFS(OpenSTA) 타이밍 제약, 서로 무관한 두 클럭
 #------------------------------------------------------------
 # 클럭 : wr_clk 10 ns, rd_clk 8 ns (FPGA async_fifo.xdc와 같은 값)
-# 두 클럭 사이 (../README.md 7절) :
+# 두 클럭 사이 (../../flow/asic/README.md 7절) :
 #   - 비동기 클럭 묶음으로 선언한다 (0-2 설계 문서 4.3절). -allow_paths가 없으면 아래 set_max_delay가 있어도
 #     두 클럭 사이 경로가 하나도 보고되지 않는다. -allow_paths가 있으면 set_max_delay가 걸리고 hold 검사는 남는다.
 #   - 방향마다 보내는 클럭의 주기로 set_max_delay를 건다 (FPGA async_fifo.xdc, Vivado XPM_CDC_GRAY 제약과 같은 규칙).

@@ -1,14 +1,14 @@
 //------------------------------------------------------------
 // r20_indexed_part_select 모듈 단독 TB (SV 도구 호환 매트릭스 R20)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r20_indexed_part_select.sv
+// DUT  : flow/sv_matrix/cases/r20_indexed_part_select.sv
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 //        word_out 레지스터에는 리셋이 없으므로 load로 값을 실은 뒤에만 확인한다.
 // 확인 : TC1 (C13) word_in 32'h44332211, rd_lane 0 ~ 3 → rd_byte 8'h11, 8'h22, 8'h33, 8'h44
 //        TC2 (C14) word_out에 32'h44332211을 load한 뒤
 //                  한 상승 에지에 wr_lane 1, 8'hAA → 32'h4433AA11
 //                  다음 상승 에지에 wr_lane 3, 8'h55 → 32'h5533AA11
-// 근거 : v2/flow/sv_matrix/README.md 3절 R20·9절, IEEE 1800-2017 11.5.1 (가변 위치 부분 선택)
+// 근거 : flow/sv_matrix/README.md 3절 R20·9절, IEEE 1800-2017 11.5.1 (가변 위치 부분 선택)
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

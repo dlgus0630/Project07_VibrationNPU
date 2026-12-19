@@ -1,6 +1,6 @@
 # async_fifo 형식 검증
 
-상태 : 준비 (2026-12-14). 작업자의 RTL `v2/rtl/common/async_fifo.sv`·`sync_2ff.sv`가 아직 없어 **실제 증명 결과는 없다**. 저장소 밖에서 포트만 있는 스텁, 확인용 구현, 확인용 구현의 결함 사본에 붙여 검사 모듈의 판단을 확인했다(4절).
+상태 : 준비 (2026-12-14). 작업자의 RTL `rtl/common/async_fifo.sv`·`sync_2ff.sv`가 아직 없어 **실제 증명 결과는 없다**. 저장소 밖에서 포트만 있는 스텁, 확인용 구현, 확인용 구현의 결함 사본에 붙여 검사 모듈의 판단을 확인했다(4절).
 
 ## 1. 무엇을 증명하나
 
@@ -34,9 +34,9 @@ OSS CAD Suite는 PATH에 없으므로 앞에 붙인다. sby는 `.sby` 파일 옆
 
 ```
 export PATH=$HOME/tools/oss-cad-suite-20261211/oss-cad-suite/bin:$PATH
-cd v2/flow/formal/async_fifo
-sby -f -d ../../../../build/formal/async_fifo_prove async_fifo_prove.sby
-sby -f -d ../../../../build/formal/async_fifo_cover async_fifo_cover.sby
+cd formal/async_fifo
+sby -f -d ../../build/formal/async_fifo_prove async_fifo_prove.sby
+sby -f -d ../../build/formal/async_fifo_cover async_fifo_cover.sby
 ```
 
 기대 : prove는 `DONE (PASS, rc=0)`, cover는 C1 ~ C3이 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`. 확인용 구현에서 prove는 약 15분, cover는 1초 안에 끝났다(4.2절).

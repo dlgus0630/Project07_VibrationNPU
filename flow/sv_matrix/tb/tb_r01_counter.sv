@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r01_counter 모듈 단독 TB (SV 도구 호환 매트릭스 R01)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r01_counter.sv
+// DUT  : flow/sv_matrix/cases/r01_counter.sv
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 // 확인 : TC1 리셋 2클럭 → count 0, at_max 0
 //        TC2 enable '1' 3클럭 → count 3, at_max 0
@@ -9,7 +9,7 @@
 //        TC4 enable '1' 12클럭 → count 15, at_max 1
 //        TC5 enable '1' 한 클럭 더 → count 0 (15 다음 0으로 돌아감), at_max 0
 //        TC6 enable '1'인 채로 rst '1' 한 클럭 → count 0 (리셋이 enable보다 먼저)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R01
+// 근거 : flow/sv_matrix/README.md 3절 R01
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

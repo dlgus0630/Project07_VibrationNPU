@@ -2,7 +2,7 @@
 // r01_implicit_net : 선언하지 않은 net 두 곳 (R01 음성 사례)
 //------------------------------------------------------------
 // 도구가 잡아야 하는 잘못을 일부러 넣은 파일이며 정상 설계가 아니다. 결정 A(README 7절)의 확인용이다.
-// 영역 : v2 0-1 SV 도구 호환 매트릭스 (v2/flow/sv_matrix/cases/negative)
+// 영역 : v2 0-1 SV 도구 호환 매트릭스 (flow/sv_matrix/cases/negative)
 // 목적 : 선언하지 않은 net을 vl_lint(verilator --lint-only -Wall)가 IMPLICIT 경고로 잡는지 본다.
 // 넣은 잘못 (두 곳, 다른 경고와 섞이지 않게 모두 1비트) :
 //        (가) undeclared_assign_net : assign 왼쪽에 선언 없이 쓴 이름

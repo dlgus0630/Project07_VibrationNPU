@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r15_signed_mac 모듈 단독 TB (SV 도구 호환 매트릭스 R15)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r15_signed_mac.sv
+// DUT  : flow/sv_matrix/cases/r15_signed_mac.sv
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 //        TB 신호도 signed로 선언하고 기대값은 크기를 붙인 signed 10진 정수로 적는다.
 // 확인 : TC1 리셋 2클럭 → acc_out 0, acc_shift 0
@@ -12,7 +12,7 @@
 //        TC6 clear, a -1 · b 1 → acc_out -1, acc_shift -1 (>>>가 부호 비트로 채움)
 //        TC7 clear, a -128 · b 127 → acc_out -16256, acc_shift -1016
 //        TC8 clear·en '1', a 3 · b -5인 채로 rst '1' 한 클럭 → acc_out 0, acc_shift 0 (리셋 우선)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R15
+// 근거 : flow/sv_matrix/README.md 3절 R15
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

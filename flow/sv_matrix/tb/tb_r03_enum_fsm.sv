@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r03_enum_fsm 모듈 단독 TB (SV 도구 호환 매트릭스 R03)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r03_enum_fsm.sv (패키지 v2/flow/sv_matrix/cases/r03_fsm_pkg.sv)
+// DUT  : flow/sv_matrix/cases/r03_enum_fsm.sv (패키지 flow/sv_matrix/cases/r03_fsm_pkg.sv)
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 //        상태는 enum 이름이 아니라 state_code의 비트 값으로 확인한다 (ST_IDLE 00, ST_RUN 01, ST_DONE 10).
 //        합성 도구가 상태 인코딩을 바꿔도 출력 값은 이 값이어야 하므로 패키지를 import하지 않는다.
@@ -12,7 +12,7 @@
 //        TC5 stop '1' 한 클럭 → state_code 10 (ST_DONE), busy 0
 //        TC6 한 클럭 뒤 → state_code 00 (ST_IDLE)
 //        TC7 ST_RUN 중 rst '1' 한 클럭 → state_code 00 (ST_IDLE), busy 0
-// 근거 : v2/flow/sv_matrix/README.md 3절 R03
+// 근거 : flow/sv_matrix/README.md 3절 R03
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

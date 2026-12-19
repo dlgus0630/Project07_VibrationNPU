@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r04a_struct_top 모듈 단독 TB (SV 도구 호환 매트릭스 R04a)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r04a_struct_top.sv (안쪽 모듈 r04a_struct_stage.sv, 패키지 r04_struct_pkg.sv)
+// DUT  : flow/sv_matrix/cases/r04a_struct_top.sv (안쪽 모듈 r04a_struct_stage.sv, 패키지 r04_struct_pkg.sv)
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 //        DUT 포트는 벡터 in_bits·out_bits다. 입력은 필드 값을 이어 붙인 12비트로 넣고,
 //        출력은 out_bits를 sample_t로 본 out_sample의 필드 이름과 12비트 전체로 확인한다.
@@ -10,7 +10,7 @@
 //        TC3 비트 배치 : TC2 출력 out_bits 12비트 = 12'h3D5 (첫 필드가 MSB)
 //        TC4 in_bits {data FF, tag 000, valid 0} → data 00 (넘침 버림), tag 111, valid 0, out_bits 12'h00E
 //        TC5 리셋 중 입력 {data 3C, tag 101, valid 1} → 출력 모두 0
-// 근거 : v2/flow/sv_matrix/README.md 3절 R04·7절 결정 B, IEEE 1800-2017 7.2.1 (packed struct의 첫 필드가 MSB)
+// 근거 : flow/sv_matrix/README.md 3절 R04·7절 결정 B, IEEE 1800-2017 7.2.1 (packed struct의 첫 필드가 MSB)
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

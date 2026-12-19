@@ -2,7 +2,7 @@
 """특징값 하나와 임계값 하나로 만든 단순 기준선 분류기.
 
 실행 (저장소 루트에서) :
-    python3 docs/evidence/baseline_threshold_2026-12-19/baseline_threshold.py measurements/dataset_50pct
+    python3 model/baseline/baseline_threshold.py model/baseline/v1_dataset
 
 읽는 파일 : train_samples.csv, train_labels.csv, val_samples.csv, val_labels.csv
     - samples 파일은 한 줄에 창 하나(샘플 64개)다.
@@ -18,7 +18,7 @@
     - band2 : bin 7 ~ 12의 합
     - band3 : bin 13 ~ 20의 합
     - band4 : bin 21 ~ 31의 합
-    - 대역의 bin 범위는 RTL(fourier/vhdl/fft64_features_fsm.vhd)과 같다.
+    - 대역의 bin 범위는 RTL(https://github.com/dlgus0630/Project07_VibrationNPU/blob/v1.0/fourier/vhdl/fft64_features_fsm.vhd)과 같다.
 
 보조 출력 : bin마다 이상 class 평균 크기가 정상 class의 몇 배인지 학습·검증 따로 적는다.
 

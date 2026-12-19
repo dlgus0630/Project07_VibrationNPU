@@ -23,6 +23,6 @@ m3: read_slang -D FORMAL -G MUL_STAGES=3 mac_pipe.sv mac_pipe_checker.sv mac_pip
 prep -top mac_pipe
 
 [files]
-../../../rtl/core/mac_pipe.sv
+../../rtl/core/mac_pipe.sv
 mac_pipe_checker.sv
 mac_pipe_bind.sv

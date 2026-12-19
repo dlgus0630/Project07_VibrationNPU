@@ -1,6 +1,6 @@
 # mac_pipe 형식 검증
 
-상태 : 준비 (2026-12-14). 작업자의 RTL `v2/rtl/core/mac_pipe.sv`가 아직 없어 **실제 증명 결과는 없다**. 저장소 밖에서 상수 스텁과 확인용 구현에 붙여, 검사 모듈이 맞는 설계를 통과시키고 틀린 설계를 잡는지 확인했다(4절).
+상태 : 준비 (2026-12-14). 작업자의 RTL `rtl/core/mac_pipe.sv`가 아직 없어 **실제 증명 결과는 없다**. 저장소 밖에서 상수 스텁과 확인용 구현에 붙여, 검사 모듈이 맞는 설계를 통과시키고 틀린 설계를 잡는지 확인했다(4절).
 
 ## 1. 무엇을 증명하나
 
@@ -36,9 +36,9 @@ OSS CAD Suite는 PATH에 없으므로 앞에 붙인다. 작업이 여럿이라 `
 
 ```
 export PATH=$HOME/tools/oss-cad-suite-20261211/oss-cad-suite/bin:$PATH
-cd v2/flow/formal/mac_pipe
-sby -f --prefix ../../../../build/formal/mac_pipe_prove mac_pipe_prove.sby
-sby -f --prefix ../../../../build/formal/mac_pipe_cover mac_pipe_cover.sby
+cd formal/mac_pipe
+sby -f --prefix ../../build/formal/mac_pipe_prove mac_pipe_prove.sby
+sby -f --prefix ../../build/formal/mac_pipe_cover mac_pipe_cover.sby
 ```
 
 작업 하나만 돌릴 때는 끝에 `m2`처럼 작업 이름을 붙인다. 기대 : prove는 세 작업 모두 `DONE (PASS, rc=0)`, cover는 C1 ~ C3이 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`.

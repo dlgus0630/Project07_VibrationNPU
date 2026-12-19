@@ -55,7 +55,7 @@ import sys
 import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 VIVADO_BIN = Path(os.environ.get('VIVADO_BIN', '/tools/Xilinx/Vivado/2024.2/bin'))
 TOOL = 'Vivado/XSim 2024.2'
 NOTE = 'Simulation only; no synthesis, implementation, or hardware measurements.'

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """run_asic.py 판정 자체 시험 : STA 점검 출력·지표 JSON·DRC 보고서 모양의 가짜 입력을 판정 함수에 직접 넣는다.
 
-실행 : python3 v2/flow/asic/selftest_run_asic.py   (저장소 루트에서, 도구 없이 몇 초)
+실행 : python3 flow/asic/selftest_run_asic.py   (저장소 루트에서, 도구 없이 몇 초)
 
 ORFS·OpenROAD를 부르지 않는다. 가짜 보고서는 임시 폴더에 쓰고 끝나면 지운다.
 사례마다 "준비 → 실행 → 기대값 비교"가 한 블록으로 읽히게 풀어 썼다. 기준 번호는 README.md 7.4절이다.
@@ -17,7 +17,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-# 이 파일은 run_asic.py와 같은 폴더(<저장소>/v2/flow/asic/)에 있다
+# 이 파일은 run_asic.py와 같은 폴더(<저장소>/flow/asic/)에 있다
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_asic  # noqa: E402
 

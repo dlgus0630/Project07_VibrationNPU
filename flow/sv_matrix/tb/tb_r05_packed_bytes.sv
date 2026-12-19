@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r05_packed_bytes 모듈 단독 TB (SV 도구 호환 매트릭스 R05)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r05_packed_bytes.sv
+// DUT  : flow/sv_matrix/cases/r05_packed_bytes.sv
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 // 확인 : TC1 리셋 2클럭 → byte_out 0, word_swapped 0
 //        TC2 word_in 32'h44332211, byte_sel 0 → byte_out 8'h11 (word_in[0]이 LSB 바이트)
@@ -9,7 +9,7 @@
 //        TC4 byte_sel 3 → 8'h44
 //        TC5 word_swapped 전체 32'h11223344, word_swapped[0] 8'h44
 //        TC6 word_in 32'h44332211, byte_sel 3인 채로 rst '1' 한 클럭 → byte_out 0, word_swapped 0 (리셋 우선)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R05, IEEE 1800-2017 7.4.1 (packed 배열의 오른쪽 끝 차원이 가장 빨리 바뀜)
+// 근거 : flow/sv_matrix/README.md 3절 R05, IEEE 1800-2017 7.4.1 (packed 배열의 오른쪽 끝 차원이 가장 빨리 바뀜)
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

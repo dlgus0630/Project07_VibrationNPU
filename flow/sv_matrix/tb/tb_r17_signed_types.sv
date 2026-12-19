@@ -1,15 +1,15 @@
 //------------------------------------------------------------
 // r17_signed_types 모듈 단독 TB (SV 도구 호환 매트릭스 R17)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r17_signed_types.sv
-//        (패키지 v2/flow/sv_matrix/cases/r17_types_pkg.sv, 안쪽 모듈 v2/flow/sv_matrix/cases/r17_int8_mul.sv)
+// DUT  : flow/sv_matrix/cases/r17_signed_types.sv
+//        (패키지 flow/sv_matrix/cases/r17_types_pkg.sv, 안쪽 모듈 flow/sv_matrix/cases/r17_int8_mul.sv)
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다.
 //        DUT는 조합 회로다 (클럭·레지스터 없음). DUT 포트가 1차원 unsigned 벡터라 TB는 패키지를 import하지 않고
 //        기대값을 16진 비트 값으로 적는다.
 // 확인 : TC1 (C01·C02) int16_t 16'hFF80 (-128)을 int32_t'(…)로 → 32'hFFFFFF80
 //        TC2 (C03) 바이트 8'h80, 8'hFF, 8'h7F를 32'(int8_t'(…))로 → 32'hFFFFFF80, 32'hFFFFFFFF, 32'h0000007F
 //        TC3 (C06) int8_t 포트에 -128 (8'h80)과 2 (8'h02) → int16_t 곱 -256 (16'hFF00)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R17·9절, IEEE 1800-2017 6.24.1 (캐스트), 11.8.1 (식의 형)
+// 근거 : flow/sv_matrix/README.md 3절 R17·9절, IEEE 1800-2017 6.24.1 (캐스트), 11.8.1 (식의 형)
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

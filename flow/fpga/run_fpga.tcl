@@ -25,7 +25,7 @@ set sources  [lrange $argv 4 end]
 # 부품 : 0-1 매트릭스와 같은 Zynq-7020
 set part xc7z020clg400-1
 
-# 이 스크립트가 있는 폴더 (sync_2ff.xdc를 찾는 곳)
+# 이 스크립트가 있는 폴더 (sync_2ff.xdc는 여기서 ../../constraints/fpga/에 있다)
 set flow_dir [file dirname [file normalize [info script]]]
 
 file mkdir $out_dir
@@ -41,7 +41,7 @@ foreach source $sources {
 
 # 2. 제약 읽기 : sync_2ff 모듈 범위 XDC (있을 때만), 최상위 XDC
 if {$has_sync_2ff} {
-   read_xdc -ref sync_2ff [file join $flow_dir sync_2ff.xdc]
+   read_xdc -ref sync_2ff [file join $flow_dir ../../constraints/fpga/sync_2ff.xdc]
 }
 read_xdc $top_xdc
 

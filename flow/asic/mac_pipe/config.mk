@@ -7,18 +7,18 @@
 # DESIGN_CONFIG에는 이 파일의 절대 경로를 준다 (ORFS는 make -C <ORFS flow 폴더>로 돈다).
 #------------------------------------------------------------
 
-# 저장소 루트 : 이 파일 자리(v2/flow/asic/mac_pipe/)에서 네 단계 위.
+# 저장소 루트 : 이 파일 자리(flow/asic/mac_pipe/)에서 세 단계 위.
 # ORFS Makefile이 이 파일을 include하는 순간의 MAKEFILE_LIST 마지막 이름이 이 파일이므로 := 로 바로 정한다.
 MAC_PIPE_CONFIG_DIR := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
-MAC_PIPE_REPO_ROOT  := $(abspath $(MAC_PIPE_CONFIG_DIR)/../../../..)
+MAC_PIPE_REPO_ROOT  := $(abspath $(MAC_PIPE_CONFIG_DIR)/../../..)
 
 export DESIGN_NAME = mac_pipe
 export PLATFORM    = sky130hd
 
 # SV 앞단 : slang (0-1 결정 C, ../README.md 4절)
 export SYNTH_HDL_FRONTEND = slang
-export VERILOG_FILES      = $(MAC_PIPE_REPO_ROOT)/v2/rtl/core/mac_pipe.sv
-export SDC_FILE           = $(MAC_PIPE_CONFIG_DIR)/constraint.sdc
+export VERILOG_FILES      = $(MAC_PIPE_REPO_ROOT)/rtl/core/mac_pipe.sv
+export SDC_FILE           = $(MAC_PIPE_REPO_ROOT)/constraints/asic/mac_pipe.sdc
 
 # 곱셈 경로 단수 (0-2 설계 문서 3.2절, 1 ~ 3). make 인수 MUL_STAGES=2처럼 바꾼다.
 # 결과 폴더는 단수마다 따로 둔다 (FLOW_VARIANT ms1·ms2·ms3, flow02 작업 이름과 같은 이름).

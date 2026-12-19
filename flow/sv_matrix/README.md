@@ -1,10 +1,10 @@
 # v2 0-1 : SystemVerilog 도구 호환 매트릭스
 
-상태 : 14개 행(R01 ~ R14, 사례 17개)을 모두 시험했다(2026-12-13). 행별 판정과 규칙은 `v2/docs/sv_subset.md`에 있다. 결정은 7절(A·B·C)과 8절(B 확장·D·E)에 있다. 0-1 결과는 2026-12-13에 승인되었다.
+상태 : 14개 행(R01 ~ R14, 사례 17개)을 모두 시험했다(2026-12-13). 행별 판정과 규칙은 `docs/sv_subset.md`에 있다. 결정은 7절(A·B·C)과 8절(B 확장·D·E)에 있다. 0-1 결과는 2026-12-13에 승인되었다.
 
 ## 1. 목적
 
-v2 코어 RTL에 쓸 SV 문법 범위를 도구별 실측으로 정한다. "이 문법을 쓰면 FPGA 흐름, 오픈소스 검증, ASIC 흐름 앞단이 모두 같은 회로를 만든다"를 행마다 확인한다. 결과는 `v2/docs/sv_subset.md`(사용·금지 목록)로 정리하고, 린트 단계를 실행기에 넣는 근거로 쓴다.
+v2 코어 RTL에 쓸 SV 문법 범위를 도구별 실측으로 정한다. "이 문법을 쓰면 FPGA 흐름, 오픈소스 검증, ASIC 흐름 앞단이 모두 같은 회로를 만든다"를 행마다 확인한다. 결과는 `docs/sv_subset.md`(사용·금지 목록)로 정리하고, 린트 단계를 실행기에 넣는 근거로 쓴다.
 
 ## 2. 도구 (열)
 
@@ -71,7 +71,7 @@ v2 코어 RTL에 쓸 SV 문법 범위를 도구별 실측으로 정한다. "이 
 | `cases/negative/rNN_*.sv` | 음성 사례. 도구가 잡아야 하는 잘못을 일부러 넣은 파일이며 정상 설계가 아니다. 매트릭스 칸이 아니라 요약의 음성 사례 절에 따로 적는다 |
 | `tb/tb_rNN_*.sv` | 행마다 TB. RTL과 같은 TB로 넷리스트도 시뮬레이션한다 |
 | `vivado_synth.tcl` | viv_syn 열의 Vivado 배치 스크립트 |
-| `run_sv_matrix.py` | 열마다 함수 하나. 행은 `Case`, 형식 검증 행은 `Formal`(참·거짓 속성 작업의 최상위와 소스, 깊이)로 정의한다. 결과는 `build/sv_matrix/run_*/`(Git 제외)에 남긴다. 사용 : `python3 -B v2/flow/sv_matrix/run_sv_matrix.py [--case 행 이름]` |
+| `run_sv_matrix.py` | 열마다 함수 하나. 행은 `Case`, 형식 검증 행은 `Formal`(참·거짓 속성 작업의 최상위와 소스, 깊이)로 정의한다. 결과는 `build/sv_matrix/run_*/`(Git 제외)에 남긴다. 사용 : `python3 -B flow/sv_matrix/run_sv_matrix.py [--case 행 이름]` |
 
 TB와 RTL은 Project07 SV 작성 표준(승인된 `encoder_speed_hybrid.sv`, `tb_encoder_speed_hybrid.sv`)을 따른다.
 

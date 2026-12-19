@@ -1,13 +1,13 @@
 //------------------------------------------------------------
 // r14_unpacked_sum 모듈 단독 TB (SV 도구 호환 매트릭스 R14b)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r14_unpacked_sum.sv (최상위 포트에 unpacked 배열)
+// DUT  : flow/sv_matrix/cases/r14_unpacked_sum.sv (최상위 포트에 unpacked 배열)
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 // 확인 : TC1 리셋 2클럭 → sum_out 0
 //        TC2 values 1, 2, 3, 4 → sum_out 10
 //        TC3 values 255 네 개 → sum_out 1020 (10비트, 넘침 없음)
 //        TC4 values 1, 2, 3, 4인 채로 rst '1' 한 클럭 → sum_out 0 (리셋 우선)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R14
+// 근거 : flow/sv_matrix/README.md 3절 R14
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

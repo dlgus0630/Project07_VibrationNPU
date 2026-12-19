@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """v2 0-1 SystemVerilog 도구 호환 매트릭스 실행기.
 
-    python3 v2/flow/sv_matrix/run_sv_matrix.py [--case r01_counter]
+    python3 flow/sv_matrix/run_sv_matrix.py [--case r01_counter]
 
 행(문법 사례)마다 열(도구) 8개를 README 2절 순서대로 돌린다. 열마다 함수 하나이고,
 열의 로그와 산출물은 build/sv_matrix/run_*/<행>/<열>/ 에 남는다 (build/는 Git 제외).
@@ -29,9 +29,9 @@ import re
 import shutil
 import sys
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / 'tools'))
+sys.path.insert(0, str(ROOT / 'flow' / 'common'))
 import sim_runner  # noqa: E402  도구 실행(execute)과 xsim 판정(judge_tool, judge_simulation)을 같이 쓴다
 
 # 도구 위치 : 저장소 밖 ~/tools (설치 기록 ~/tools/INSTALLED.txt). PATH에 없으므로 전체 경로로 부른다.
@@ -849,7 +849,7 @@ def write_summary(run, results, r01_negative):
              f'실행 폴더 : {run.relative_to(ROOT).as_posix()}',
              '',
              '칸은 실행기의 상태와 경고 줄 수다. ○·△·× 기호는 사람이 로그를 읽고 정한다 '
-             '(v2/flow/sv_matrix/README.md 4절).',
+             '(flow/sv_matrix/README.md 4절).',
              '',
              table_header(),
              '|---|' + '---|' * len(COLUMNS)]

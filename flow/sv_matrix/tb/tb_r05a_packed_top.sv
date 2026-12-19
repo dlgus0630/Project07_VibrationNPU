@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r05a_packed_top 모듈 단독 TB (SV 도구 호환 매트릭스 R05a)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r05a_packed_top.sv (안쪽 모듈 v2/flow/sv_matrix/cases/r05_packed_bytes.sv)
+// DUT  : flow/sv_matrix/cases/r05a_packed_top.sv (안쪽 모듈 flow/sv_matrix/cases/r05_packed_bytes.sv)
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 //        DUT 포트는 1차원 벡터 word_bits·swapped_bits다. 값은 R05 TB와 같다.
 // 확인 : TC1 리셋 2클럭 → byte_out 0, swapped_bits 0
@@ -10,7 +10,7 @@
 //        TC4 byte_sel 3 → 8'h44
 //        TC5 swapped_bits 전체 32'h11223344, swapped_bits[7:0] 8'h44
 //        TC6 word_bits 32'h44332211, byte_sel 3인 채로 rst '1' 한 클럭 → byte_out 0, swapped_bits 0 (리셋 우선)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R05·7절 결정 B
+// 근거 : flow/sv_matrix/README.md 3절 R05·7절 결정 B
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

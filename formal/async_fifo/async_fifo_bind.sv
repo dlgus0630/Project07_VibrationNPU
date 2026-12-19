@@ -1,8 +1,8 @@
 //------------------------------------------------------------
 // async_fifo_bind : async_fifo에 async_fifo_checker를 붙이는 bind 문
 //------------------------------------------------------------
-// 영역 : v2 0-2 흐름 시험 형식 검증 (v2/flow/formal/async_fifo)
-// 목적 : v2/rtl/common/async_fifo.sv를 고치지 않고, async_fifo의 모든 인스턴스 안에 검사 모듈 u_checker를 넣는다 (R13 방식).
+// 영역 : v2 0-2 흐름 시험 형식 검증 (formal/async_fifo)
+// 목적 : rtl/common/async_fifo.sv를 고치지 않고, async_fifo의 모든 인스턴스 안에 검사 모듈 u_checker를 넣는다 (R13 방식).
 // 연결 : 왼쪽 = async_fifo_checker 포트·parameter, 오른쪽 = async_fifo 안의 이름
 //        parameter는 async_fifo의 값을 그대로 넘긴다 (증명은 sby에서 ADDR_W를 줄여 읽는다).
 //        wr_ptr_gray·rd_ptr_gray는 포트가 아니라 async_fifo 안의 레지스터 이름이다 (설계 문서 4.2).

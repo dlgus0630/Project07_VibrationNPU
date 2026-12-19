@@ -1,7 +1,7 @@
 //------------------------------------------------------------
 // r09_unique_case 모듈 단독 TB (SV 도구 호환 매트릭스 R09)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r09_unique_case.sv
+// DUT  : flow/sv_matrix/cases/r09_unique_case.sv
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 // 확인 : TC1 리셋 2클럭 → unique_out 0, priority_out 0
 //        TC2 sel 0 → 두 출력 모두 8'h11
@@ -12,7 +12,7 @@
 //        unique case와 priority case는 맞는 case 항목이 없으면 위반을 알리고(violation report)
 //        어느 항목의 문장도 실행하지 않는다. 그래서 case 앞에서 넣은 8'h00이 남아야 한다.
 //        시뮬레이터가 위반 메시지를 내는지, 합성 넷리스트가 8'h00을 내는지가 이 행에서 보는 도구 차이다.
-// 근거 : v2/flow/sv_matrix/README.md 3절 R09
+// 근거 : flow/sv_matrix/README.md 3절 R09
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

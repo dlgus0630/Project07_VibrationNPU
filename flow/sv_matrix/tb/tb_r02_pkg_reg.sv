@@ -1,14 +1,14 @@
 //------------------------------------------------------------
 // r02_pkg_reg 모듈 단독 TB (SV 도구 호환 매트릭스 R02)
 //------------------------------------------------------------
-// DUT  : v2/flow/sv_matrix/cases/r02_pkg_reg.sv (패키지 v2/flow/sv_matrix/cases/r02_width_pkg.sv)
+// DUT  : flow/sv_matrix/cases/r02_pkg_reg.sv (패키지 flow/sv_matrix/cases/r02_width_pkg.sv)
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 // 확인 : TC1 리셋 2클럭 → data_out 0, at_limit 0
 //        TC2 load '1', data_in 45 → data_out 45, at_limit 1
 //        TC3 load '0', data_in 10으로 2클럭 → data_out 45 유지, at_limit 1
 //        TC4 load '1', data_in 63 → data_out 63 (6비트 전체 1), at_limit 0
 //        TC5 load '1', data_in 45인 채로 rst '1' 한 클럭 → data_out 0, at_limit 0 (리셋이 load보다 먼저)
-// 근거 : v2/flow/sv_matrix/README.md 3절 R02
+// 근거 : flow/sv_matrix/README.md 3절 R02
 //------------------------------------------------------------
 
 // TB는 실제 핀이 없으므로 포트 없이 선언

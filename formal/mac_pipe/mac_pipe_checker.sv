@@ -1,8 +1,8 @@
 //------------------------------------------------------------
 // mac_pipe_checker : mac_pipe에 bind로 붙이는 형식 검증 검사 모듈
 //------------------------------------------------------------
-// 영역 : v2 0-2 흐름 시험 형식 검증 (v2/flow/formal/mac_pipe)
-// 목적 : 작업자 RTL v2/rtl/core/mac_pipe.sv를 고치지 않고 밖에서 붙여, 모든 입력 순서와 모든 a·b 값에서
+// 영역 : v2 0-2 흐름 시험 형식 검증 (formal/mac_pipe)
+// 목적 : 작업자 RTL rtl/core/mac_pipe.sv를 고치지 않고 밖에서 붙여, 모든 입력 순서와 모든 a·b 값에서
 //        아래 성질이 언제나 맞는지 증명한다 (sby, smtbmc k-귀납). 붙이는 문장은 mac_pipe_bind.sv에 있다.
 // 지연 : LATENCY = MUL_STAGES + 2. 클럭 c에 in_valid '1'로 들어온 입력의 결과는 클럭 c + LATENCY의
 //        acc_out·acc_valid로 보인다 (설계 문서 3.4 타이밍 표의 c0 → c3).

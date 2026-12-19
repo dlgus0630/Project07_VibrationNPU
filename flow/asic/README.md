@@ -85,7 +85,7 @@ OpenROAD 감싸개에도 `QT_PLUGIN_PATH`를 넣었다. 빠지면 마지막 보�
 
 ## 4. slang 앞단 확인 (0-1 R15 사례, 2026-12-13)
 
-저장소 밖 설계 설정으로 `v2/flow/sv_matrix/cases/r15_signed_mac.sv`(signed 8 × 8 곱, 26비트 누산, 파이프라인 없음)를 넣었다. `SYNTH_HDL_FRONTEND = slang`, `SLANG_PLUGIN_PATH = <OSS CAD Suite>/share/yosys/plugins/slang.so`, `CORE_UTILIZATION = 40`, SDC는 10 ns 클럭과 입출력 지연 2 ns.
+저장소 밖 설계 설정으로 `flow/sv_matrix/cases/r15_signed_mac.sv`(signed 8 × 8 곱, 26비트 누산, 파이프라인 없음)를 넣었다. `SYNTH_HDL_FRONTEND = slang`, `SLANG_PLUGIN_PATH = <OSS CAD Suite>/share/yosys/plugins/slang.so`, `CORE_UTILIZATION = 40`, SDC는 10 ns 클럭과 입출력 지연 2 ns.
 
 | 지표 | 결과 |
 |---|---|
@@ -153,7 +153,7 @@ xsim sim -R
 
 ### 확인 결과 (R15 사례)
 
-4절의 `r15_signed_mac` 결과에 기존 `v2/flow/sv_matrix/tb/tb_r15_signed_mac.sv`를 붙였다.
+4절의 `r15_signed_mac` 결과에 기존 `flow/sv_matrix/tb/tb_r15_signed_mac.sv`를 붙였다.
 
 | 넷리스트 | 결과 |
 |---|---|
@@ -161,7 +161,7 @@ xsim sim -R
 | `1_2_yosys.v` (합성 뒤) | `TEST PASS tb_r15_signed_mac TC1-TC8`, 경고 0 |
 | 대조 : `6_final.v` 사본에서 `a_in[0]`·`a_in[7]` 입력 버퍼 연결을 맞바꿈 | `TEST FAIL … errors 7` (TC2 : 3이 −126이 되어 acc_out 630) |
 
-- 처음 대조로 `a_in[0]`·`a_in[1]`을 맞바꿨을 때는 PASS였다. 이 TB의 `a_in` 값(3, −128, 127, −1)은 모두 0번과 1번 비트가 같아 그 바꿈을 구별하지 못한다. 매트릭스 TB의 한계다. 같은 방법으로 `v2/tb/tb_mac_pipe.sv`를 보니 a·b 모두 3·4번, 5·6번 비트가 늘 같아 TC10(85 · 85, 85 · -86)을 더했다. `tb_async_fifo.sv`의 쓰기 데이터는 모든 비트 쌍이 구별된다.
+- 처음 대조로 `a_in[0]`·`a_in[1]`을 맞바꿨을 때는 PASS였다. 이 TB의 `a_in` 값(3, −128, 127, −1)은 모두 0번과 1번 비트가 같아 그 바꿈을 구별하지 못한다. 매트릭스 TB의 한계다. 같은 방법으로 `tb/tb_mac_pipe.sv`를 보니 a·b 모두 3·4번, 5·6번 비트가 늘 같아 TC10(85 · 85, 85 · -86)을 더했다. `tb_async_fifo.sv`의 쓰기 데이터는 모든 비트 쌍이 구별된다.
 
 ## 7. mac_pipe·async_fifo 설정 (2026-12-14)
 
@@ -171,10 +171,10 @@ xsim sim -R
 
 | 파일 | 내용 |
 |---|---|
-| `mac_pipe/config.mk` | 설계 `mac_pipe`, RTL `v2/rtl/core/mac_pipe.sv`, `MUL_STAGES ?= 1`, 결과 폴더 `ms<n>` |
-| `mac_pipe/constraint.sdc` | 클럭 `clk` 10 ns, 입출력 지연 2.0 ns |
-| `async_fifo/config.mk` | 설계 `async_fifo`, RTL `v2/rtl/common/sync_2ff.sv`·`async_fifo.sv`, parameter 기본값 |
-| `async_fifo/constraint.sdc` | 클럭 `wr_clk` 10 ns, `rd_clk` 8 ns, 비동기 클럭 묶음, 두 클럭 사이 `set_max_delay`, 입출력 지연 |
+| `mac_pipe/config.mk` | 설계 `mac_pipe`, RTL `rtl/core/mac_pipe.sv`, `MUL_STAGES ?= 1`, 결과 폴더 `ms<n>` |
+| `constraints/asic/mac_pipe.sdc` | 클럭 `clk` 10 ns, 입출력 지연 2.0 ns |
+| `async_fifo/config.mk` | 설계 `async_fifo`, RTL `rtl/common/sync_2ff.sv`·`async_fifo.sv`, parameter 기본값 |
+| `constraints/asic/async_fifo.sdc` | 클럭 `wr_clk` 10 ns, `rd_clk` 8 ns, 비동기 클럭 묶음, 두 클럭 사이 `set_max_delay`, 입출력 지연 |
 | `run_asic.py` | 실행기. 흐름 → DRC → LVS → STA 점검을 돌리고 PASS·FAIL·ERROR를 정한다 |
 | `selftest_run_asic.py` | 실행기 판정 자체 시험. 가짜 STA 점검 출력·지표 JSON·DRC 보고서를 판정 함수에 넣는다(도구를 부르지 않는다, 7.4절) |
 
@@ -183,10 +183,10 @@ xsim sim -R
 저장소 루트에서 부른다. 도구는 PATH에 없어도 된다(실행기 머리의 상수가 `~/tools` 아래 전체 경로다).
 
 ```
-python3 v2/flow/asic/run_asic.py --design mac_pipe --mul-stages 1
-python3 v2/flow/asic/run_asic.py --design mac_pipe --mul-stages 2
-python3 v2/flow/asic/run_asic.py --design mac_pipe --mul-stages 3
-python3 v2/flow/asic/run_asic.py --design async_fifo
+python3 flow/asic/run_asic.py --design mac_pipe --mul-stages 1
+python3 flow/asic/run_asic.py --design mac_pipe --mul-stages 2
+python3 flow/asic/run_asic.py --design mac_pipe --mul-stages 3
+python3 flow/asic/run_asic.py --design async_fifo
 ```
 
 - 실행마다 새 폴더 `build/asic/run_<임의>/`(Git 제외)를 만들고 ORFS의 `WORK_HOME`으로 넘긴다. ORFS의 `logs/`, `objects/`, `reports/`, `results/`가 그 아래 `sky130hd/<설계>/<FLOW_VARIANT>/`에 생긴다. ORFS 작업 사본에는 쓰지 않는다.
@@ -195,7 +195,7 @@ python3 v2/flow/asic/run_asic.py --design async_fifo
 - 실행기 없이 ORFS를 직접 부를 때는 `DESIGN_CONFIG`에 절대 경로를 준다. `config.mk`가 자기 위치에서 저장소 루트를 구하기 때문이다.
 
 ```
-make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/asic/mac_pipe/config.mk MUL_STAGES=2 \
+make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/flow/asic/mac_pipe/config.mk MUL_STAGES=2 \
      WORK_HOME=<작업 폴더> OPENROAD_EXE=… OPENSTA_EXE=… YOSYS_EXE=… KLAYOUT_CMD=… SLANG_PLUGIN_PATH=…
 ```
 
@@ -223,7 +223,7 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 
 | 파일 | 내용 |
 |---|---|
-| `results.json` | 설계, MUL_STAGES, FLOW_VARIANT, status, reason, `git`(HEAD와 `v2/rtl`·`v2/flow/asic` 아래 커밋되지 않은 변경), `sources`(입력 파일 sha256), `tools`, `steps`(단계마다 종료 코드·걸린 초), `criteria`(기준마다 PASS·FAIL과 내용), `measurements` |
+| `results.json` | 설계, MUL_STAGES, FLOW_VARIANT, status, reason, `git`(HEAD와 `rtl`·`flow/asic`·`constraints/asic` 아래 커밋되지 않은 변경), `sources`(입력 파일 sha256), `tools`, `steps`(단계마다 종료 코드·걸린 초), `criteria`(기준마다 PASS·FAIL과 내용), `measurements` |
 | `summary.md` | 상태, 단계 표, 기준 표, 측정 기록 표 |
 
 종료 코드는 PASS면 0, 아니면 1, 도구가 없으면 2다.
@@ -233,7 +233,7 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 | 항목 | 선택 | 까닭 |
 |---|---|---|
 | 플랫폼·SV 앞단 | sky130hd, `SYNTH_HDL_FRONTEND = slang` | 1절 선택, 4절 R15 확인과 같은 조합 |
-| 저장소 루트 | `config.mk`가 `$(lastword $(MAKEFILE_LIST))`로 자기 위치를 구하고 네 단계 위를 루트로 쓴다(`:=`) | 저장소 위치를 적지 않는다. ORFS의 하위 make도 같은 `DESIGN_CONFIG`를 다시 include하므로 같은 값이 나온다(확인 : 7.6절) |
+| 저장소 루트 | `config.mk`가 `$(lastword $(MAKEFILE_LIST))`로 자기 위치를 구하고 세 단계 위를 루트로 쓴다(`:=`) | 저장소 위치를 적지 않는다. ORFS의 하위 make도 같은 `DESIGN_CONFIG`를 다시 include하므로 같은 값이 나온다(확인 : 7.6절) |
 | 도구 위치 | `config.mk`에 적지 않고 실행기가 make 인수로 넘긴다 (`OPENROAD_EXE`, `OPENSTA_EXE`, `YOSYS_EXE`, `KLAYOUT_CMD`, `SLANG_PLUGIN_PATH`) | 설정 파일이 이 PC의 설치 위치에 묶이지 않는다 |
 | MUL_STAGES | `MUL_STAGES ?= 1`, `VERILOG_TOP_PARAMS = MUL_STAGES $(MUL_STAGES)` | ORFS가 이 값을 slang `-G MUL_STAGES=<n>`으로 넘긴다(`scripts/synth_preamble.tcl`) |
 | 결과 폴더 | `FLOW_VARIANT = ms$(MUL_STAGES)` (async_fifo는 기본값 `base`) | flow02 작업 이름(`ms1` ~ `ms3`)과 같다. 같은 `WORK_HOME`에서도 단수끼리 겹치지 않는다 |
@@ -273,7 +273,7 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 - 여유 읽기 규칙(`slack_number`) : 실수로 읽히지 않는 글(`none`, `unconstrained` 등), 유한하지 않은 값(`NaN`, `INF`, `-INF`), 절댓값이 `NO_VALUE_NS`(1e+30) 이상인 값은 읽지 못한 것으로 보고 ERROR로 둔다. 도구가 값이 없을 때 적는 큰 수(ORFS 지표 JSON의 `1e+39`)를 실제 여유로 쓰지 않으려는 것이다 [판단]. 전에는 `none`이면 검사를 건너뛰고 `NaN`·`INF`는 음수 비교가 참이 되지 않아 PASS였으며 `unconstrained`는 실행기가 예외로 멈췄다.
 - 같은 `RESULT` 줄(`cross_max`, `cross_min`, `same_clock_hold`, `sync_hold`)이 두 번 이상 나오면 어느 줄을 믿을지 정할 수 없으므로 ERROR다. 전에는 첫 줄만 썼다.
 - ORFS hold 지표는 기준이 아니라 대조용 기록이다 : `6_report.json`의 `finish__timing__hold__ws`·`finish__timing__hold__tns`·`finish__timing__drv__hold_violation_count`. 전역 지표에는 입출력 지연을 가정한 포트 경로가 섞여 있고, 경로가 하나도 없을 때도 위반 0건과 `1e+39`를 적어 ORFS 회귀 규칙도 그대로 통과한다. ORFS는 hold 위반이 남아도 종료 코드가 0이다. 그래서 hold 판정은 기준 7·8로 하고, 기준 7이 통과인데 전역 hold 최악 여유가 음수면 기준 7 사유에 그 사실을 적는다.
-- 판정 자체 시험 : `python3 v2/flow/asic/selftest_run_asic.py` (저장소 루트에서, ORFS 없이). 기준 4 ~ 8과 상태 묶기를 가짜 입력으로 확인한다. 슬랙 `NaN`·`INF`·`none`·`unconstrained`·`1e+39`, 같은 `RESULT` 줄 두 번, 줄 앞 공백이 있는 `violation type:`·`Warning:`, 경로 0개, 클럭 없음, 전역 hold 지표만 음수, 지표 JSON에 hold 키 없음, ERROR와 FAIL이 함께 있는 경우가 들어 있다. 사례마다 준비 → 실행 → 기대값 비교로 풀어 썼다. 판정 함수나 STA 점검 줄 모양을 고치면 다시 돌린다(모두 맞으면 종료 코드 0).
+- 판정 자체 시험 : `python3 flow/asic/selftest_run_asic.py` (저장소 루트에서, ORFS 없이). 기준 4 ~ 8과 상태 묶기를 가짜 입력으로 확인한다. 슬랙 `NaN`·`INF`·`none`·`unconstrained`·`1e+39`, 같은 `RESULT` 줄 두 번, 줄 앞 공백이 있는 `violation type:`·`Warning:`, 경로 0개, 클럭 없음, 전역 hold 지표만 음수, 지표 JSON에 hold 키 없음, ERROR와 FAIL이 함께 있는 경우가 들어 있다. 사례마다 준비 → 실행 → 기대값 비교로 풀어 썼다. 판정 함수나 STA 점검 줄 모양을 고치면 다시 돌린다(모두 맞으면 종료 코드 0).
 - 목표 클럭에서의 WNS·TNS는 적는 값이고 기준이 아니다(FPGA README 3절과 같다).
 - 허용 경고 : 없음. 4절 R15 로그와 확인용 구현의 모든 실행에서 기준 2·3이 보는 로그에 경고 줄이 없어, ORFS가 RTL과 상관없이 내는 경고를 허용 목록으로 둘 필요가 없었다. 작업자 RTL에서 ORFS 자체 경고가 나오면 정확한 글과 [판단]을 여기에 적고 실행기에 더한다. 그 밖에는 기준을 늦추지 않는다.
 - 측정 기록(기준이 아님) : 표준 셀 면적, 코어 면적, 이용률, WNS(최악 setup 여유)·TNS, 전력 합계는 ORFS 마지막 보고 단계의 `6_report.json`에서 읽는다. 클럭마다 최소 주기는 STA 점검의 `report_clock_min_period`를 `-include_port_paths` 없이와 있이 두 번 적는다. 입출력 지연(주기의 20 %)이 포트 경로에 들어가므로 둘을 나눠 본다. 상세 배선·KLayout DRC 위반 수, 클럭마다 같은 클럭 hold(레지스터 끝점 수, 위반 끝점 수, 최악 여유), ORFS 전역 hold 지표 세 값과, async_fifo는 방향별 `set_max_delay` 끝점 수(레지스터, 포트)와 최악 여유도 적는다.
@@ -287,7 +287,7 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 
 ### 7.6 저장소 밖 확인 (2026-12-14)
 
-작업자 RTL 대신 FPGA 흐름 확인과 같은 저장소 밖 확인용 구현(`v2/flow/formal/*/README.md` 4절, async_fifo는 `sync_2ff.sv`로 나눈 것)을 저장소 밖 사본(`tools/`, `v2/`)에 넣고 실행기를 그 사본의 루트에서 돌렸다. 결과는 흐름이 끝까지 도는지와 판정이 갈리는지만 말한다.
+작업자 RTL 대신 FPGA 흐름 확인과 같은 저장소 밖 확인용 구현(`formal/*/README.md` 4절, async_fifo는 `sync_2ff.sv`로 나눈 것)을 저장소 밖 사본(`tools/`, `v2/`)에 넣고 실행기를 그 사본의 루트에서 돌렸다. 결과는 흐름이 끝까지 도는지와 판정이 갈리는지만 말한다.
 
 | 실행 | 기대 | 결과 |
 |---|---|---|
@@ -324,12 +324,12 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/v2/flow/as
 | async_fifo SDC에서 `-allow_paths`만 뺀 사본 (위 표와 같은 조건) | ERROR (기준 6 rd_clk → wr_clk 여유 `none`) | ERROR, 종료 코드 1. 사유 `6 rd_clk -> wr_clk max_delay : … slack "none" is not a number`. 기준 6 wr_clk → rd_clk는 예전처럼 FAIL(레지스터 끝점 없음, 포트 끝점만), 기준 8은 두 클럭 모두 FAIL(첫 단을 고를 레지스터 끝점이 없음). 위 표의 같은 사례는 보강 전 판정으로 FAIL이었다 |
 
 - 위 반대 시험은 모두 ORFS 흐름·DRC·LVS·STA 점검의 종료 코드가 0이었다. `set_min_delay`(보정 끔) 사본의 hold 위반과 `wr_clk` false path 사본의 hold 경로 없음은 기준 7·8만 잡았고, 다른 기준은 모두 PASS였다.
-- 반대 시험 사본의 SDC·설정 변경은 저장소에 넣지 않았다. 저장소의 `constraint.sdc` 두 개는 고치지 않았다.
+- 반대 시험 사본의 SDC·설정 변경은 저장소에 넣지 않았다. 저장소의 SDC 두 개(`constraints/asic/`)는 고치지 않았다.
 
 ### 7.7 남은 일
 
 - 작업자 RTL이 생기면 0-2 설계 문서 6절 예측을 먼저 커밋한 뒤 네 실행을 돌려 결과를 여기에 적는다.
-- `v2/flow/flow02/run_flow02.py`에 ASIC 작업(이 실행기의 네 실행, 6절 방법의 배선 뒤 넷리스트 시뮬레이션)을 더한다. flow02 README 6절의 "아직 설정 없음"도 그때 고친다.
+- `flow/flow02/run_flow02.py`에 ASIC 작업(이 실행기의 네 실행, 6절 방법의 배선 뒤 넷리스트 시뮬레이션)을 더한다. flow02 README 6절의 "아직 설정 없음"도 그때 고친다.
 - 오른쪽 변 핀 대조 실험(4절) : 4절 R15의 상세 배선 반복도 오른쪽 변 met3 핀과 전원 형상 사이 간격이었고, 그때 오른쪽 여백은 1.085 µm였다(다이 111.025 µm, 코어 오른쪽 끝 109.94 µm). 그래서 `CORE_MARGIN = 2`가 그 반복에도 영향을 줄 수 있다 [판단]. 핀 배치는 ORFS 기본 그대로이고, 대조 실험(여백 1과 2, 또는 오른쪽 변을 비운 핀 배치)은 따로 한다.
 - 동기화 플립플롭의 dont_touch·배치 묶음(7.5절).
 - Fmax 스윕 : 주기를 바꿔 실제로 통과하는 값을 찾는 스크립트가 없다. SDC의 주기와 `ABC_CLOCK_PERIOD_IN_PS`를 함께 바꾼다.
@@ -356,7 +356,7 @@ ORFS에 들어 있는 sky130hd 예제(chameleon의 I²C 모듈)에서 같은 클
 ## 8. 남은 일
 
 1. mac_pipe와 async_fifo의 설계 설정(`config.mk`, SDC) : 실행기와 함께 7절에 두었다(2026-12-14). 작업자 RTL로 돌린 결과는 아직 없고, 남은 일은 7.7절에 있다
-2. 두 모듈의 RTL이 나오면 6절 방법으로 기존 TB(`v2/tb/`)를 배선 뒤 넷리스트에 붙인다. async_fifo는 두 클럭이라 지연 0 모델에서 동기화기 동작만 본다(준안정은 보지 못한다)
+2. 두 모듈의 RTL이 나오면 6절 방법으로 기존 TB(`tb/`)를 배선 뒤 넷리스트에 붙인다. async_fifo는 두 클럭이라 지연 0 모델에서 동기화기 동작만 본다(준안정은 보지 못한다)
 3. 큰 메모리 처리는 1단계에서 정한다. 고른 ORFS의 `SYNTH_MEMORY_MAX_BITS` 기본값은 4,096 bit이고(`scripts/variables.yaml`), 합성 중 추론 메모리 하나가 이 값을 넘으면 `mem_dump.py`가 흐름을 멈춘다. async_fifo(8 bit × 8 = 64 bit)는 해당 없다.
    - `platforms/sky130ram`의 미리 만든 매크로 4종(1rw1r) 가운데 비트당 면적이 가장 작은 것은 128×256(1,141.72 × 632.475 µm, 22.04 µm²/bit)이다 [계산].
    - 같은 셀 라이브러리에서 `edfxtp_1`(30.03 µm²)과 `mux4_1` 읽기 트리 몫(26.28 ÷ 3 ≈ 8.76 µm²)을 더하면 플립플롭 방식은 비트당 약 38.8 µm²다. 디코더·배선은 뺀 값이다 [계산].

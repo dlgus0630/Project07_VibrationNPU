@@ -2,7 +2,7 @@
 # mac_pipe.xdc : mac_pipe out of context 흐름의 클럭
 #------------------------------------------------------------
 # 클럭 : 10 ns (clk_sys 100 MHz와 같게). Fmax는 이 클럭의 WNS에서 역산한 값과,
-#        주기를 바꿔 실제로 통과한 값을 나눠 적는다 (README.md 3절).
+#        주기를 바꿔 실제로 통과한 값을 나눠 적는다 (../../flow/fpga/README.md 3절).
 #------------------------------------------------------------
 
 create_clock -name clk -period 10.000 [get_ports clk]
