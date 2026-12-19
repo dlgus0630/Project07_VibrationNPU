@@ -9,5 +9,3 @@ __pycache__/
 .Xil/
 !/docs/evidence/**/*.log
 !/docs/evidence/**/*.wdb
-!/v2/docs/evidence/**/*.log
-!/v2/docs/evidence/**/*.wdb
