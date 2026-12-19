@@ -1,9 +1,8 @@
 # 공부용 주석 사본
 
-이 폴더에는 기존 Verilog 회로와 C 코드의 한국어 학습 주석 사본을 보관합니다.
+이 폴더에는 기존 Verilog 회로의 한국어 학습 주석 사본을 보관합니다.
 현재 VHDL 회로의 실제 구조는 [모듈·프로세스 안내](../../fourier/vhdl/README.md)에서 확인합니다.
-실제 C 펌웨어는 역할별 모듈/함수로 정리했으며,
-이 폴더의 C 소스와 헤더도 [현재 구현](../../fourier/firmware/README.md)과 같은 내용으로 맞췄습니다.
+C 펌웨어는 사본을 두지 않고 [현재 구현](../../fourier/firmware/README.md)을 직접 읽습니다.
 
 ## 왜 이렇게 나눴는가
 
@@ -27,10 +26,10 @@
 6. [reference/verilog_2026-09/rtl/fft64_features.v](reference/verilog_2026-09/rtl/fft64_features.v) — 64점 FFT + 주파수 대역 특징 추출
 7. [reference/verilog_2026-09/rtl/npu_2pe.v](reference/verilog_2026-09/rtl/npu_2pe.v) — 2개 MAC PE로 돌리는 작은 신경망(MLP)
 8. [reference/verilog_2026-09/rtl/vibration_core.v](reference/verilog_2026-09/rtl/vibration_core.v) — FFT와 NPU를 순서대로 묶는 상위 제어기
-9. [fourier/firmware/golden.h](fourier/firmware/golden.h),
-   [fourier/firmware/golden.c](fourier/firmware/golden.c) — 위 FFT+NPU와 완전히 같은 계산을
+9. [fourier/firmware/golden.h](../../fourier/firmware/golden.h),
+   [fourier/firmware/golden.c](../../fourier/firmware/golden.c) — 위 FFT+NPU와 완전히 같은 계산을
    ARM과 PC에서 실행할 수 있는 순수 C 기반 독립 검증 코드
-10. [fourier/firmware/host_check.c](fourier/firmware/host_check.c) — golden.c를 PC에서 자동
+10. [fourier/firmware/host_check.c](../../fourier/firmware/host_check.c) — golden.c를 PC에서 자동
     테스트하는 프로그램
 
 ### 3단계 — 모터 제어 파이프라인 (엔코더 → 속도 추정 → PI 제어 → PWM)
@@ -48,7 +47,7 @@
     전부 하나로 묶는 모터 제어 최상위 모듈
 17. [reference/verilog_2026-09/rtl/axi_vibration_top.v](reference/verilog_2026-09/rtl/axi_vibration_top.v) — ARM(PS)이 AXI 버스로
     이 모든 것을 제어/관찰하는 레지스터 인터페이스
-18. [fourier/firmware/main.c](fourier/firmware/main.c) — ARM에서 돌아가는 실제 애플리케이션
+18. [fourier/firmware/main.c](../../fourier/firmware/main.c) — ARM에서 돌아가는 실제 애플리케이션
     (센서 초기화, UART 명령 처리, 위 레지스터들을 읽고 쓰는 주체)
 
 ## 배경지식이 필요한 용어 먼저 짚고 가기
