@@ -20,7 +20,8 @@
 //        TC5 8개를 차례로 꺼내며 11 … 88 확인 → 8번째 뒤 rd_empty '1' (EE가 나오지 않음)
 //        TC6 빈 채로 rd_en '1'을 3 rd_clk → rd_empty '1' 유지. 그 뒤 5A를 쓰면 상승 에지 3개째에 rd_empty '0',
 //            rd_data 5A (포인터가 깨지지 않음)
-//        TC7 01 … 08로 채움 → 01 하나 꺼냄 → 받아들인 에지 뒤 wr_clk 상승 에지 3개째에 wr_full '0' → 09 쓰기 → 02 … 09
+//        TC7 01 … 08로 채움 → 01 하나 꺼냄 → 받아들인 에지 뒤 wr_clk 상승 에지 3개째에 wr_full '0' → 09 쓰기 → 02 … 09,
+//            09로 다시 가득 찬 뒤 02를 꺼낸 에지 뒤에도 wr_clk 상승 에지 3개째에 wr_full '0' (다른 위상에서 한 번 더 잼)
 //        TC8 쓰기·읽기 동시 흐름 : 8'h20부터 1씩 늘린 값 20개를 쓰고 같은 순서로 20개를 읽음
 //            → 흐름이 끝난 뒤 첫 하강 에지에 rd_empty '1'이고 HOLD_CLOCKS 동안 '1'로 남는다 (33이 다시 나오지 않음), wr_full '0'
 //        TC9 몇 개를 써 둔 채로 두 리셋을 다시 건다 (리셋 중 wr_en·rd_en '1', wr_data 바꿈)
@@ -497,9 +498,13 @@ module tb_async_fifo #(
       //------------------------------------------------------
       // TC7 : 가득 참이 풀린 뒤 이어 쓰기
       //------------------------------------------------------
-      // TC7 : 01 … 08로 채움 → 01 하나 꺼냄 → 꺼냄을 받아들인 rd_clk 상승 에지 뒤 wr_clk 상승 에지 정확히 3개째에
-      //       wr_full '0' → 09 쓰기 → 02 … 09 차례로 확인
+      // TC7-1 : 01 … 08로 채움 → 01 하나 꺼냄 → 꺼냄을 받아들인 rd_clk 상승 에지 뒤 wr_clk 상승 에지 정확히 3개째에
+      //         wr_full '0' → 09 쓰기 → 02 … 09 차례로 확인
+      // TC7-2 : 09를 써서 다시 가득 찬 뒤 02를 꺼냄 → 받아들인 rd_clk 상승 에지 뒤 wr_clk 상승 에지 정확히 3개째에 wr_full '0'
       // 꺼낸 읽기 포인터가 쓰기 도메인에 넘어와야 wr_full이 내려간다. 내려간 뒤 쓴 09가 맨 끝에 붙어야 한다.
+      // TC7-2는 TC7-1과 같은 잼을 다른 위상에서 한 번 더 한다. 읽기 그레이가 한 클럭 늦게 바뀌면 지연이 rd_clk 한 주기만큼
+      // 늘지만, 그 한 주기 안에 wr_clk 상승 에지가 없는 위상이면 센 수가 3 그대로다(rd_clk이 빠른 조합). 그래서 한 곳에서만
+      // 재면 위상에 따라 지나간다. 감시 블록이 자극과 따로 재므로 02 … 09는 쉬지 않고 꺼내고, 센 수는 다 꺼낸 뒤 본다.
       // TC6에서 꺼낸 읽기 포인터가 쓰기 도메인에 넘어오도록 SETTLE_CLOCKS만큼 먼저 기다린다.
       repeat (SETTLE_CLOCKS) @(negedge wr_clk);
       wr_en   = 1'b1;
@@ -563,7 +568,9 @@ module tb_async_fifo #(
          error_count++;
       end
       rd_en = 1'b1;
+      read_cross_start = 1'b1;
       @(negedge rd_clk);
+      read_cross_start = 1'b0;
       assert (rd_data == 8'h03)
       else begin
          $error("TC7 FAIL : rd_data %h for entry 3, expected 03", rd_data);
@@ -610,6 +617,15 @@ module tb_async_fifo #(
       assert (rd_empty == 1'b1)
       else begin
          $error("TC7 FAIL : rd_empty %b after reading 02 to 09, expected 1", rd_empty);
+         error_count++;
+      end
+      // TC7-2 : 정상이면 감시 블록은 02 … 09를 꺼내는 동안 잼을 끝내 기다림이 늘지 않는다.
+      //         wr_full이 CROSS_LIMIT까지 내려가지 않았으면 센 수가 CROSS_LIMIT다. 09를 쓴 뒤 가득 차지 않았으면 0이나 1이다.
+      wait (read_cross_done == 1'b1);
+      assert (read_cross_edges == 3)
+      else begin
+         $error("TC7 FAIL : wr_full fell on wr_clk rising edge %0d after the read of 02, expected 3 (%0d = still 1)",
+                read_cross_edges, CROSS_LIMIT);
          error_count++;
       end
 
