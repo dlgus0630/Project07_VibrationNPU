@@ -8,13 +8,13 @@
 |---|---|
 | `run_fpga.tcl` | Vivado 비프로젝트 모드. out of context 합성 → 배치 → 배선 → 보고서, 시뮬레이션용 넷리스트(funcsim) |
 | `constraints/fpga/mac_pipe.xdc` | 클럭 `clk` 10 ns |
-| `constraints/fpga/async_fifo.xdc` | 클럭 `wr_clk` 10 ns, `rd_clk` 8 ns. 두 클럭 사이 `set_max_delay -datapath_only`(보내는 클럭 주기), 그레이 포인터 `set_bus_skew`(두 주기 중 작은 값) |
+| `constraints/fpga/async_fifo.xdc` | 클럭 `wr_clk` 10 ns, `rd_clk` 8 ns. 두 클럭 사이 `set_max_delay -datapath_only`(보내는 클럭 주기), 그레이 포인터 `set_bus_skew`(두 주기 중 작은 값), 입출력 지연(자기 클럭 주기의 20 %) |
 | `constraints/fpga/sync_2ff.xdc` | `sync_2ff` 모듈 범위 제약. 모듈 안 모든 플립플롭에 `ASYNC_REG` (0-2 설계 문서 4.2절, 7절 F6) |
 
 - 부품은 0-1 매트릭스와 같은 xc7z020clg400-1이다.
 - 10 ns는 clk_sys 100 MHz와 같게 둔 값이다. `rd_clk` 8 ns는 더 빠른 연산 클럭을 흉내 낸 0-2 시험용 값이고, 두 클럭의 주기가 서로 나누어떨어지지 않게 했다 [판단].
 - 두 클럭 사이 제약은 Vivado 2024.2 설치 폴더의 XPM_CDC_GRAY 제약(`data/ip/xpm/xpm_cdc/tcl/xpm_cdc_gray.tcl`)과 같은 방식이다. 그 파일은 그레이 레지스터 → 첫 동기화 단에 보내는 클럭 주기로 `set_max_delay -datapath_only`를, 두 주기 중 작은 값으로 `set_bus_skew`를 걸고 CDC-6을 면제한다. XPM 메모리 제약(`xpm_memory_xdc.tcl`)도 분산 RAM을 지나 읽기 레지스터로 가는 경로에 쓰기 클럭 주기로 `-datapath_only`를 건다.
-- 여기서는 `set_max_delay`를 클럭에서 클럭으로 건다. 그래서 작업자가 정할 레지스터 이름에 기대지 않는다. 클럭에서 클럭으로 건 제약은 레지스터 사이 경로에 닿는다. out of context에서 출력 지연이 없는 `rd_data`로 끝나는 경로(메모리 → `rd_data`)는 검사되지 않는다. `set_bus_skew`의 `-from`은 4.2절에서 고정한 `wr_ptr_gray`·`rd_ptr_gray`이고, `-to`는 받는 클럭의 레지스터 전체(`all_registers -clock`)다. `-to`에 클럭을 주면 Constraints 18-611 Critical Warning과 함께 제약이 버려진다(5절).
+- 여기서는 `set_max_delay`를 클럭에서 클럭으로 건다. 그래서 작업자가 정할 레지스터 이름에 기대지 않는다. 클럭에서 클럭으로 건 제약은 레지스터 사이 경로에 닿는다. 입출력 포트에서 시작하거나 끝나는 경로(메모리 → `rd_data` 등)는 입출력 지연이 있어야 검사된다. 그래서 ASIC `constraints/asic/async_fifo.sdc`와 같은 비율(자기 클럭 주기의 20 %)과 같은 포트(리셋 포함)로 입출력 지연을 준다(2026-12-20 추가). `rd_data`로 끝나는 경로가 어떤 요구 시간으로 검사되는지는 5절에 적었다. `set_bus_skew`의 `-from`은 4.2절에서 고정한 `wr_ptr_gray`·`rd_ptr_gray`이고, `-to`는 받는 클럭의 레지스터 전체(`all_registers -clock`)다. `-to`에 클럭을 주면 Constraints 18-611 Critical Warning과 함께 제약이 버려진다(5절).
 
 ## 2. 실행
 
@@ -48,7 +48,8 @@ vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs async_fifo
 | async_fifo | 콘솔 `RESULT ASYNC_REG_cells` | 동기화 플립플롭 수와 같다 (2단 × (ADDR_W + 1)비트 × 2방향, ADDR_W 3이면 16) |
 
 - 확인용 구현에서 나온 경고 중 아래는 이 흐름에서 예상되는 것으로 본다 [판단]. 작업자 RTL에서 다른 경고가 나오면 따로 적는다.
-  - `route_methodology.rpt` TIMING-18(입출력 지연 없음) : out of context라 입출력 포트에 지연을 주지 않았다.
+  - `route_methodology.rpt` TIMING-18(입출력 지연 없음) : mac_pipe는 out of context라 입출력 포트에 지연을 주지 않았다. async_fifo는 `rd_data` 8비트의 `wr_clk` 기준 출력 지연 없음만 남는다. `rd_data` 출력 지연은 받는 쪽 클럭 `rd_clk` 기준으로만 주었고, 메모리 셀(`wr_clk`) → `rd_data` 경로는 `wr_clk` → `rd_clk` `set_max_delay -datapath_only`와 `rd_clk` 출력 지연으로 검사된다(5절).
+  - `route_methodology.rpt` XDCH-2(Same min and max delay values on IO port) : async_fifo. 입출력 지연을 min·max 구분 없이 한 값으로 주었다.
   - `route_methodology.rpt` SYNTH-9(Small multiplier) : mac_pipe의 8 × 8 곱셈.
   - `route_drc.rpt` RTSTAT-10(No routable loads) : async_fifo.
 
@@ -78,6 +79,15 @@ async_fifo는 같은 방법으로 `tb_async_fifo`를 `-generic_top "WR_PERIOD=�
 
 - 처음에는 `set_bus_skew -to [get_clocks …]`로 썼다. Vivado가 Constraints 18-611·18-612 Critical Warning을 내고 제약을 버렸다. `-to [all_registers -clock …]`로 바꾼 뒤 경고 없이 걸렸다.
 - `report_cdc -details`에는 끝점 요약 표(Safe·Unknown·No ASYNC_REG 열)가 없어 요약 보고서를 따로 쓴다.
+
+2026-12-20 입출력 지연을 넣은 뒤 같은 구현으로 다시 확인했다. 수치는 적지 않고 판정만 적는다.
+
+| 대상 | 결과 |
+|---|---|
+| async_fifo 확인용 구현, 입출력 지연 추가 | 끝까지 돎, `CRITICAL WARNING` 0. 3절 기준 모두 통과. 방법론 경고는 TIMING-18(`rd_data`의 `wr_clk` 기준)과 XDCH-2뿐(3절 목록). 넷리스트 + TB 10/13·13/10 xsim `TEST PASS` |
+| `report_timing -to [get_ports rd_data*]`, 읽기 주소 레지스터(`rd_clk`) → 메모리 → `rd_data` | 경로 그룹 `rd_clk`. 요구 시간은 `rd_clk` 한 주기이고 출력 지연 1.6 ns를 뺀다. 여유 양수 |
+| 같은 보고서, 메모리 셀(쓰기 클럭 `wr_clk`) → `rd_data` | 경로 그룹 `rd_clk`. 요구 시간은 `wr_clk` → `rd_clk` `set_max_delay -datapath_only` 10 ns이고 출력 지연 1.6 ns를 뺀다. 여유 양수 |
+| 그 밖의 입출력 경로 (`wr_full`·`rd_empty` 출력, 입력 포트) | 각 포트의 자기 클럭 경로 그룹에서 검사됨. 여유 양수 |
 
 ## 6. 남은 일
 
