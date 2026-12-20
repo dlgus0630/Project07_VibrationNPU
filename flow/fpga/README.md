@@ -40,6 +40,7 @@ vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs async_fifo
 |---|---|---|
 | 공통 | 콘솔 로그 | `ERROR`와 `CRITICAL WARNING`이 0건 |
 | 공통 | `route_timing_summary.rpt` | 목표 클럭에서의 WNS·TNS를 적는다(0-2 설계 문서 1절 보고서). Fmax는 WNS에서 역산한 값(1 / (주기 − WNS))과 주기를 바꿔 실제로 통과한 값을 나눠 적는다 |
+| mac_pipe | 콘솔 로그 | `Parameter MUL_STAGES bound to: <값>` 줄이 있고 값이 요청한 `MUL_STAGES`와 같다. Vivado 2024.2는 값을 `32'b0…010`처럼 2진으로 찍는다. generic 이름이 틀리면 이 줄 대신 `WARNING: [Synth 8-3301] Unused top level parameter/generic <이름>`만 나오고 기본값으로 합성된다(2026-12-20 확인) |
 | async_fifo | `route_cdc_summary.rpt` | 0-2 설계 문서 1절 "CDC 구조" : 두 방향 모두 Endpoints = Safe, Unsafe·Unknown 0, No ASYNC_REG 0 |
 | async_fifo | `route_cdc.rpt` | 규칙은 CDC-3(Info)과 CDC-6(Warning)뿐 |
 | async_fifo | `route_bus_skew.rpt` | 두 제약 모두 Slack ≥ 0 |
