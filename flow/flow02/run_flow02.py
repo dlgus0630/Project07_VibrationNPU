@@ -236,7 +236,10 @@ def xsim_tb(folder, sources, tb, generics, snapshot, expected):
 
 
 def verilator_tb(folder, sources, tb, parameters, expected):
-    """verilator --binary --timing으로 RTL과 TB를 빌드해 실행한다. 돌려주는 값 : (작업 상태, 사유, 로그 이름 목록)
+    """verilator --binary --timing --assert로 RTL과 TB를 빌드해 실행한다. 돌려주는 값 : (작업 상태, 사유, 로그 이름 목록)
+
+    --assert : Verilator 5.055는 assert를 기본으로 켜지만, 판이 바뀌어 기본값이 달라지면 TB의 assert … else가
+               소리 없이 꺼질 수 있어 명시한다.
 
     parameters : TB 최상위 parameter (예 : ['-GMUL_STAGES=2'])
     expected   : PASS 줄에 있어야 하는 글 (xsim_tb와 같다)
@@ -253,7 +256,7 @@ def verilator_tb(folder, sources, tb, parameters, expected):
     logs = []
     binary = folder / 'obj_dir' / ('V' + tb)
 
-    build = sim_runner.execute([OSS_BIN / 'verilator', '--binary', '--timing'] + parameters
+    build = sim_runner.execute([OSS_BIN / 'verilator', '--binary', '--timing', '--assert'] + parameters
                                + ['--top-module', tb, '--Mdir', folder / 'obj_dir'] + sources,
                                folder, folder / 'verilator_build.log', VERILATOR_BUILD_S)
     logs.append('verilator_build.log')
@@ -798,7 +801,7 @@ def run_tb_xsim_async_fifo(folder, wr_period, rd_period):
 def run_tb_vl_mac_pipe(folder, mul_stages):
     """tb_vl_mac_pipe_ms<n> : mac_pipe.sv + tb_mac_pipe.sv를 MUL_STAGES n으로 Verilator에서 빌드해 돌린다.
 
-    명령 : verilator --binary --timing -GMUL_STAGES=n --top-module tb_mac_pipe --Mdir <작업 폴더>/obj_dir
+    명령 : verilator --binary --timing --assert -GMUL_STAGES=n --top-module tb_mac_pipe --Mdir <작업 폴더>/obj_dir
            mac_pipe.sv tb_mac_pipe.sv 뒤 obj_dir/Vtb_mac_pipe
     기준 : verilator_tb의 판정 (실행 종료 코드 0, "TEST PASS tb_mac_pipe" 한 줄, %Error 없음, PASS 줄에 "MUL_STAGES n ")
     """
@@ -816,7 +819,8 @@ def run_tb_vl_mac_pipe(folder, mul_stages):
 def run_tb_vl_async_fifo(folder, wr_period, rd_period):
     """tb_vl_async_fifo_<wr>_<rd> : sync_2ff.sv + async_fifo.sv + tb_async_fifo.sv를 Verilator에서 빌드해 돌린다.
 
-    명령 : verilator --binary --timing -GWR_PERIOD=wr -GRD_PERIOD=rd --top-module tb_async_fifo --Mdir <작업 폴더>/obj_dir
+    명령 : verilator --binary --timing --assert -GWR_PERIOD=wr -GRD_PERIOD=rd --top-module tb_async_fifo
+           --Mdir <작업 폴더>/obj_dir
            sync_2ff.sv async_fifo.sv tb_async_fifo.sv 뒤 obj_dir/Vtb_async_fifo
     기준 : verilator_tb의 판정 (PASS 줄에 "WR_PERIOD wr ns RD_PERIOD rd ns")
     """

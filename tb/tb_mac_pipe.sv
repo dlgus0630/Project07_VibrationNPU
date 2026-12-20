@@ -3,6 +3,7 @@
 //------------------------------------------------------------
 // DUT  : rtl/core/mac_pipe.sv (작업자 RTL)
 //        parameter MUL_STAGES는 이 TB의 parameter로 받아 DUT에 넘긴다 (기본 1). 1, 2, 3을 따로 돌린다.
+//        1 ~ 3 밖이면 시작할 때 $fatal로 멈춘다 (0이면 LATENCY - 3이 unsigned 아래로 넘쳐 매우 오래 기다린다).
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (넷리스트에는 초깃값이 없음).
 //        TB 신호도 signed로 선언하고 기대값은 크기를 붙인 signed 10진 정수로 적는다.
 // 지연 : 입력에서 acc_out·acc_valid까지 LATENCY = MUL_STAGES + 2 클럭
@@ -115,6 +116,15 @@ module tb_mac_pipe #(
    // 모든 기다림이 정해진 클럭 수라 TB는 DUT와 상관없이 끝까지 돈다.
    //---------------------------------------------------------
    initial begin : stim_proc
+
+      //------------------------------------------------------
+      // parameter 범위 : MUL_STAGES 1 ~ 3 (설계 문서 3.2, 7절 M2). 밖이면 바로 멈춘다 (TEST PASS를 찍지 않음)
+      //------------------------------------------------------
+      // 기다리는 클럭 수 LATENCY - 3, LATENCY - 2가 MUL_STAGES 1 이상을 전제로 한다.
+      assert (MUL_STAGES >= 1 && MUL_STAGES <= 3)
+      else begin
+         $fatal(1, "MUL_STAGES %0d out of range, expected 1 to 3", MUL_STAGES);
+      end
 
       //------------------------------------------------------
       // TC1 : 리셋 중 입력은 acc_valid를 만들지 않음

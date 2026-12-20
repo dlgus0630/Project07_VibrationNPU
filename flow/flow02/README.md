@@ -37,7 +37,7 @@ python3 flow/flow02/run_flow02.py --module async_fifo --only fpga  # async_fifo 
 | `lint_formal_async_fifo` | 같음 (async_fifo) | 같음 | `formal/async_fifo/README.md` 4.2절 |
 | `tb_xsim_mac_pipe_ms1` ~ `_ms3` | xvlog → xelab `-generic_top "MUL_STAGES=n"` → xsim | `TEST PASS tb_mac_pipe` 한 줄, 그 뒤 `$finish` 또는 `$stop` 줄 (`sim_runner.judge_simulation`, 0-1 매트릭스와 같은 판정). PASS 줄에 `MUL_STAGES n ` | `tb/README.md` |
 | `tb_xsim_async_fifo_10_13`, `_13_10` | 같음, `WR_PERIOD`·`RD_PERIOD` 10/13 ns, 13/10 ns | `TEST PASS tb_async_fifo`. PASS 줄에 `WR_PERIOD wr ns RD_PERIOD rd ns` | 같음 |
-| `tb_vl_mac_pipe_ms1` ~ `_ms3` | Verilator `--binary --timing -GMUL_STAGES=n` 빌드 뒤 실행 | 종료 코드 0, `TEST PASS` 한 줄, `%Error` 없음 (0-1 매트릭스 vl_sim 열과 같은 규칙). PASS 줄에 `MUL_STAGES n ` | 같음 |
+| `tb_vl_mac_pipe_ms1` ~ `_ms3` | Verilator `--binary --timing --assert -GMUL_STAGES=n` 빌드 뒤 실행 | 종료 코드 0, `TEST PASS` 한 줄, `%Error` 없음 (0-1 매트릭스 vl_sim 열과 같은 규칙). PASS 줄에 `MUL_STAGES n ` | 같음 |
 | `tb_vl_async_fifo_10_13`, `_13_10` | 같음, 두 클럭 비율 | 같음. PASS 줄에 `WR_PERIOD wr ns RD_PERIOD rd ns` | 같음 |
 | `formal_mac_pipe_prove` | `sby -f --prefix … mac_pipe_prove.sby` (작업 m1 m2 m3를 한 번에) | 세 작업 모두 `DONE (PASS` | `formal/mac_pipe/README.md` 3절 |
 | `formal_mac_pipe_cover` | 같음, `mac_pipe_cover.sby` | 같음 | 같음 |
@@ -67,6 +67,8 @@ FPGA 작업은 기준과 따로 측정값을 기록한다 : WNS(콘솔 `RESULT W
 | ERROR | 도구가 거부했거나 끝까지 돌지 못함 : 문법 오류, 시간 초과, 비정상 종료, `TEST PASS` 줄 없음, 소스 없음, 넷리스트 없음. PASS 줄이나 합성 로그에 요청한 parameter 값이 없음. CDC 규칙 표를 한 줄도 읽지 못함. 실행 중에 입력 파일이 바뀜 |
 
 - `formal_mac_pipe_*`는 세 작업 중 하나라도 FAIL이면 FAIL, 그렇지 않고 하나라도 PASS가 아니면 ERROR다.
+- Verilator 빌드에는 `--assert`를 붙인다. 5.055는 assert를 기본으로 켜지만, 판이 바뀌어 기본값이 달라지면 TB의 `assert … else`가 소리 없이 꺼질 수 있다.
+- 두 TB는 범위 밖 parameter(`MUL_STAGES`가 1 ~ 3 밖, 두 주기가 서로 3배 이상)이면 시작할 때 `$fatal`로 멈춘다. `TEST PASS` 줄이 없으므로 PASS가 되지 않는다(xsim은 `Fatal:` 줄, Verilator는 `%Fatal: … Assertion failed` 줄로 FAIL). `MUL_STAGES` 0은 확인용 구현에서 DUT의 배열 크기가 0이 되어 xelab·Verilator가 먼저 ERROR로 멈췄다.
 - sby 작업은 `DONE (PASS` 줄이 있어도 sby가 시간 초과로 끝나거나 종료 코드가 0이 아니면(신호로 끝남 포함) ERROR다. `DONE (` 줄을 읽지 못해도 ERROR다. 반례를 찾은 `DONE (FAIL`은 그대로 FAIL이다.
 - cover가 닿지 못하면 사유에 sby 요약의 "unreached cover statements:" 다음 줄들(cover 이름과 위치)을 붙인다.
 - 린트에서 `-Wall` 경고가 있으면 Verilator가 `%Error: Exiting due to N warning(s)`를 덧붙인다. 이 줄은 경고로 보고 FAIL로 한다. 다른 `%Error` 줄은 ERROR다. Verilator가 신호로 끝나면(종료 코드 음수) 경고가 있어도 ERROR다.

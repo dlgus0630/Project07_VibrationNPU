@@ -6,8 +6,9 @@
 //        두 클럭 주기는 TB parameter WR_PERIOD, RD_PERIOD (단위 ns, 기본 10, 13). 반대 조합(13, 10)으로도 돌린다.
 //        같은 TB로 Vivado·Yosys가 만든 넷리스트도 시뮬레이션한다 (포트만 쓰고 내부 신호는 보지 않는다).
 // 읽기 : show-ahead (7절 F3). rd_empty '0'이면 rd_data가 맨 앞 데이터이고, rd_en '1'이면 그 상승 에지에 꺼낸다.
-// 리셋 : wr_rst·rd_rst를 0 ns부터 함께 걸고, GSR 100 ns 뒤 두 도메인이 리셋 중 상승 에지를 4개 이상 받을 때까지
+// 리셋 : wr_rst·rd_rst를 0 ns부터 함께 걸고, GSR 100 ns(+ 1 ns) 뒤 두 도메인이 리셋 중 상승 에지를 4개 이상 받을 때까지
 //        유지한 다음 각 도메인 클럭의 하강 에지에서 푼다 (7절 F4).
+// 주기 범위 : 두 주기가 서로 3배 미만이어야 한다 (WR_PERIOD < 3 × RD_PERIOD, RD_PERIOD < 3 × WR_PERIOD). 밖이면 시작할 때 $fatal.
 // 건너는 지연 : 쓰기 뒤 rd_empty가 내려가기까지 rd_clk 상승 에지 약 3개 (동기화 2단 + empty 레지스터, 설계 문서 4.4).
 //        위상 여유 1을 더해 CROSS_LIMIT(4) 안에 내려가지 않으면 FAIL. 읽기 뒤 wr_full이 내려가는 것도 같다.
 //        하한도 본다 : 첫 하강 에지에서는 아직 바뀌지 않아야 한다 (아래 CROSS_LIMIT 다음의 위상 설명).
@@ -44,6 +45,9 @@ module tb_async_fifo #(
 
    // GSR_TIME : Vivado 넷리스트는 시작 뒤 100 ns 동안 glbl.GSR이 '1'이라 (glbl.v ROC_WIDTH = 100,000 ps)
    //            그동안 플립플롭이 INIT 값에 묶인다. 두 리셋을 '1'로 둔 채 100 ns를 먼저 기다린다.
+   //            실제로는 GSR_TIME + 1 ns를 기다린다. 100 ns는 10 ns 클럭의 하강 에지와 같은 시각이라, 바로 뒤
+   //            @(negedge …)가 그 에지를 셀지가 시뮬레이터 순서에 달린다. 1 ns를 더해 기본 두 조합의 클럭 에지와
+   //            겹치지 않게 한다 (에지는 반 주기 5 ns와 6.5 ns의 배수에만 오고, 101 ns는 어느 쪽의 배수도 아니다).
    localparam realtime GSR_TIME = 100ns;
 
    // RESET_CLOCKS : GSR 뒤 리셋을 유지하는 동안 각 도메인이 받는 상승 에지 수 (F4 : 느린 클럭 기준 4클럭 이상)
@@ -65,6 +69,8 @@ module tb_async_fifo #(
    //   2개로는 바뀔 수 없다. 즉 첫 하강 에지에서 아직 '1'(쓰기 뒤 rd_empty, 읽기 뒤 wr_full)이어야 한다.
 
    // SETTLE_CLOCKS : 다음 TC 전에 반대 도메인의 포인터가 넘어오도록 기다리는 클럭 수 (설계상 3 + 여유)
+   //   이 상수와 아래 클럭 수 상수는 두 주기 비가 3 : 1 미만인 조합(기본 10/13, 13/10)에 맞춘 값이다.
+   //   그래서 시작할 때 주기 범위를 확인한다. 이 범위를 넘기려면 상수를 느린 클럭 기준으로 다시 정한다.
    localparam int unsigned SETTLE_CLOCKS = 6;
 
    // HOLD_CLOCKS : 깃발이 한 번 정해진 뒤 그대로 남는지 지켜보는 클럭 수 (TC8·TC9·TC10)
@@ -159,11 +165,21 @@ module tb_async_fifo #(
    initial begin : stim_proc
 
       //------------------------------------------------------
+      // 주기 범위 : 밖이면 바로 멈춘다 (TEST PASS를 찍지 않음)
+      //------------------------------------------------------
+      // 기다리는 클럭 수 상수(SETTLE_CLOCKS 등)가 두 주기 비 3 : 1 미만을 전제로 한다 (위 SETTLE_CLOCKS 설명).
+      assert (WR_PERIOD < 3 * RD_PERIOD && RD_PERIOD < 3 * WR_PERIOD)
+      else begin
+         $fatal(1, "WR_PERIOD %0d ns and RD_PERIOD %0d ns out of range, each period must be less than 3 times the other",
+                WR_PERIOD, RD_PERIOD);
+      end
+
+      //------------------------------------------------------
       // 리셋 : 두 리셋을 함께 걸고 각 도메인 클럭에 맞춰 푼다 (F4)
       //------------------------------------------------------
-      // GSR 100 ns 뒤 wr_clk 4개, 이어서 rd_clk 4개를 더 기다린다.
+      // GSR 100 ns + 1 ns 뒤 wr_clk 4개, 이어서 rd_clk 4개를 더 기다린다.
       // 그래서 두 도메인 모두 리셋 중 상승 에지를 4개 이상 받는다 (어느 쪽이 느린 클럭이어도 성립).
-      #(GSR_TIME);
+      #(GSR_TIME + 1ns);
       repeat (RESET_CLOCKS) @(negedge wr_clk);
       repeat (RESET_CLOCKS) @(negedge rd_clk);
       @(negedge wr_clk);

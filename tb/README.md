@@ -8,7 +8,7 @@
 | `tb_async_fifo.sv` | `rtl/common/async_fifo.sv`, `rtl/common/sync_2ff.sv` | 리셋, 하나 쓰고 읽기, 가득 참, 가득 찼을 때 쓰기 무시, 비움, 비었을 때 꺼내기 무시, 가득 참 해제, 동시 흐름 20개, 데이터가 있는 채로 다시 리셋, 하나만 든 채로 기다림 (TC1 ~ TC10). 도메인을 넘는 지연은 한도 4 하강 에지와 하한(첫 하강 에지)으로 확인한다 | `WR_PERIOD`, `RD_PERIOD` (ns, 기본 10, 13) | 10/13, 13/10 |
 
 - 근거와 기대값 : `docs/0-2_flow_test_design.md` 3 ~ 5절, 7절. TC마다 기대값을 TB 머리말과 TC 주석에 적었다.
-- 두 TB 모두 포트만 쓰므로 같은 TB로 Vivado·Yosys 넷리스트를 시뮬레이션할 수 있다(GSR 100 ns를 기다림).
+- 두 TB 모두 포트만 쓰므로 같은 TB로 Vivado·Yosys 넷리스트를 시뮬레이션할 수 있다(GSR 100 ns를 기다림. async_fifo는 10 ns 클럭의 하강 에지와 겹치지 않게 101 ns).
 - 모든 기다림이 정해진 클럭 수이거나 한도가 있어 DUT가 멈춰도 TB는 끝까지 돈다.
 - `tb_mac_pipe.sv`는 감시 구간(TC1·TC4·TC9·TC15)에서 하강 에지마다 `acc_valid == 1'b0`을 확인한다. 횟수만 세면 X·Z가 지나간다.
 - `tb_async_fifo.sv`는 깃발이 늦게 바뀌는 것(한도 `CROSS_LIMIT`)과 일찍 바뀌는 것(하한)을 함께 본다. 하한의 위상 근거는 TB의 `CROSS_LIMIT` 다음 주석에 적었다.
@@ -36,15 +36,17 @@ Verilator 5.055 :
 ```
 VL=$HOME/tools/oss-cad-suite-20261211/oss-cad-suite/bin/verilator
 $VL --lint-only -Wall --timing --top-module tb_mac_pipe ../../../rtl/core/mac_pipe.sv ../../../tb/tb_mac_pipe.sv
-$VL --binary --timing -GMUL_STAGES=2 --top-module tb_mac_pipe --Mdir obj_mac_m2 ../../../rtl/core/mac_pipe.sv ../../../tb/tb_mac_pipe.sv
+$VL --binary --timing --assert -GMUL_STAGES=2 --top-module tb_mac_pipe --Mdir obj_mac_m2 ../../../rtl/core/mac_pipe.sv ../../../tb/tb_mac_pipe.sv
 ./obj_mac_m2/Vtb_mac_pipe
 
-$VL --binary --timing -GWR_PERIOD=13 -GRD_PERIOD=10 --top-module tb_async_fifo --Mdir obj_fifo_13_10 ../../../rtl/common/sync_2ff.sv ../../../rtl/common/async_fifo.sv ../../../tb/tb_async_fifo.sv
+$VL --binary --timing --assert -GWR_PERIOD=13 -GRD_PERIOD=10 --top-module tb_async_fifo --Mdir obj_fifo_13_10 ../../../rtl/common/sync_2ff.sv ../../../rtl/common/async_fifo.sv ../../../tb/tb_async_fifo.sv
 ./obj_fifo_13_10/Vtb_async_fifo
 ```
 
 - 판정 : 끝에 `TEST PASS tb_… ` 줄이 하나 나오면 PASS다. FAIL이면 `TEST FAIL tb_… errors N` 줄과 TC별 `TCn FAIL : …` 메시지가 나온다.
 - Verilator 실행 파일은 기본 설정에서 첫 `$error`에서 멈춘다. 끝까지 보려면 `+verilator+error+limit+100`을 붙인다.
+- `--assert`는 Verilator 5.055의 기본값이지만 명시한다(판이 바뀌어도 TB의 `assert … else`가 꺼지지 않게).
+- 범위 밖 parameter는 시작할 때 `$fatal`로 멈춘다 : `MUL_STAGES`가 1 ~ 3 밖, 두 클럭 주기가 서로 3배 이상(예 : 10/40). 기다리는 클럭 수 상수가 이 범위를 전제로 한다.
 - `--lint-only -Wall`은 TB의 클럭 선언(`logic clk = 1'b0;`과 클럭 생성 블록의 대입)에 `PROCASSINIT` 경고를 낸다. 기존 TB 형식(`tb_r15_signed_mac.sv`도 같은 경고)에서 오는 것이다.
 
 ## 결함 사본 확인 (2026-12-14, 저장소 밖)
