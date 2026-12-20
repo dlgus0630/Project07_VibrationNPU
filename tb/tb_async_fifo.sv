@@ -26,6 +26,9 @@
 //        TC9 몇 개를 써 둔 채로 두 리셋을 다시 건다 (리셋 중 wr_en·rd_en '1', wr_data 바꿈)
 //            → 해제 뒤 첫 하강 에지에 rd_empty '1'·wr_full '0'이고 HOLD_CLOCKS 동안 남음,
 //              새로 쓴 9C가 상승 에지 3개째에 나온 뒤 비워짐
+//        TC9b B1, B2, B3을 써 둔 채로 두 리셋을 다시 건다 (리셋 중 wr_en·rd_en '0')
+//             → 해제 뒤 첫 하강 에지에 rd_empty '1'·wr_full '0'이고 HOLD_CLOCKS 동안 남음,
+//               새로 쓴 BC가 상승 에지 3개째에 맨 앞으로 나온 뒤 비워짐
 //        TC10 C5 하나만 든 채로 기다림 : 상승 에지 3개째에 rd_empty '0', HOLD_CLOCKS 동안 클럭마다 rd_empty '0'·rd_data C5,
 //             그 뒤 꺼내면 비워짐
 // 근거 : docs/0-2_flow_test_design.md 4절(4.2 인터페이스, 4.4 타이밍), 5절, 7절 F1 ~ F4, F7
@@ -75,7 +78,7 @@ module tb_async_fifo #(
    //   첫 하강 에지에서 바로 본다.
    localparam int unsigned SAME_DOMAIN_LIMIT = 1;
 
-   // RESET_FLAG_LIMIT : 리셋을 푼 뒤 rd_empty '1'·wr_full '0'을 기다리는 하강 에지 수의 한도 (TC9-2)
+   // RESET_FLAG_LIMIT : 리셋을 푼 뒤 rd_empty '1'·wr_full '0'을 기다리는 하강 에지 수의 한도 (TC9-2, TC9b-2)
    //   리셋 중에 이미 그 값이어야 하므로(F4) rd_empty는 rd_rst를 푼 하강 에지에서, wr_full은 그 뒤 첫 wr_clk 하강 에지에서
    //   바로 본다. 리셋 해제는 도메인을 건너는 일이 아니라 "정확히 3"을 쓰지 않는다.
    localparam int unsigned RESET_FLAG_LIMIT = 1;
@@ -85,7 +88,7 @@ module tb_async_fifo #(
    //   그래서 시작할 때 주기 범위를 확인한다. 이 범위를 넘기려면 상수를 느린 클럭 기준으로 다시 정한다.
    localparam int unsigned SETTLE_CLOCKS = 6;
 
-   // HOLD_CLOCKS : 깃발이 한 번 정해진 뒤 그대로 남는지 지켜보는 클럭 수 (TC8·TC9·TC10)
+   // HOLD_CLOCKS : 깃발이 한 번 정해진 뒤 그대로 남는지 지켜보는 클럭 수 (TC8·TC9·TC9b·TC10)
    localparam int unsigned HOLD_CLOCKS = 4;
 
    // FLOW_LIMIT : TC8 흐름 하나가 도는 클럭 수의 한도. 20개를 넘기기에 넉넉하고, 넘으면 그 흐름을 멈추고 개수로 판정한다.
@@ -810,6 +813,111 @@ module tb_async_fifo #(
       end
 
       //------------------------------------------------------
+      // TC9b : 데이터가 있는 채로 다시 리셋 (리셋 중 wr_en·rd_en '0')
+      //------------------------------------------------------
+      // TC9b-1 : B1, B2, B3을 써 둔 채로 두 리셋을 다시 건다 (TC9와 같은 규칙). 리셋 중 wr_en·rd_en '0'
+      // TC9b-2 : 해제 뒤 첫 하강 에지(RESET_FLAG_LIMIT)에 rd_empty '1'·wr_full '0'이고 HOLD_CLOCKS 동안 그대로 남는다
+      // TC9b-3 : 그 뒤 BC 하나를 쓰면 받아들인 에지 뒤 rd_clk 상승 에지 정확히 3개째에 rd_empty '0'·rd_data BC,
+      //          꺼내면 비워진다
+      // TC9는 리셋 중 rd_en이 '1'이라, 읽기 쪽 포인터가 rd_rst를 보지 않아도 리셋 동안 계속 꺼내 리셋된 쓰기 포인터를
+      // 따라잡으면 리셋 뒤 상태가 맞아떨어진다(rd_clk이 빠른 조합). 여기서는 리셋 중 꺼내지 않으므로 리셋을 보지 않는
+      // 포인터가 남은 만큼 두 포인터가 어긋나 rd_empty가 '0'이 된다. 쓰기 쪽 포인터가 wr_rst를 보지 않아도 같다.
+      // 지금은 9C를 꺼낸 rd_clk 하강 에지다. 쓰기는 wr_clk 하강 에지에서 넣는다.
+      @(negedge wr_clk);
+      wr_en   = 1'b1;
+      wr_data = 8'hB1;
+      @(negedge wr_clk);
+      wr_data = 8'hB2;
+      @(negedge wr_clk);
+      wr_data = 8'hB3;
+      @(negedge wr_clk);
+      // 쓰기 쪽은 wr_clk 하강 에지에서, 읽기 쪽은 rd_clk 하강 에지에서 바꾼다 (위 "타이밍")
+      wr_en   = 1'b0;
+      wr_rst  = 1'b1;
+      @(negedge rd_clk);
+      rd_rst  = 1'b1;
+      repeat (RESET_CLOCKS) @(negedge wr_clk);
+      repeat (RESET_CLOCKS) @(negedge rd_clk);
+      @(negedge wr_clk);
+      wr_rst = 1'b0;
+      @(negedge rd_clk);
+      rd_rst = 1'b0;
+      // 지금은 rd_rst를 푼 rd_clk 하강 에지다. 읽기 도메인부터 본다.
+      wait_edges = 1;
+      while (rd_empty == 1'b0 && wait_edges < RESET_FLAG_LIMIT) begin
+         @(negedge rd_clk);
+         wait_edges++;
+      end
+      assert (rd_empty == 1'b1)
+      else begin
+         $error("TC9b FAIL : rd_empty %b after %0d rd_clk edges past the 3rd reset, expected 1", rd_empty, wait_edges);
+         error_count++;
+      end
+      hold_clock = 0;
+      repeat (HOLD_CLOCKS) begin
+         @(negedge rd_clk);
+         hold_clock++;
+         assert (rd_empty == 1'b1)
+         else begin
+            $error("TC9b FAIL : rd_empty %b at hold clock %0d after the 3rd reset, expected 1", rd_empty, hold_clock);
+            error_count++;
+         end
+      end
+      @(negedge wr_clk);
+      wait_edges = 1;
+      while (wr_full == 1'b1 && wait_edges < RESET_FLAG_LIMIT) begin
+         @(negedge wr_clk);
+         wait_edges++;
+      end
+      assert (wr_full == 1'b0)
+      else begin
+         $error("TC9b FAIL : wr_full %b after %0d wr_clk edges past the 3rd reset, expected 0", wr_full, wait_edges);
+         error_count++;
+      end
+      hold_clock = 0;
+      repeat (HOLD_CLOCKS) begin
+         @(negedge wr_clk);
+         hold_clock++;
+         assert (wr_full == 1'b0)
+         else begin
+            $error("TC9b FAIL : wr_full %b at hold clock %0d after the 3rd reset, expected 0", wr_full, hold_clock);
+            error_count++;
+         end
+      end
+      wr_en   = 1'b1;
+      wr_data = 8'hBC;
+      write_cross_start = 1'b1;
+      @(negedge wr_clk);
+      wr_en   = 1'b0;
+      write_cross_start = 1'b0;
+      wait (write_cross_done == 1'b1);
+      assert (rd_empty == 1'b0)
+      else begin
+         $error("TC9b FAIL : rd_empty still 1 on rd_clk rising edge %0d after the write of bc, expected 0 on edge 3",
+                write_cross_edges);
+         error_count++;
+      end
+      // 내려갔다면 정확히 3번째 상승 에지여야 한다
+      assert (rd_empty == 1'b1 || write_cross_edges == 3)
+      else begin
+         $error("TC9b FAIL : rd_empty fell on rd_clk rising edge %0d after the write of bc, expected 3", write_cross_edges);
+         error_count++;
+      end
+      assert (rd_data == 8'hBC)
+      else begin
+         $error("TC9b FAIL : rd_data %h after the 3rd reset, expected bc (written first after the reset)", rd_data);
+         error_count++;
+      end
+      rd_en = 1'b1;
+      @(negedge rd_clk);
+      rd_en = 1'b0;
+      assert (rd_empty == 1'b1)
+      else begin
+         $error("TC9b FAIL : rd_empty %b right after reading bc, expected 1", rd_empty);
+         error_count++;
+      end
+
+      //------------------------------------------------------
       // TC10 : 하나만 든 채로 기다림
       //------------------------------------------------------
       // TC10-1 : 8'hC5 하나를 쓴다 → 받아들인 에지 뒤 rd_clk 상승 에지 정확히 3개째에 rd_empty '0', rd_data C5
@@ -869,7 +977,7 @@ module tb_async_fifo #(
       // 결과 출력과 끝 : TC에서 FAIL이 하나라도 있으면 TEST PASS를 찍지 않는다
       //------------------------------------------------------
       if (error_count == 0) begin
-         $display("TEST PASS tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns TC1-TC10 (reset, one entry, fill, write when full, drain, read when empty, full release, streaming)", WR_PERIOD, RD_PERIOD);
+         $display("TEST PASS tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns TC1-TC10 TC9b (reset, one entry, fill, write when full, drain, read when empty, full release, streaming)", WR_PERIOD, RD_PERIOD);
       end
       else begin
          $display("TEST FAIL tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns errors %0d", WR_PERIOD, RD_PERIOD, error_count);
