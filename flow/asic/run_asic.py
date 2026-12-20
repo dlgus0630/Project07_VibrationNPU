@@ -16,7 +16,7 @@ ORFS 작업 사본(<도구 폴더>/OpenROAD-flow-scripts)에는 아무것도 쓰
            같은 클럭 hold 위반)
     ERROR  끝까지 돌지 못했거나 판정에 필요한 값을 읽지 못함 (소스 없음, make 실패, 시간 초과, 결과 파일 없음,
            STA 점검의 RESULT 줄이 없거나 두 번 이상 나옴, 클럭이 없음, 같은 클럭 내부 경로가 0개,
-           여유를 숫자로 읽지 못함)
+           여유를 숫자로 읽지 못함, 실행 중에 입력 파일이 바뀜)
 목표 클럭에서의 WNS·TNS, 면적, 전력, 최소 주기, ORFS 전역 hold 지표는 기록이고 기준이 아니다.
 
 종료 코드 : PASS면 0, 아니면 1, 도구 실행 파일이 없으면 2.
@@ -1037,6 +1037,21 @@ def source_hashes():
     return hashes
 
 
+def changed_sources(before, after):
+    """시작할 때와 끝날 때 잰 입력 파일 해시를 비교한다. 돌려주는 값 : 바뀐 파일의 경로 목록
+
+    파일이 생기거나 없어진 것(None ↔ 해시)도 바뀐 것으로 센다.
+    """
+    changed = []
+    for name in before:
+        if before[name] != after.get(name):
+            changed.append(name)
+    for name in after:
+        if name not in before:
+            changed.append(name)
+    return changed
+
+
 def table_text(text):
     """마크다운 표 칸에 넣을 글 ('|'가 칸을 나누지 않게 바꾼다)."""
     return str(text).replace('|', '\\|')
@@ -1189,11 +1204,19 @@ def main():
     status, reason, criteria, sta_output = run_asic(job, steps)
     measurements = read_measurements(job, sta_output)
 
+    # 입력 파일이 실행 중에 바뀌었는지 : 끝날 때 해시를 다시 잰다. 바뀌었으면 어느 단계가 어느 판을 읽었는지
+    # 알 수 없으므로 ERROR다. 원래 상태와 사유는 뒤에 남긴다.
+    changed = changed_sources(sources, source_hashes())
+    if changed:
+        reason = f'sources changed during the run ({", ".join(changed)}); was {status} : {reason}'
+        status = 'ERROR'
+
     tools = dict(orfs_flow=str(ORFS_FLOW), openroad=str(OPENROAD), opensta=str(OPENSTA), yosys=str(YOSYS),
                  slang_plugin=str(SLANG_PLUGIN), klayout=str(KLAYOUT), lvs_cdl=str(LVS_CDL), lvs_rules=str(LVS_RULES))
     report = dict(design=job.design, mul_stages=job.mul_stages, flow_variant=job.variant,
                   status=status, reason=reason, wall_s=round(time.monotonic() - start, 1),
-                  git=git, sources=sources, tools=tools, steps=steps, criteria=criteria, measurements=measurements)
+                  git=git, sources=sources, sources_changed=changed, tools=tools, steps=steps, criteria=criteria,
+                  measurements=measurements)
     (run / 'results.json').write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     write_summary(job, git, report)
 

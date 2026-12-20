@@ -21,6 +21,7 @@ ASIC 흐름은 flow/asic/run_asic.py로 따로 돌리고, 이 실행기에는 �
 from pathlib import Path
 import argparse
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -545,13 +546,46 @@ def bus_skew_rows(text):
     return rows
 
 
+def cdc_rule_lines(text):
+    """route_cdc.rpt 맨 앞 규칙 표의 줄. 돌려주는 값 : [(규칙 ID, 줄), …]
+
+    표 모양 : ID     Severity  Count  Description
+              CDC-6  Warning       2  Multi-bit synchronized with ASYNC_REG property
+    줄 머리가 CDC-<번호>인 줄만 읽는다 (방향별 상세 행은 행 번호로 시작하므로 들지 않는다).
+    """
+    rules = []
+    for line in text.splitlines():
+        match = re.match(r'^(CDC-\d+)\s', line)
+        if match is None:
+            continue
+        rules.append((match.group(1), ' '.join(line.split())))
+    return rules
+
+
+def async_fifo_report_error(out):
+    """async_fifo 추가 기준을 읽을 수 없는 경우 (ERROR). 돌려주는 값 : 사유 글, 문제가 없으면 ''
+
+    보고서 파일이 없음.
+    route_cdc.rpt 규칙 표에서 CDC-<번호> 줄을 하나도 읽지 못함 : 두 클럭 사이 끝점이 있는 설계라 규칙 줄이
+    반드시 있다. 보고서 형식이 바뀌어 하나도 못 읽으면 규칙 검사가 아무것도 보지 않고 통과하므로 ERROR로 한다.
+    """
+    missing = first_missing([out / 'route_cdc_summary.rpt', out / 'route_cdc.rpt',
+                             out / 'route_bus_skew.rpt', out / 'route_methodology.rpt'])
+    if missing:
+        return f'report missing: {missing}'
+    rules = cdc_rule_lines((out / 'route_cdc.rpt').read_text(encoding='utf-8', errors='replace'))
+    if not rules:
+        return 'route_cdc.rpt : no rule line (CDC-<n>) read, the report format may have changed'
+    return ''
+
+
 def async_fifo_problems(out, output):
     """async_fifo FPGA 추가 기준 (FPGA README 3절). 돌려주는 값 : 문제 글 목록
 
     1) route_cdc_summary.rpt : wr_clk → rd_clk, rd_clk → wr_clk 두 행이 있고, 행마다 Endpoints == Safe,
        Unsafe 0, Unknown 0, No ASYNC_REG 0
     2) route_cdc.rpt : 규칙 표(줄 머리 CDC-<번호>)에 CDC-3, CDC-6 말고 다른 ID가 없다
-    3) route_bus_skew.rpt : "Bus Skew Report Summary" 표의 행이 2개이고 Slack(ns) 둘 다 0 이상
+    3) route_bus_skew.rpt : "Bus Skew Report Summary" 표의 행이 2개이고 Slack(ns) 둘 다 유한한 수이며 0 이상
     4) route_methodology.rpt : TIMING-9(Unknown CDC Logic), TIMING-10(Missing property on synchronizer)이 없다
     5) 콘솔 : RESULT ASYNC_REG_cells 16 (2단 × (ADDR_W 3 + 1)비트 × 2방향)
     """
@@ -566,22 +600,22 @@ def async_fifo_problems(out, output):
     if read_to_write:
         problems.append(read_to_write)
 
-    # 2) CDC 규칙 표 : CDC-3, CDC-6만
-    rules = (out / 'route_cdc.rpt').read_text(encoding='utf-8', errors='replace')
-    for line in rules.splitlines():
-        match = re.match(r'^(CDC-\d+)\s', line)
-        if match is None:
-            continue
-        if match.group(1) not in ALLOWED_CDC_RULES:
-            problems.append(f'route_cdc.rpt : rule {match.group(1)} : "{" ".join(line.split())}"')
+    # 2) CDC 규칙 표 : CDC-3, CDC-6만 (규칙 줄이 하나도 없는 경우는 async_fifo_report_error가 ERROR로 거른다)
+    rules = cdc_rule_lines((out / 'route_cdc.rpt').read_text(encoding='utf-8', errors='replace'))
+    for rule, line in rules:
+        if rule not in ALLOWED_CDC_RULES:
+            problems.append(f'route_cdc.rpt : rule {rule} : "{line}"')
 
     # 3) 버스 스큐 : 제약 두 개, Slack 0 이상
     skew_rows = bus_skew_rows((out / 'route_bus_skew.rpt').read_text(encoding='utf-8', errors='replace'))
     if len(skew_rows) != 2:
         problems.append(f'route_bus_skew.rpt : {len(skew_rows)} row(s) in Bus Skew Report Summary, expected 2')
+    # float()는 nan·inf도 읽고, nan < 0은 거짓이라 음수 검사만으로는 NaN이 통과한다. 유한한 수만 받는다.
     for line, slack in skew_rows:
         if slack is None:
             problems.append(f'route_bus_skew.rpt : Slack(ns) is not a number : "{line}"')
+        elif not math.isfinite(slack):
+            problems.append(f'route_bus_skew.rpt : Slack(ns) {slack} is not a finite number : "{line}"')
         elif slack < 0:
             problems.append(f'route_bus_skew.rpt : Slack(ns) {slack} < 0 : "{line}"')
 
@@ -922,7 +956,8 @@ def run_fpga_async_fifo(folder):
            -tclargs async_fifo <작업 폴더>/out none async_fifo.xdc sync_2ff.sv async_fifo.sv
            (소스에 sync_2ff.sv가 있으므로 run_fpga.tcl이 sync_2ff.xdc를 모듈 범위로 읽는다)
     기준 : fpga_mac_pipe와 같은 공통 기준에, async_fifo_problems의 다섯 기준(CDC 두 방향, CDC 규칙,
-           버스 스큐, 방법론 TIMING-9·10, ASYNC_REG 16셀)을 더한다. 보고서가 없으면 ERROR.
+           버스 스큐, 방법론 TIMING-9·10, ASYNC_REG 16셀)을 더한다.
+           보고서가 없거나 CDC 규칙 표를 한 줄도 읽지 못하면 ERROR (async_fifo_report_error).
     """
     start = time.monotonic()
     folder.mkdir(parents=True)
@@ -938,10 +973,9 @@ def run_fpga_async_fifo(folder):
     error = vivado_error(flow)
     if error:
         return job_result(folder, start, 'ERROR', error, logs, measurements)
-    report_missing = first_missing([out / 'route_cdc_summary.rpt', out / 'route_cdc.rpt',
-                                    out / 'route_bus_skew.rpt', out / 'route_methodology.rpt'])
-    if report_missing:
-        return job_result(folder, start, 'ERROR', f'report missing: {report_missing}', logs, measurements)
+    report_error = async_fifo_report_error(out)
+    if report_error:
+        return job_result(folder, start, 'ERROR', report_error, logs, measurements)
 
     problems = vivado_problems(flow['output'])
     problems += async_fifo_problems(out, flow['output'])
@@ -1042,6 +1076,32 @@ def source_hashes():
     return hashes
 
 
+def changed_sources(before, after):
+    """시작할 때와 끝날 때 잰 입력 파일 해시를 비교한다. 돌려주는 값 : 바뀐 파일의 저장소 기준 상대 경로 목록
+
+    파일이 생기거나 없어진 것(None ↔ 해시)도 바뀐 것으로 센다.
+    """
+    changed = []
+    for name in before:
+        if before[name] != after.get(name):
+            changed.append(name)
+    for name in after:
+        if name not in before:
+            changed.append(name)
+    return changed
+
+
+def mark_sources_changed(jobs, changed):
+    """실행 중에 입력 파일이 바뀌었으면 모든 작업을 ERROR로 바꾼다. 어느 작업이 어느 판을 읽었는지 알 수 없기 때문이다.
+
+    사유 앞에 바뀐 파일을 적고, 원래 상태와 사유는 뒤에 남긴다.
+    """
+    for result in jobs.values():
+        result['reason'] = (f'sources changed during the run ({", ".join(changed)}); '
+                            f'was {result["status"]} : {result["reason"]}')
+        result['status'] = 'ERROR'
+
+
 def table_text(text):
     """마크다운 표 칸에 넣을 글 ('|'가 칸을 나누지 않게 바꾼다)."""
     return str(text).replace('|', '\\|')
@@ -1054,20 +1114,25 @@ def measurement_text(value):
     return str(value)
 
 
-def write_summary(run, args, git, jobs):
-    """summary.md : 작업 표, FPGA 측정 기록 표, 로그 위치, ASIC 한 줄."""
+def write_summary(run, args, git, jobs, changed):
+    """summary.md : 작업 표, FPGA 측정 기록 표, 로그 위치, ASIC 한 줄. changed는 실행 중에 바뀐 입력 파일 목록이다."""
     module = args.module or '모두'
     only = args.only or '모두'
     if 'error' in git:
         git_text = f'Git 정보 없음 ({git["error"]})'
     else:
         git_text = f'HEAD {git["head"]}, rtl·tb·flow·formal·constraints 변경 {len(git["dirty"])}건'
+    if changed:
+        changed_text = f'실행 중에 바뀐 입력 파일 : {", ".join(changed)} (모든 작업을 ERROR로 바꿈)'
+    else:
+        changed_text = '실행 중에 바뀐 입력 파일 : 없음'
 
     lines = ['# v2 0-2 흐름 시험 실행 결과',
              '',
              f'- 실행 폴더 : {relative(run)}',
              f'- 고른 작업 : --module {module}, --only {only}',
              f'- {git_text}',
+             f'- {changed_text}',
              '- 작업 목록과 기준 : flow/flow02/README.md',
              '',
              '## 작업',
@@ -1224,10 +1289,16 @@ def main():
         jobs['gls_async_fifo_10_13'] = run_gls_async_fifo(run / 'gls_async_fifo_10_13', 10, 13)
         jobs['gls_async_fifo_13_10'] = run_gls_async_fifo(run / 'gls_async_fifo_13_10', 13, 10)
 
+    # 입력 파일이 실행 중에 바뀌었는지 : 끝날 때 해시를 다시 잰다 (시작할 때만 재면 중간에 바뀐 것을 모른다)
+    sources_end = source_hashes()
+    changed = changed_sources(sources, sources_end)
+    if changed:
+        mark_sources_changed(jobs, changed)
+
     # 결과 파일
-    report = dict(git=git, sources=sources, jobs=jobs)
+    report = dict(git=git, sources=sources, sources_changed=changed, jobs=jobs)
     (run / 'results.json').write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    write_summary(run, args, git, jobs)
+    write_summary(run, args, git, jobs, changed)
 
     passed = 0
     for result in jobs.values():

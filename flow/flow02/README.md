@@ -51,8 +51,8 @@ python3 flow/flow02/run_flow02.py --module async_fifo --only fpga  # async_fifo 
 `fpga_async_fifo`의 CDC 기준 (FPGA README 3절, 0-2 설계 문서 1절 "CDC 구조") :
 
 1. `route_cdc_summary.rpt` : `wr_clk → rd_clk`, `rd_clk → wr_clk` 두 행이 있고, 행마다 Endpoints = Safe, Unsafe·Unknown·No ASYNC_REG 0
-2. `route_cdc.rpt` : 규칙 표에 CDC-3, CDC-6 말고 다른 ID가 없다
-3. `route_bus_skew.rpt` : "Bus Skew Report Summary" 표의 행이 2개이고 Slack 둘 다 0 이상
+2. `route_cdc.rpt` : 규칙 표에 CDC-3, CDC-6 말고 다른 ID가 없다. 규칙 줄(줄 머리 `CDC-<번호>`)을 하나도 읽지 못하면 ERROR다(두 클럭 사이 끝점이 있는 설계라 규칙 줄이 반드시 있다. 보고서 형식이 바뀌어 못 읽으면 이 검사가 아무것도 보지 않고 통과했다)
+3. `route_bus_skew.rpt` : "Bus Skew Report Summary" 표의 행이 2개이고 Slack 둘 다 유한한 수이며 0 이상(`nan`·`inf`는 문제로 적는다. `float()`가 읽고 `nan < 0`은 거짓이라 전에는 통과했다)
 4. `route_methodology.rpt` : TIMING-9, TIMING-10이 없다
 5. 콘솔 : `RESULT ASYNC_REG_cells 16` (2단 × (ADDR_W 3 + 1)비트 × 2방향)
 
@@ -64,7 +64,7 @@ FPGA 작업은 기준과 따로 측정값을 기록한다 : WNS(콘솔 `RESULT W
 |---|---|
 | PASS | 기준을 채움 |
 | FAIL | 끝까지 돌았지만 기준을 못 채움 : 린트 경고, TB가 틀린 값을 찾음(`TEST FAIL`, `$error`), 증명 반례, 닿지 않은 cover, `CRITICAL WARNING`, CDC 기준 불합격 |
-| ERROR | 도구가 거부했거나 끝까지 돌지 못함 : 문법 오류, 시간 초과, 비정상 종료, `TEST PASS` 줄 없음, 소스 없음, 넷리스트 없음. PASS 줄이나 합성 로그에 요청한 parameter 값이 없음 |
+| ERROR | 도구가 거부했거나 끝까지 돌지 못함 : 문법 오류, 시간 초과, 비정상 종료, `TEST PASS` 줄 없음, 소스 없음, 넷리스트 없음. PASS 줄이나 합성 로그에 요청한 parameter 값이 없음. CDC 규칙 표를 한 줄도 읽지 못함. 실행 중에 입력 파일이 바뀜 |
 
 - `formal_mac_pipe_*`는 세 작업 중 하나라도 FAIL이면 FAIL, 그렇지 않고 하나라도 PASS가 아니면 ERROR다.
 - sby 작업은 `DONE (PASS` 줄이 있어도 sby가 시간 초과로 끝나거나 종료 코드가 0이 아니면(신호로 끝남 포함) ERROR다. `DONE (` 줄을 읽지 못해도 ERROR다. 반례를 찾은 `DONE (FAIL`은 그대로 FAIL이다.
@@ -105,11 +105,13 @@ FPGA 작업은 기준과 따로 측정값을 기록한다 : WNS(콘솔 `RESULT W
 
 | 파일 | 내용 |
 |---|---|
-| `results.json` | `git` : HEAD와 `rtl`·`tb`·`flow`·`formal`·`constraints` 아래 커밋되지 않은 변경(`git status --porcelain` 줄). Git 저장소가 아니면 `error`만. `sources` : 입력 파일마다 sha256, 없으면 null. `jobs` : 작업마다 status, reason, warnings, logs, wall_s, FPGA 작업은 measurements |
-| `summary.md` | 작업 표(작업, 상태, 걸린 초, 사유), FPGA 측정 기록 표, 로그 위치, ASIC 한 줄 |
+| `results.json` | `git` : HEAD와 `rtl`·`tb`·`flow`·`formal`·`constraints` 아래 커밋되지 않은 변경(`git status --porcelain` 줄). Git 저장소가 아니면 `error`만. `sources` : 시작할 때 잰 입력 파일마다 sha256, 없으면 null. `sources_changed` : 끝날 때 다시 재서 달라진 파일(없으면 빈 목록). `jobs` : 작업마다 status, reason, warnings, logs, wall_s, FPGA 작업은 measurements |
+| `summary.md` | 실행 중에 바뀐 입력 파일, 작업 표(작업, 상태, 걸린 초, 사유), FPGA 측정 기록 표, 로그 위치, ASIC 한 줄 |
 | `<작업>/` | 작업의 로그. FPGA 보고서와 넷리스트는 `fpga_*/out/`, sby 작업 폴더는 `formal_*/` 아래 |
 
 - warnings는 작업 로그의 경고 줄 수다(`WARNING:`, `CRITICAL WARNING:`, `%Warning`, Yosys `Warning:`). 기준이 아니라 기록이다.
+- 입력 파일(`SOURCES` 목록 : RTL, TB, 검사 모듈, `.sby`, `run_fpga.tcl`, XDC)의 해시를 시작할 때와 끝날 때 잰다. 다르면 어느 작업이 어느 판을 읽었는지 알 수 없으므로 모든 작업을 ERROR로 바꾸고, 사유 앞에 `sources changed during the run (<파일>); was <원래 상태> : `를 붙인다.
+- 판정 자체 시험 : `python3 flow/flow02/selftest_run_flow02.py` (저장소 루트에서, 도구 없이). CDC 규칙 표를 못 읽는 보고서, 버스 스큐 Slack `nan`·`inf`·음수·숫자 아님, 실행 중에 바뀐 입력 파일을 가짜 입력으로 확인한다. 사례마다 준비 → 실행 → 기대값 비교로 풀어 썼다. 판정 함수나 보고서 읽는 방식을 고치면 다시 돌린다(모두 맞으면 종료 코드 0).
 - 콘솔에는 작업이 끝날 때마다 한 줄(작업 이름, 상태, 걸린 초, 사유 앞부분)이 나온다.
 
 | 종료 코드 | 뜻 |

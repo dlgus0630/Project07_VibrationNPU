@@ -10,6 +10,7 @@ ORFS·OpenROAD를 부르지 않는다. 가짜 보고서는 임시 폴더에 쓰�
     C : 동기화기 첫 단 → 둘째 단 hold (기준 8)
     D : 줄 앞 공백 (기준 4 상세 배선 DRC, 기준 5 check_setup)
     E : 상태 묶기 (ERROR가 FAIL보다 앞선다)
+    F : 실행 중에 바뀐 입력 파일 (시작과 끝의 해시 비교)
 run_asic.py의 판정 함수나 STA 점검 줄 모양을 고치면 이 시험을 다시 돌린다. 모두 맞으면 종료 코드 0이다.
 """
 import json
@@ -351,6 +352,28 @@ def part_e():
 
 
 # ---------------------------------------------------------------------------
+# F : 실행 중에 바뀐 입력 파일 (시작과 끝의 해시 비교)
+# ---------------------------------------------------------------------------
+def part_f():
+    print('--- F : sources changed during the run')
+
+    # F1 : 바뀐 파일 없음
+    before = {'rtl/core/mac_pipe.sv': 'aaa', 'constraints/asic/mac_pipe.sdc': 'bbb'}
+    after = {'rtl/core/mac_pipe.sv': 'aaa', 'constraints/asic/mac_pipe.sdc': 'bbb'}
+    expect('F1 nothing changed', run_asic.changed_sources(before, after), [])
+
+    # F2 : RTL 하나가 실행 중에 바뀜
+    before = {'rtl/core/mac_pipe.sv': 'aaa', 'constraints/asic/mac_pipe.sdc': 'bbb'}
+    after = {'rtl/core/mac_pipe.sv': 'ccc', 'constraints/asic/mac_pipe.sdc': 'bbb'}
+    expect('F2 one source changed', run_asic.changed_sources(before, after), ['rtl/core/mac_pipe.sv'])
+
+    # F3 : 시작할 때 없던 파일이 실행 중에 생김 (None → 해시)
+    before = {'rtl/common/sync_2ff.sv': None}
+    after = {'rtl/common/sync_2ff.sv': 'ddd'}
+    expect('F3 file appeared', run_asic.changed_sources(before, after), ['rtl/common/sync_2ff.sv'])
+
+
+# ---------------------------------------------------------------------------
 def main():
     with tempfile.TemporaryDirectory(prefix='selftest_run_asic_') as temporary:
         work = Path(temporary)
@@ -359,6 +382,7 @@ def main():
         part_c()
         part_d(work)
         part_e()
+        part_f()
     print()
     print(f'{ok_count} OK, {len(bad_list)} BAD')
     if bad_list:

@@ -223,7 +223,7 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/flow/asic/
 
 | 파일 | 내용 |
 |---|---|
-| `results.json` | 설계, MUL_STAGES, FLOW_VARIANT, status, reason, `git`(HEAD와 `rtl`·`flow/asic`·`constraints/asic` 아래 커밋되지 않은 변경), `sources`(입력 파일 sha256), `tools`, `steps`(단계마다 종료 코드·걸린 초), `criteria`(기준마다 PASS·FAIL과 내용), `measurements` |
+| `results.json` | 설계, MUL_STAGES, FLOW_VARIANT, status, reason, `git`(HEAD와 `rtl`·`flow/asic`·`constraints/asic` 아래 커밋되지 않은 변경), `sources`(시작할 때 잰 입력 파일 sha256), `sources_changed`(끝날 때 다시 재서 달라진 파일, 없으면 빈 목록), `tools`, `steps`(단계마다 종료 코드·걸린 초), `criteria`(기준마다 PASS·FAIL과 내용), `measurements` |
 | `summary.md` | 상태, 단계 표, 기준 표, 측정 기록 표 |
 
 종료 코드는 PASS면 0, 아니면 1, 도구가 없으면 2다.
@@ -257,7 +257,7 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/flow/asic/
 |---|---|
 | PASS | 아래 기준을 모두 채움 |
 | FAIL | 끝까지 돌았지만 기준을 못 채움. 못 채운 기준을 모두 사유에 적는다 |
-| ERROR | 끝까지 돌지 못했거나 판정에 필요한 값을 읽지 못함 : 소스 없음(`source missing: <경로>`), make·KLayout의 종료 코드가 0이 아님, 시간 초과, 결과 파일 없음(`6_final.gds`·`.v`·`.odb`·`.sdc`·`.spef`, 기준이 읽는 로그·보고서), LVS 결과 줄 없음, STA 점검의 끝 줄이나 `same_clock_hold` 구역(async_fifo는 `sync_hold` 구역도) 없음, 아래 기준 6 ~ 8의 ERROR 경우. ERROR인 기준이 하나라도 있으면 FAIL인 기준이 함께 있어도 실행은 ERROR이고, 사유에는 ERROR인 기준만 적는다 |
+| ERROR | 끝까지 돌지 못했거나 판정에 필요한 값을 읽지 못함 : 소스 없음(`source missing: <경로>`), make·KLayout의 종료 코드가 0이 아님, 시간 초과, 결과 파일 없음(`6_final.gds`·`.v`·`.odb`·`.sdc`·`.spef`, 기준이 읽는 로그·보고서), LVS 결과 줄 없음, STA 점검의 끝 줄이나 `same_clock_hold` 구역(async_fifo는 `sync_hold` 구역도) 없음, 아래 기준 6 ~ 8의 ERROR 경우, 실행 중에 입력 파일이 바뀜(끝날 때 해시를 다시 재서 시작할 때와 다르면 `sources changed during the run (<파일>); was <원래 상태> : <원래 사유>`). ERROR인 기준이 하나라도 있으면 FAIL인 기준이 함께 있어도 실행은 ERROR이고, 사유에는 ERROR인 기준만 적는다 |
 
 | 번호 | 기준 | 보는 곳 |
 |---|---|---|
@@ -273,7 +273,7 @@ make -C <도구 폴더>/OpenROAD-flow-scripts/flow DESIGN_CONFIG=$PWD/flow/asic/
 - 여유 읽기 규칙(`slack_number`) : 실수로 읽히지 않는 글(`none`, `unconstrained` 등), 유한하지 않은 값(`NaN`, `INF`, `-INF`), 절댓값이 `NO_VALUE_NS`(1e+30) 이상인 값은 읽지 못한 것으로 보고 ERROR로 둔다. 도구가 값이 없을 때 적는 큰 수(ORFS 지표 JSON의 `1e+39`)를 실제 여유로 쓰지 않으려는 것이다 [판단]. 전에는 `none`이면 검사를 건너뛰고 `NaN`·`INF`는 음수 비교가 참이 되지 않아 PASS였으며 `unconstrained`는 실행기가 예외로 멈췄다.
 - 같은 `RESULT` 줄(`cross_max`, `cross_min`, `same_clock_hold`, `sync_hold`)이 두 번 이상 나오면 어느 줄을 믿을지 정할 수 없으므로 ERROR다. 전에는 첫 줄만 썼다.
 - ORFS hold 지표는 기준이 아니라 대조용 기록이다 : `6_report.json`의 `finish__timing__hold__ws`·`finish__timing__hold__tns`·`finish__timing__drv__hold_violation_count`. 전역 지표에는 입출력 지연을 가정한 포트 경로가 섞여 있고, 경로가 하나도 없을 때도 위반 0건과 `1e+39`를 적어 ORFS 회귀 규칙도 그대로 통과한다. ORFS는 hold 위반이 남아도 종료 코드가 0이다. 그래서 hold 판정은 기준 7·8로 하고, 기준 7이 통과인데 전역 hold 최악 여유가 음수면 기준 7 사유에 그 사실을 적는다.
-- 판정 자체 시험 : `python3 flow/asic/selftest_run_asic.py` (저장소 루트에서, ORFS 없이). 기준 4 ~ 8과 상태 묶기를 가짜 입력으로 확인한다. 슬랙 `NaN`·`INF`·`none`·`unconstrained`·`1e+39`, 같은 `RESULT` 줄 두 번, 줄 앞 공백이 있는 `violation type:`·`Warning:`, 경로 0개, 클럭 없음, 전역 hold 지표만 음수, 지표 JSON에 hold 키 없음, ERROR와 FAIL이 함께 있는 경우가 들어 있다. 사례마다 준비 → 실행 → 기대값 비교로 풀어 썼다. 판정 함수나 STA 점검 줄 모양을 고치면 다시 돌린다(모두 맞으면 종료 코드 0).
+- 판정 자체 시험 : `python3 flow/asic/selftest_run_asic.py` (저장소 루트에서, ORFS 없이). 기준 4 ~ 8과 상태 묶기를 가짜 입력으로 확인한다. 슬랙 `NaN`·`INF`·`none`·`unconstrained`·`1e+39`, 같은 `RESULT` 줄 두 번, 줄 앞 공백이 있는 `violation type:`·`Warning:`, 경로 0개, 클럭 없음, 전역 hold 지표만 음수, 지표 JSON에 hold 키 없음, ERROR와 FAIL이 함께 있는 경우, 실행 중에 바뀐 입력 파일 찾기가 들어 있다. 사례마다 준비 → 실행 → 기대값 비교로 풀어 썼다. 판정 함수나 STA 점검 줄 모양을 고치면 다시 돌린다(모두 맞으면 종료 코드 0).
 - 목표 클럭에서의 WNS·TNS는 적는 값이고 기준이 아니다(FPGA README 3절과 같다).
 - 허용 경고 : 없음. 4절 R15 로그와 확인용 구현의 모든 실행에서 기준 2·3이 보는 로그에 경고 줄이 없어, ORFS가 RTL과 상관없이 내는 경고를 허용 목록으로 둘 필요가 없었다. 작업자 RTL에서 ORFS 자체 경고가 나오면 정확한 글과 [판단]을 여기에 적고 실행기에 더한다. 그 밖에는 기준을 늦추지 않는다.
 - 측정 기록(기준이 아님) : 표준 셀 면적, 코어 면적, 이용률, WNS(최악 setup 여유)·TNS, 전력 합계는 ORFS 마지막 보고 단계의 `6_report.json`에서 읽는다. 클럭마다 최소 주기는 STA 점검의 `report_clock_min_period`를 `-include_port_paths` 없이와 있이 두 번 적는다. 입출력 지연(주기의 20 %)이 포트 경로에 들어가므로 둘을 나눠 본다. 상세 배선·KLayout DRC 위반 수, 클럭마다 같은 클럭 hold(레지스터 끝점 수, 위반 끝점 수, 최악 여유), ORFS 전역 hold 지표 세 값과, async_fifo는 방향별 `set_max_delay` 끝점 수(레지스터, 포트)와 최악 여유도 적는다.
