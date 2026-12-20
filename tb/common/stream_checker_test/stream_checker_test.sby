@@ -1,0 +1,53 @@
+# stream_checker 자체 시험 : 형식 검증 (tb/common/README.md 3절)
+# 작업 : send_*          : 시험용 송신 모듈 하나(stream_send_select, -G SENDER)에 보내는 쪽 검증(assert)을 bind로 붙여 증명
+#        cover_send_ok   : 규칙을 지키는 송신에서 검사기 cover C1 ~ C3가 닿는지
+#        assume_on       : 받는 쪽 검증(assume)이 자유 입력을 규칙대로 묶어 같은 규칙의 단언이 증명되는지
+#        assume_off      : 같은 시험에서 가정을 뺀 대조. 단언이 반례로 깨져야 한다
+#        cover_assume_on : 가정 아래에서도 C1 ~ C3가 닿는지 (가정이 멈춤·전송·리셋 해제를 막지 않음)
+# 기대 : PASS = send_ok, send_valid_from_ready (S3 위반은 검사기에 보이지 않음), cover_send_ok, assume_on, cover_assume_on
+#        FAIL = send_drop_valid (S2), send_change_data (S2), send_change_last (S5), send_valid_at_release (S4), assume_off
+# 시작 : 송신 모듈 레지스터는 시작값이 없어 증명기가 고른다. rst와 out_ready(assume 시험은 모든 스트림 신호)는
+#        단계마다 자유 입력이다. 한 클럭이 한 단계다 (multiclock 아님).
+# 엔진 : smtbmc yices. prove는 k-귀납, depth는 귀납 깊이이자 cover 단계 수다.
+# 실행 : tb/common/README.md 3.3절
+[tasks]
+# 작업 이름 : 묶음 표시 (prove_mode·cover_mode = 모드, send_top·assume_top = 최상위 모듈)
+send_ok send_drop_valid send_change_data send_change_last send_valid_at_release send_valid_from_ready : prove_mode send_top
+cover_send_ok : cover_mode send_top
+assume_on assume_off : prove_mode assume_top
+cover_assume_on : cover_mode assume_top
+
+[options]
+prove_mode: mode prove
+cover_mode: mode cover
+depth 20
+
+[engines]
+smtbmc yices
+
+[script]
+plugin -i slang
+send_ok: read_slang -D FORMAL -G SENDER=0 stream_checker.sv stream_send_ok.sv stream_send_drop_valid.sv stream_send_change_data.sv stream_send_change_last.sv stream_send_valid_at_release.sv stream_send_valid_from_ready.sv stream_send_select.sv stream_checker_test_bind.sv --top stream_send_select
+cover_send_ok: read_slang -D FORMAL -G SENDER=0 stream_checker.sv stream_send_ok.sv stream_send_drop_valid.sv stream_send_change_data.sv stream_send_change_last.sv stream_send_valid_at_release.sv stream_send_valid_from_ready.sv stream_send_select.sv stream_checker_test_bind.sv --top stream_send_select
+send_drop_valid: read_slang -D FORMAL -G SENDER=1 stream_checker.sv stream_send_ok.sv stream_send_drop_valid.sv stream_send_change_data.sv stream_send_change_last.sv stream_send_valid_at_release.sv stream_send_valid_from_ready.sv stream_send_select.sv stream_checker_test_bind.sv --top stream_send_select
+send_change_data: read_slang -D FORMAL -G SENDER=2 stream_checker.sv stream_send_ok.sv stream_send_drop_valid.sv stream_send_change_data.sv stream_send_change_last.sv stream_send_valid_at_release.sv stream_send_valid_from_ready.sv stream_send_select.sv stream_checker_test_bind.sv --top stream_send_select
+send_change_last: read_slang -D FORMAL -G SENDER=3 stream_checker.sv stream_send_ok.sv stream_send_drop_valid.sv stream_send_change_data.sv stream_send_change_last.sv stream_send_valid_at_release.sv stream_send_valid_from_ready.sv stream_send_select.sv stream_checker_test_bind.sv --top stream_send_select
+send_valid_at_release: read_slang -D FORMAL -G SENDER=4 stream_checker.sv stream_send_ok.sv stream_send_drop_valid.sv stream_send_change_data.sv stream_send_change_last.sv stream_send_valid_at_release.sv stream_send_valid_from_ready.sv stream_send_select.sv stream_checker_test_bind.sv --top stream_send_select
+send_valid_from_ready: read_slang -D FORMAL -G SENDER=5 stream_checker.sv stream_send_ok.sv stream_send_drop_valid.sv stream_send_change_data.sv stream_send_change_last.sv stream_send_valid_at_release.sv stream_send_valid_from_ready.sv stream_send_select.sv stream_checker_test_bind.sv --top stream_send_select
+assume_on: read_slang -D FORMAL -G USE_ASSUME=1 stream_checker.sv stream_checker_assume_test.sv --top stream_checker_assume_test
+cover_assume_on: read_slang -D FORMAL -G USE_ASSUME=1 stream_checker.sv stream_checker_assume_test.sv --top stream_checker_assume_test
+assume_off: read_slang -D FORMAL -G USE_ASSUME=0 stream_checker.sv stream_checker_assume_test.sv --top stream_checker_assume_test
+send_top: prep -top stream_send_select
+assume_top: prep -top stream_checker_assume_test
+
+[files]
+../stream_checker.sv
+stream_send_ok.sv
+stream_send_drop_valid.sv
+stream_send_change_data.sv
+stream_send_change_last.sv
+stream_send_valid_at_release.sv
+stream_send_valid_from_ready.sv
+stream_send_select.sv
+stream_checker_test_bind.sv
+stream_checker_assume_test.sv
