@@ -13,6 +13,7 @@
 //        P3 그레이 1비트 : wr_ptr_gray·rd_ptr_gray는 자기 클럭 에지마다 최대 1비트 바뀜 (리셋 에지 제외)
 //        P4 순서와 값    : 증명기가 고른 순번 chosen번째로 쓴 데이터가 chosen번째로 꺼낼 때 rd_data로 나옴
 // cover : C1 wr_full '1' 도달, C2 가득 찬 뒤 모두 꺼내 rd_empty '1', C3 chosen번째 데이터를 꺼냄 (P4가 헛돌지 않음)
+//         C4 깊이만큼 받아들임, C5 가득 찬 것을 본 뒤 다시 쓰기를 받아들임 (C1 ~ C5)
 // 형식 검증 전용. 파일 내용 전체가 `ifdef FORMAL 안에 있어 합성·시뮬레이션에서는 빠진다.
 //------------------------------------------------------------
 `ifdef FORMAL
@@ -273,6 +274,10 @@ module async_fifo_checker #(
       cover (wr_released && wr_full);
       // C2 : 가득 찬 적이 있고, 받아들인 쓰기를 모두 꺼내 rd_empty '1'
       cover (full_seen && rd_released && fifo_count == '0 && rd_empty);
+      // C4 : 깊이만큼 받아들임 (일찍 가득 차는 결함이면 닿지 않는다)
+      cover (wr_released && fifo_count == DEPTH_COUNT);
+      // C5 : 가득 찬 것을 본 뒤 다시 쓰기를 받아들임 (wr_full이 풀리지 않는 결함이면 닿지 않는다)
+      cover (full_seen && wr_accept);
    end
 
    // C3 : chosen번째 데이터를 꺼냄 (P4의 조건이 실제로 일어남)

@@ -39,7 +39,7 @@ sby -f -d ../../build/formal/async_fifo_prove async_fifo_prove.sby
 sby -f -d ../../build/formal/async_fifo_cover async_fifo_cover.sby
 ```
 
-기대 : prove는 `DONE (PASS, rc=0)`, cover는 C1 ~ C3이 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`. 확인용 구현에서 prove는 약 15분, cover는 1초 안에 끝났다(4.2절).
+기대 : prove는 `DONE (PASS, rc=0)`, cover는 C1 ~ C5가 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`. 확인용 구현에서 prove는 약 15분, cover는 1초 안에 끝났다(4.2절).
 
 ## 4. 확인 (저장소 밖)
 
@@ -85,8 +85,11 @@ sby -f -d ../../build/formal/async_fifo_cover async_fifo_cover.sby
 | 쓰기 쪽 읽기 포인터 동기화를 1단으로 | PASS (950초) | FAIL (TC7, `wr_full`이 받아들인 에지 뒤 wr_clk 상승 에지 2개째에 내려감. 2026-12-20 지연 측정을 바꾼 뒤. 그 전 TB는 PASS) |
 | 읽기 쪽(포인터와 `rd_empty`)이 `rd_rst`를 보지 않음 (2026-12-20 추가) | 돌리지 않음 (A3 : 풀린 리셋은 다시 걸리지 않는다고 가정하므로 다시 거는 리셋은 TB만 본다) | FAIL (10/13 TC9 TC9b TC10, 13/10 TC9b TC10) |
 | 쓰기 쪽(포인터와 `wr_full`)이 `wr_rst`를 보지 않음 (2026-12-20 추가) | 돌리지 않음 (같은 까닭) | FAIL (두 조합 TC9 TC9b TC10) |
+| 깊이 - 1에서 full (2026-12-20 추가) | prove는 돌리지 않음. cover C4(깊이만큼 받아들임) Unreached로 FAIL | FAIL (두 조합 TC3 TC5 TC7) |
+| 한 번 가득 차면 `wr_full`이 풀리지 않음 (2026-12-20 추가) | prove는 돌리지 않음. cover C5(가득 찬 것을 본 뒤 다시 쓰기를 받아들임) Unreached로 FAIL | FAIL (두 조합 TC6 TC7) |
 
 - 동기화 1단 결함을 뺀 여섯 결함을 형식 검증과 TB가 모두 잡았다. MV7·MV8에서 실패한 속성은 앞서 적어 둔 예상(MV7 P1, MV8 P3)과 같다.
+- C4·C5는 2026-12-20에 더했다. 위 두 결함은 넘침도 빈 읽기도 없어 P1 ~ P4가 막지 않고, C1 ~ C3에도 닿는다. 정상 확인용 구현에서는 C1 ~ C5가 모두 depth 60 안에 닿았다.
 - 동기화 단 수는 기능 결과를 바꾸지 않는다. 형식 검증과 시뮬레이션에는 준안정 상태가 없어서, 1단이면 포인터가 한 클럭 빨리 건너갈 뿐 full·empty는 여전히 맞다. 이 결함은 TB의 지연 측정과 CDC 보고서가 함께 본다. TB는 받아들인 에지 뒤 반대 도메인 상승 에지 수가 정확히 3인지 재므로(0-2 설계 문서 7절 F7) 1단이면 2로 세어 FAIL이다(`tb/README.md`).
 - 같은 두 구현에 동기화 레지스터 4개(`ASYNC_REG`)를 붙여 Vivado 2024.2 `report_cdc`(xc7z020clg400-1, out_of_context, 두 클럭 비동기 묶음)를 돌렸다. 확인용 구현은 두 방향 모두 끝점 4개가 Safe(CDC-3 Info, CDC-6 Warning)이고 Critical이 없었다. 동기화 1단 사본은 rd_clk → wr_clk 방향 끝점 8개가 Unknown(CDC-1, CDC-4 Critical)이고, `report_methodology`에 TIMING-9(Unknown CDC Logic)가 1건 더해졌다.
 - CDC-6(여러 비트를 동기화)은 그레이 포인터 버스라서 나오는 Warning이다. 그레이 코드라 한 번에 한 비트만 바뀌는 것은 P3이 증명한다 [판단].
