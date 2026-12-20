@@ -9,13 +9,14 @@
 | 번호 | 내용 | 방식 | 깊이 | cover |
 |---|---|---|---|---|
 | A1 ~ A3 | 가정 : 시작 상태에서 두 리셋 '1'. 각 리셋은 반대 도메인이 리셋 에지를 하나 받은 뒤 자기 도메인이 리셋 에지 2개를 더 받아야 풀림. 풀린 리셋은 다시 걸리지 않음 | `assume` (전역 단계마다) | — | — |
-| P1 | 넘침 없음 : 받아들인 쓰기 수 − 꺼낸 수 ≤ 2^ADDR_W | 두 도메인 카운터(폭 ADDR_W + 2)의 차, 조합 `assert` | prove, ADDR_W 2 | C1 wr_full '1' 도달 |
+| P1 | 넘침 없음 : 받아들인 쓰기 수 − 꺼낸 수 ≤ 2^ADDR_W | 두 도메인 카운터(폭 ADDR_W + 2)의 차, 조합 `assert` | prove, ADDR_W 2 | C1 wr_full '1' 도달, C4 깊이만큼 받아들임, C5 가득 찬 것을 본 뒤 다시 쓰기를 받아들임 |
 | P2 | 빈 읽기 없음 : 받아들인 쓰기 수 − 꺼낸 수 ≥ 0 | 같은 차의 부호 비트, 조합 `assert` | prove, ADDR_W 2 | C2 가득 찬 뒤 모두 꺼내 rd_empty '1' |
-| P3 | 그레이 포인터는 자기 클럭 에지마다 최대 1비트 바뀜 (리셋 에지 제외) | 도메인 클럭 블록, 앞 에지 값과의 XOR에 `$onehot0` | prove, ADDR_W 2 | — |
+| P3 | 그레이 포인터는 자기 클럭 에지마다 최대 1비트 바뀜 (리셋 에지 제외) | 도메인 클럭 블록, 앞 에지 값과의 XOR에 `$onehot0` | prove, ADDR_W 2 | C6 쓰기 쪽 그레이가 바뀜, C7 읽기 쪽 그레이가 바뀜 (2026-12-20) |
 | P4 | 순서와 값 : 고른 순번 chosen번째로 쓴 데이터가 chosen번째 꺼낼 때 rd_data로 나옴 | chosen은 리셋·initial 없이 자기 값을 유지하는 레지스터(시작값 자유) | prove, ADDR_W 2 | C3 chosen번째 데이터를 꺼냄 |
 
 - prove : `async_fifo_prove.sby`, `multiclock on`, 엔진 `abc pdr`. 2026-12-13 두 클럭 사전 확인에서 `smtbmc` prove는 참 속성의 귀납이 막혀 UNKNOWN이었고 `abc pdr`은 참 PASS·거짓 FAIL로 맞았다. pdr은 깊이 제한 없이 증명한다.
 - cover : `async_fifo_cover.sby`, 같은 설정, 엔진 `smtbmc yices`, depth 60(전역 단계 수).
+- 단언마다 cover를 대조했다(2026-12-20). P1의 전제(차가 음수가 아님)는 정상 설계에서 늘 참이라, 경계에 닿는지를 본다 : `wr_full`(C1), 깊이만큼 받아들임(C4), 가득 찬 뒤 다시 받아들인 쓰기(C5). P2는 조건 없는 단언이고, 가득 찬 뒤 모두 꺼내 차가 0으로 돌아오는 경계를 C2가 본다. P3의 전제(앞 에지가 리셋 에지가 아님)는 그레이 포인터가 멈춰 있어도 참이므로, 그 전제 아래 그레이가 실제로 바뀌는 에지를 방향마다 C6·C7로 본다. P4의 전제(chosen번째 꺼냄)는 C3과 같은 식이다.
 - chosen을 `(* anyconst *)` 속성으로 만들면 slang 앞단에서 상수가 되지 않는다(단계마다 바뀌는 자유 입력이 되어 "chosen이 바뀌지 않음" 참 속성이 FAIL). `$anyconst`는 slang이 `unknown system name`으로 거부한다. 그래서 자기 값을 유지하는 레지스터를 쓴다(2026-12-13 저장소 밖 사전 확인).
 
 ## 2. 깊이를 줄인 까닭
@@ -39,7 +40,7 @@ sby -f -d ../../build/formal/async_fifo_prove async_fifo_prove.sby
 sby -f -d ../../build/formal/async_fifo_cover async_fifo_cover.sby
 ```
 
-기대 : prove는 `DONE (PASS, rc=0)`, cover는 C1 ~ C5가 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`. 확인용 구현에서 prove는 약 15분, cover는 1초 안에 끝났다(4.2절).
+기대 : prove는 `DONE (PASS, rc=0)`, cover는 C1 ~ C7이 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`. 확인용 구현에서 prove는 약 15분, cover는 1초 안에 끝났다(4.2절).
 
 ## 4. 확인 (저장소 밖)
 
@@ -66,6 +67,8 @@ sby -f -d ../../build/formal/async_fifo_cover async_fifo_cover.sby
 | prove (DATA_W 8, ADDR_W 2) | PASS, 874초 |
 | prove (DATA_W 1, ADDR_W 2) | PASS, 105초 (아래 결함 사본 증명과 함께 돌림) |
 | cover | C1 12단계, C3 13단계, C2 19단계에서 도달, 1초 안 |
+| cover, C6·C7을 더한 뒤 (2026-12-20) | C1 ~ C7 모두 도달 : C6 8단계, C1·C4 12단계, C3 13단계, C7 15단계, C5 18단계, C2 19단계 |
+| prove, C6·C7을 더한 뒤 (2026-12-20) | PASS |
 | TB `tb_async_fifo.sv` | 클럭 10/13 ns, 13/10 ns 모두 xsim과 Verilator에서 `TEST PASS` (TC1 ~ TC8) |
 | Verilator `--lint-only -Wall -DFORMAL` (확인용 구현 + 검사 모듈 + bind) | 경고 0 |
 | 동기화기를 `sync_2ff.sv`로 나눈 같은 구현 (0-2 설계 문서 7절 F6 반영 뒤 저장소의 prove·cover 설정 그대로) | prove PASS 874초, cover C1 ~ C3 같은 단계(12·13·19)에서 도달, TB 두 클럭 비율 xsim·Verilator `TEST PASS` |
@@ -87,9 +90,12 @@ sby -f -d ../../build/formal/async_fifo_cover async_fifo_cover.sby
 | 쓰기 쪽(포인터와 `wr_full`)이 `wr_rst`를 보지 않음 (2026-12-20 추가) | 돌리지 않음 (같은 까닭) | FAIL (두 조합 TC9 TC9b TC10) |
 | 깊이 - 1에서 full (2026-12-20 추가) | prove는 돌리지 않음. cover C4(깊이만큼 받아들임) Unreached로 FAIL | FAIL (두 조합 TC3 TC5 TC7) |
 | 한 번 가득 차면 `wr_full`이 풀리지 않음 (2026-12-20 추가) | prove는 돌리지 않음. cover C5(가득 찬 것을 본 뒤 다시 쓰기를 받아들임) Unreached로 FAIL | FAIL (두 조합 TC6 TC7) |
+| 쓰기 쪽 그레이 포인터가 리셋 값에 멈춤 (2026-12-20 추가) | prove PASS. cover C2 C3 C5 C6 C7 Unreached로 FAIL | FAIL (두 조합 TC2 TC3 TC5 ~ TC10, TC9b) |
+| 읽기 쪽 그레이 포인터가 리셋 값에 멈춤 (2026-12-20 추가) | prove PASS. cover C5 C7 Unreached로 FAIL | FAIL (두 조합 TC3 TC5 ~ TC8) |
 
 - 동기화 1단 결함을 뺀 여섯 결함을 형식 검증과 TB가 모두 잡았다. MV7·MV8에서 실패한 속성은 앞서 적어 둔 예상(MV7 P1, MV8 P3)과 같다.
-- C4·C5는 2026-12-20에 더했다. 위 두 결함은 넘침도 빈 읽기도 없어 P1 ~ P4가 막지 않고, C1 ~ C3에도 닿는다. 정상 확인용 구현에서는 C1 ~ C5가 모두 depth 60 안에 닿았다.
+- C4·C5는 2026-12-20에 더했다. 위 두 결함(깊이 - 1에서 full, `wr_full` 고착)은 넘침도 빈 읽기도 없어 P1 ~ P4가 막지 않고, C1 ~ C3에도 닿는다. 정상 확인용 구현에서는 C1 ~ C5가 모두 depth 60 안에 닿았다.
+- C6·C7도 2026-12-20에 더했다. 그레이 포인터 레지스터가 멈추면 바뀌는 비트가 없어 P3이 늘 지켜지고, 넘침·빈 읽기·순서도 깨지지 않아 prove가 PASS다(마지막 두 행). 그 방향의 C6이나 C7은 닿지 않아 cover가 FAIL이다. 쓰기 쪽이 멈추면 읽기 쪽에 데이터가 넘어가지 않아 C2·C3·C5도 닿지 않고, 읽기 쪽이 멈추면 쓰기 쪽이 꺼냄을 보지 못해 C5도 닿지 않는다. 정상 확인용 구현에서는 C1 ~ C7이 모두 depth 60 안에 닿았다(4.2절). C6·C7을 더한 검사 모듈도 Verilator `--lint-only -Wall -DFORMAL` 경고 0이다.
 - 동기화 단 수는 기능 결과를 바꾸지 않는다. 형식 검증과 시뮬레이션에는 준안정 상태가 없어서, 1단이면 포인터가 한 클럭 빨리 건너갈 뿐 full·empty는 여전히 맞다. 이 결함은 TB의 지연 측정과 CDC 보고서가 함께 본다. TB는 받아들인 에지 뒤 반대 도메인 상승 에지 수가 정확히 3인지 재므로(0-2 설계 문서 7절 F7) 1단이면 2로 세어 FAIL이다(`tb/README.md`).
 - 같은 두 구현에 동기화 레지스터 4개(`ASYNC_REG`)를 붙여 Vivado 2024.2 `report_cdc`(xc7z020clg400-1, out_of_context, 두 클럭 비동기 묶음)를 돌렸다. 확인용 구현은 두 방향 모두 끝점 4개가 Safe(CDC-3 Info, CDC-6 Warning)이고 Critical이 없었다. 동기화 1단 사본은 rd_clk → wr_clk 방향 끝점 8개가 Unknown(CDC-1, CDC-4 Critical)이고, `report_methodology`에 TIMING-9(Unknown CDC Logic)가 1건 더해졌다.
 - CDC-6(여러 비트를 동기화)은 그레이 포인터 버스라서 나오는 Warning이다. 그레이 코드라 한 번에 한 비트만 바뀌는 것은 P3이 증명한다 [판단].

@@ -1,4 +1,4 @@
-# mac_pipe 형식 검증 : cover (C1 ~ C3이 실제로 도달하는지, mac_pipe_checker.sv 머리말)
+# mac_pipe 형식 검증 : cover (C1 ~ C4가 실제로 도달하는지, mac_pipe_checker.sv 머리말)
 # 작업   : m1 m2 m3 = MUL_STAGES 1, 2, 3
 # 엔진   : smtbmc yices
 # depth  : 클럭 수. 리셋 1 + 입력 두 개 + LATENCY(최대 5)에 넉넉한 값으로 둔다.

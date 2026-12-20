@@ -13,6 +13,7 @@
 //                            그 입력의 clear '0' → 앞 클럭 acc_out + 그 입력의 a × b (26비트 되돌아감, 포화 없음)
 //        P3 acc_out 유지   : acc_valid '0'이고 앞 클럭이 리셋이 아니면 앞 클럭 값 그대로
 // cover : C1 clear로 새로 시작한 결과, C2 두 클럭 연속 결과 중 누산한 결과, C3 파이프라인 안의 입력을 리셋이 지움 (TB TC9)
+//         C4 결과가 나온 다음 클럭에 결과가 없음 (P3이 유지할 결과가 있는 채로 P3의 전제가 일어남)
 // 리셋 : 리셋 직후 acc_out 값은 보지 않는다 (D6). P2는 앞 클럭 acc_out에 대한 식이라,
 //        데이터 경로를 리셋하는 설계와 리셋하지 않는 설계 모두에 맞다.
 // 형식 검증 전용. 파일 내용 전체가 `ifdef FORMAL 안에 있어 합성·시뮬레이션에서는 빠진다.
@@ -170,6 +171,10 @@ module mac_pipe_checker #(
          cover (acc_valid && !clear_line[LATENCY-1] && $past(acc_valid));
          // C3 : 파이프라인 안에 입력이 있는 클럭에 rst '1' (TB TC9의 리셋 우선)
          cover (rst && valid_line != '0);
+         // C4 : 앞 클럭에 결과가 나왔고 이번 클럭에는 결과가 없음, 앞 클럭은 리셋이 아님 (P3의 전제)
+         //      P1이 acc_valid와 valid_line[LATENCY-1]이 같다고 증명하므로, 이번 클럭은 P3이 acc_out 유지를 보는 클럭이다.
+         //      결과 뒤 acc_valid가 내려가지 않는 설계면 닿지 않는다.
+         cover (!acc_valid && $past(acc_valid) && !$past(rst));
       end
    end
 

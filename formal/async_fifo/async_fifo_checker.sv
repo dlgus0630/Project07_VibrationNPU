@@ -13,7 +13,8 @@
 //        P3 그레이 1비트 : wr_ptr_gray·rd_ptr_gray는 자기 클럭 에지마다 최대 1비트 바뀜 (리셋 에지 제외)
 //        P4 순서와 값    : 증명기가 고른 순번 chosen번째로 쓴 데이터가 chosen번째로 꺼낼 때 rd_data로 나옴
 // cover : C1 wr_full '1' 도달, C2 가득 찬 뒤 모두 꺼내 rd_empty '1', C3 chosen번째 데이터를 꺼냄 (P4가 헛돌지 않음)
-//         C4 깊이만큼 받아들임, C5 가득 찬 것을 본 뒤 다시 쓰기를 받아들임 (C1 ~ C5)
+//         C4 깊이만큼 받아들임, C5 가득 찬 것을 본 뒤 다시 쓰기를 받아들임
+//         C6 쓰기 쪽 그레이 포인터가 바뀜, C7 읽기 쪽 그레이 포인터가 바뀜 (P3의 전제에서 실제로 비트가 바뀜) (C1 ~ C7)
 // 형식 검증 전용. 파일 내용 전체가 `ifdef FORMAL 안에 있어 합성·시뮬레이션에서는 빠진다.
 //------------------------------------------------------------
 `ifdef FORMAL
@@ -283,6 +284,21 @@ module async_fifo_checker #(
    // C3 : chosen번째 데이터를 꺼냄 (P4의 조건이 실제로 일어남)
    always_ff @(posedge rd_clk) begin : c3_chosen_read_proc
       cover (rd_accept && rd_accepted == chosen && chosen_written);
+   end
+
+   // C6 : 쓰기 쪽 그레이 포인터가 리셋 에지가 아닌 앞 에지에서 바뀜 (P3 쓰기 쪽의 전제 아래 바뀐 비트가 있음)
+   //      쓰기 쪽 그레이가 멈춘 설계는 P3을 늘 지키지만 이 cover에 닿지 않는다.
+   always_ff @(posedge wr_clk) begin : c6_wr_gray_change_proc
+      if (wr_past_valid && !$past(wr_rst)) begin
+         cover (wr_gray_diff != '0);
+      end
+   end
+
+   // C7 : 읽기 쪽 그레이 포인터가 리셋 에지가 아닌 앞 에지에서 바뀜 (P3 읽기 쪽의 전제 아래 바뀐 비트가 있음)
+   always_ff @(posedge rd_clk) begin : c7_rd_gray_change_proc
+      if (rd_past_valid && !$past(rd_rst)) begin
+         cover (rd_gray_diff != '0);
+      end
    end
 
 endmodule : async_fifo_checker

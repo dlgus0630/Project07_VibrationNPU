@@ -11,13 +11,14 @@ LATENCY = MUL_STAGES + 2. 클럭 c에 들어온 입력의 결과는 클럭 c + L
 | 번호 | 내용 | 방식 | cover |
 |---|---|---|---|
 | A1 | 가정 : 시작 상태에서 rst '1'. 그 뒤 rst와 모든 입력은 클럭마다 자유 | `assume` | — |
-| P1 | acc_valid 시점 : 클럭 c − LATENCY의 in_valid가 '1'이고 그 뒤 LATENCY 클럭 안에 rst '1'이 없었을 때만 '1' | 검사 모듈 안의 기대 줄(`valid_line`, rst에서 0) | C3 파이프라인 안의 입력이 있을 때 rst '1' |
+| P1 | acc_valid 시점 : 클럭 c − LATENCY의 in_valid가 '1'이고 그 뒤 LATENCY 클럭 안에 rst '1'이 없었을 때만 '1' | 검사 모듈 안의 기대 줄(`valid_line`, rst에서 0) | C1·C2 결과 '1', C4 결과 뒤 '0', C3 파이프라인 안의 입력이 있을 때 rst '1' |
 | P2 | acc_out 값 : 결과가 나오는 클럭에서 clear면 그 입력의 a × b, 아니면 앞 클럭 acc_out + a × b (26비트로 부호 확장, 되돌아감) | 입력 기록 줄(`clear_line`, `a_line`, `b_line`)과 앞 클럭 값 `acc_last` | C1 clear로 새로 시작, C2 연속 결과 중 누산 |
-| P3 | acc_out 유지 : 결과가 없는 클럭에는 앞 클럭 값 그대로 (리셋 바로 뒤 클럭 제외) | `acc_last`, `$past(rst)` | — |
+| P3 | acc_out 유지 : 결과가 없는 클럭에는 앞 클럭 값 그대로 (리셋 바로 뒤 클럭 제외) | `acc_last`, `$past(rst)` | C4 결과가 나온 다음 클럭에 결과 없음 (2026-12-20) |
 
 - 리셋 직후 acc_out 값은 보지 않는다(D6). P2는 앞 클럭 acc_out에 대한 식이라, 데이터 경로를 리셋하는 설계와 하지 않는 설계 모두에 맞는다. 리셋 뒤 첫 입력이 clear와 함께 온다는 가정도 필요 없다.
 - 증명기는 모든 a·b 값과 모든 입력 순서를 본다. TB가 고른 값에 따라 놓칠 수 있는 결함(예 : 이웃 입력 비트가 뒤바뀐 연결)도 P2가 잡는다.
 - rst를 아무 클럭에나 걸 수 있으므로, 리셋 우선(TB TC9)이 파이프라인의 모든 단에서 함께 증명된다.
+- 단언마다 cover를 대조했다(2026-12-20). P1은 조건 없이 클럭마다 보는 단언이라, 기대 줄이 '1'인 경우(C1·C2), 결과 뒤 '0'으로 돌아가는 경우(C4), 리셋이 파이프라인 안의 입력을 지우는 경우(C3)가 실제로 일어나는지를 본다. P2의 두 갈래는 C1(clear)과 C2(누산)가 덮는다. P3의 전제(결과 없는 클럭, 앞 클럭이 리셋이 아님)는 C4가 결과가 나온 바로 다음 클럭으로 좁혀 본다. 유지할 결과가 있어야 P3이 뜻이 있기 때문이다. cover는 `acc_valid`로 쓰는데, P1이 `acc_valid`와 기대 줄이 같다고 증명하므로 단언의 전제와 같다.
 
 ## 2. 설정
 
@@ -41,7 +42,7 @@ sby -f --prefix ../../build/formal/mac_pipe_prove mac_pipe_prove.sby
 sby -f --prefix ../../build/formal/mac_pipe_cover mac_pipe_cover.sby
 ```
 
-작업 하나만 돌릴 때는 끝에 `m2`처럼 작업 이름을 붙인다. 기대 : prove는 세 작업 모두 `DONE (PASS, rc=0)`, cover는 C1 ~ C3이 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`.
+작업 하나만 돌릴 때는 끝에 `m2`처럼 작업 이름을 붙인다. 기대 : prove는 세 작업 모두 `DONE (PASS, rc=0)`, cover는 C1 ~ C4가 모두 `Reached cover statement`이고 `DONE (PASS, rc=0)`.
 
 ## 4. 확인 (2026-12-14, 저장소 밖)
 
@@ -65,6 +66,16 @@ sby -f --prefix ../../build/formal/mac_pipe_cover mac_pipe_cover.sby
 
 - 여섯 결함을 형식 검증과 TB가 모두 잡았다. 비트가 뒤바뀐 결함은 TB에서 TC10만 잡는다(TC10을 더하기 전에는 TB를 통과했을 결함이다).
 - Verilator `--lint-only -Wall -DFORMAL`에서 검사 모듈과 bind 파일의 경고는 0이다.
+
+2026-12-20 C4를 더한 뒤 같은 확인용 구현과 결함 사본 하나로 다시 돌렸다. 걸린 시간은 적지 않는다.
+
+| 대상 | cover | prove | TB `tb_mac_pipe.sv` (xsim) |
+|---|---|---|---|
+| 확인용 구현 | m1·m2·m3 모두 C1 ~ C4 Reached (C4는 6·7·8단계) | m1·m2·m3 PASS (기본 단계와 귀납) | — |
+| 결과가 한 번 나오면 `acc_valid`가 리셋 전까지 '1'로 남음 | m1·m2·m3 모두 C4만 Unreached로 FAIL | m1·m2·m3 모두 P1 FAIL (6·7·8단계) | MUL_STAGES 1·2·3 FAIL (TC2 TC4 TC6 TC7 TC8 TC11 TC12) |
+
+- C4를 더한 검사 모듈도 Verilator `--lint-only -Wall -DFORMAL` 경고 0이다.
+- P1이 증명되는 설계에서는 C4가 입력만으로 닿는다. 그래서 C4만 잡는 설계 결함은 없고, C4는 가정과 검사 모듈이 P3의 전제를 막지 않는지(P3이 헛돌지 않는지)를 보인다 [판단].
 
 ## 5. 남은 일
 
