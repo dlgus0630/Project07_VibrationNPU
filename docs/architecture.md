@@ -89,7 +89,91 @@ CDC 경계는 1단계부터 넣는다. 두 클럭이 같은 소스여도 구조�
 
 ## 3. 예외 동작
 
-[미정] 예외 동작 표와 최소 상태 레지스터를 이 절에 둔다.
+### 3.1 최소 상태 레지스터 (초안)
+
+레지스터 맵이 아직 없어 예외 표가 쓰는 레지스터만 이름과 비트로 적는다. 주소와 카운터 폭은 레지스터 맵을 정할 때 함께 정한다. 모두 clk_sys 쪽 AXI-Lite 레지스터이고, clk_c 쪽 값은 1.3절의 부품으로 넘어온다.
+
+CTRL (읽기·쓰기) :
+
+| 비트 | 이름 | 뜻 |
+|---|---|---|
+| 0 | RUN | 1 = 링 버퍼 트리거마다 추론한다. 0 → 1에서 디스크립터 표 전체를 검사하고, 통과해야 STATUS.RUNNING이 1이 된다. 실패하면 RUN은 0으로 돌아가고 CFG_RANGE가 선다 |
+| 1 | START | 1을 쓰면 지금 창으로 추론을 한 번 한다(RUN 0일 때, 시험과 디버그용). 같은 검사를 거친다. 읽으면 0 |
+| 2 | ABORT | 1을 쓰면 진행 중 추론을 중단하고 RUN을 0으로 내린다. 읽으면 0 |
+| 3 | SOFT_RESET | 1을 쓰면 clk_c 쪽 제어 상태를 리셋한다(EX8). 읽으면 0 |
+| 4 | SENSOR_EN | 센서 스트림 엔진을 켠다 |
+| 5 | CAPTURE_EN | 수집 FIFO에 원값을 넣는다 |
+| 6 | CNT_CLR | 1을 쓰면 오류 카운터를 0으로 지운다. 읽으면 0 |
+
+STATUS (읽기 전용) :
+
+| 비트 | 이름 | 뜻 |
+|---|---|---|
+| 0 | BUSY | 추론 중(clk_c 상태를 동기화한 값) |
+| 1 | RUNNING | RUN 요청이 검사를 통과해 자동 실행 중 |
+| 2 | LOCKED | 모델 메모리와 clk_c 쪽 설정 쓰기가 잠김 : RUN 요청, START를 보내고 완료를 받기 전, BUSY 가운데 하나. 스트림 엔진 설정은 SENSOR_EN = 1일 때 잠긴다 |
+| 3 | ERR | ERR_STATUS가 0이 아님 |
+| 4 | SENSOR_OK | 최근 T_dr 안에 data-ready가 있었음 |
+| 5 | HB_OK | heartbeat가 유효함(안전 감시기 상태) |
+
+IRQ_STATUS (1을 쓰면 지움)와 IRQ_EN (읽기·쓰기) : 비트 0 DONE(새 결과), 비트 1 ERR(ERR_STATUS에 새 비트). 인터럽트 선은 (IRQ_STATUS AND IRQ_EN)의 OR다(CA5).
+
+ERR_STATUS (한 번 서면 남음, 1을 쓰면 지움) :
+
+| 비트 | 이름 | 예외 |
+|---|---|---|
+| 0 | CFG_RANGE | EX1 ~ EX3 |
+| 1 | WR_LOCKED | EX4 |
+| 2 | START_REJ | EX5 |
+| 3 | BUS_ADDR | EX6 |
+| 4 | ABORTED | EX7, EX8 (정보) |
+| 5 | DEADLINE | EX11 |
+| 6 | WIN_OVERWRITE | EX11 |
+| 7 | OVERRUN | EX12 |
+| 8 | STREAM_DROP | EX12 |
+| 9 | RATE | EX13 |
+| 10 | SENSOR_TIMEOUT | EX10 |
+| 11 | CAPTURE_OVF | EX14 |
+| 12 | HB_LOST | EX14 (안전 감시기) |
+| 13 | STALE | EX10, EX11 (안전 감시기, CA12) |
+
+ERR_INFO (읽기 전용) : 처음 난 CFG_RANGE의 층 번호와 원인. 원인 0 = 크기 0, 1 = 최댓값 초과, 2 = 지원하지 않는 층 종류, 3 = 버퍼 범위를 넘음, 4 = 마지막 층 표시 없음. 층 번호 폭은 REQ-05 층 수 최댓값에서 나온다, [미정] 1-1. ERR_STATUS.CFG_RANGE를 지우면 함께 지워진다.
+
+카운터 (읽기 전용) : DEADLINE_CNT, OVERRUN_CNT, DROP_CNT, CAPTURE_DROP_CNT, CLIP_CNT(입력 양자화 포화, REQ-13), DR_RATE·RD_RATE(1초 창의 data-ready 수·읽기 완료 수, REQ-14), 그리고 1.2절의 성능 카운터(REQ-12). 결과 레지스터 RESULT에는 1.2절의 결과 필드를 둔다.
+
+### 3.2 예외 동작 표
+
+동작은 세 가지다 : 무시(상태 비트 없음), 거부하고 오류 비트(요청을 받아들이지 않음), 중단(진행 중 추론을 끝내지 않음). 오류 비트만 세우고 하던 일을 계속하는 경우는 "오류 비트, 계속"으로 적는다.
+
+시험 번호는 계획 번호다. 해당 RTL을 쓴 뒤 TB에 넣는다. EX10·EX12·EX13은 스트림 엔진 TB, EX14의 차단 정책은 감시기 TB에서도 본다.
+
+| 번호 | 상황 | 동작 | 상태 비트 | 복구 (소프트웨어) | 시험 번호 |
+|---|---|---|---|---|---|
+| EX1 | 범위 밖 설정 : 층 크기 0 (채널, 길이, 커널, 층 수 가운데 0) | 거부하고 오류 비트. RUN·START를 받아들이지 않고 추론을 시작하지 않는다 | ERR_STATUS.CFG_RANGE, ERR_INFO(층 번호, 원인 0) | 컴파일러 출력과 적재 내용을 확인하고 디스크립터를 다시 쓴 뒤 CFG_RANGE를 지우고 RUN | TC-E1 (코어 RTL 뒤 작성) |
+| EX2 | 범위 밖 설정 : 최댓값 초과 (REQ-05 최댓값, in_ch × k > K_max, 시작 주소 + 길이가 버퍼 깊이를 넘음, 마지막 층 표시 없음) | 거부하고 오류 비트. EX1과 같다 | ERR_STATUS.CFG_RANGE, ERR_INFO(원인 1, 3, 4) | EX1과 같다 | TC-E2 (코어 RTL 뒤 작성) |
+| EX3 | 범위 밖 설정 : 지원하지 않는 층 종류 (CONV1D, FC, GAP 밖의 값) | 거부하고 오류 비트. EX1과 같다 | ERR_STATUS.CFG_RANGE, ERR_INFO(원인 2) | EX1과 같다 | TC-E3 (코어 RTL 뒤 작성) |
+| EX4 | 실행 중 설정이나 가중치 쓰기 (STATUS.LOCKED = 1일 때 디스크립터, 가중치, 재양자화 표, clk_c 쪽 설정 쓰기. SENSOR_EN = 1일 때 스트림 엔진 설정 쓰기) | 거부하고 오류 비트. 쓰기를 버리고 AXI 응답은 SLVERR. 이번 추론은 바뀌지 않는다 | ERR_STATUS.WR_LOCKED | ABORT 또는 RUN 0 → STATUS.BUSY 0 확인 → 다시 쓴다. CTRL, IRQ, 지우기 비트는 잠기지 않는다 | TC-E4 (코어 RTL 뒤 작성) |
+| EX5 | 실행 중 START (BUSY 또는 RUNNING일 때 START) | 거부하고 오류 비트. 진행 중 추론은 그대로 간다 | ERR_STATUS.START_REJ | BUSY 0을 기다리거나 RUN을 쓴다 | TC-E5 (코어 RTL 뒤 작성) |
+| EX6 | 데이터 이동 버스 오류 : 맵 밖 주소 접근 | 거부하고 오류 비트. 다른 레지스터로 접히지 않는다. 쓰기는 버리고, 읽기는 0을 주고, 응답은 SLVERR | ERR_STATUS.BUS_ADDR | PS의 데이터 abort 처리기가 주소를 기록한다. DECERR는 PL 주소 창 밖 접근에 인터커넥트가 내므로 PL은 보지 못하고 상태 비트도 없다 [미확인 : PS의 예외 동작]. CA4가 DMA로 바뀌면 DMA가 받는 SLVERR·DECERR 행을 더한다 | TC-E6 (코어 RTL 뒤 작성) |
+| EX7 | 실행 중 ABORT | 중단. 진행 중 추론의 결과를 내지 않고(마지막 결과 유지) RUN을 0으로 내린다 | ERR_STATUS.ABORTED, STATUS.BUSY 0 | STATUS.BUSY 0 확인 → 필요하면 적재 → RUN. 다시 시작하지 않으면 감시기가 T_fresh 뒤 차단한다(CA12) | TC-E7 (코어 RTL 뒤 작성) |
+| EX8 | 실행 중 소프트 리셋 | 중단. clk_c 쪽 제어 상태(층 제어기, 링 버퍼 포인터, 결과 핸드셰이크)를 동기 리셋한다. 메모리 내용(가중치, 디스크립터, 재양자화 표)과 clk_sys 쪽 ERR_STATUS·카운터는 그대로다 | ERR_STATUS.ABORTED, STATUS.BUSY 0 | RUN을 다시 쓴다. 링이 비었으므로 창이 다시 찰 때까지(N_s ÷ fs) 결과가 없다. 그 시간이 T_fresh보다 길면 차단되므로 운전 중에는 쓰지 않는다 | TC-E8 (코어 RTL 뒤 작성) |
+| EX9 | 누산 넘침 | 무시(되돌아감, CA9). 범위 안 모델에서는 생기지 않는다 | 없음 | EX2의 K_max 검사와 컴파일러 거부가 막는다 | TC-E9 (코어 RTL 뒤 작성) : in_ch × k = K_max, 모든 값이 −128인 경계 모델의 결과가 기준 모델과 비트 일치. K_max + 1은 EX2로 거부 |
+| EX10 | 입력 고갈 : data-ready가 T_dr 동안 오지 않음 | 오류 비트, 계속. 스트림 엔진은 계속 기다리고, 트리거가 없으므로 추론도 없다. 감시기는 T_fresh 뒤 차단한다(CA12). 가속기 안에는 시간 초과를 두지 않는다 | ERR_STATUS.SENSOR_TIMEOUT, STATUS.SENSOR_OK 0, 차단되면 ERR_STATUS.STALE | PS가 센서 설정을 다시 적용하고 `WHO_AM_I`를 읽는다. 차단 뒤 재무장은 운전자가 한다 | TC-E10 (스트림 엔진 RTL 뒤 작성) |
+| EX11 | 출력 막힘이나 늦은 추론 : 트리거가 왔을 때 가속기가 아직 바쁨(T_c > H). 추론이 (링 깊이 − N_s) ÷ fs보다 길어 쓰기 포인터가 래치한 창 시작을 지남 | 앞 경우 : 거부하고 오류 비트. 그 트리거를 버리고 진행 중 추론은 계속한다. 뒤 경우 : 오류 비트, 계속. 그 결과에 무효 표시를 붙여 감시기가 판정으로 쓰지 않는다. 결과는 PS가 읽지 않아도 덮이므로 PS 때문에 막히지 않는다. 시간 초과는 두지 않는다 | ERR_STATUS.DEADLINE, DEADLINE_CNT, ERR_STATUS.WIN_OVERWRITE. 이어지면 ERR_STATUS.STALE | 성능 카운터로 T_c를 보고 H나 모델을 바꾼다. 링 여유는 1-1에서 다시 계산한다 | TC-E11 (코어 RTL 뒤 작성) |
+| EX12 | 센서 샘플 누락 : 읽는 중 data-ready가 다시 옴(오버런), async_fifo가 가득 차 샘플을 넣지 못함 | 오류 비트, 계속. 센서는 기다리지 않으므로 그 샘플을 버린다. 다음 샘플에 "앞 샘플 누락" 표시를 싣고, 그 샘플이 든 창의 결과에 누락 표시를 붙인다. 판정은 그대로 쓴다 [판단] | ERR_STATUS.OVERRUN·STREAM_DROP, OVERRUN_CNT, DROP_CNT | SCLK 분주를 올리거나([요구사항 4.4절](requirements.md#44-spi)) clk_c 쪽이 리셋에 머물러 있지 않은지 본다. 수집 기록의 샘플 번호 빈칸으로 REQ-14 기록을 검산한다 | TC-E12 (스트림 엔진 RTL 뒤 작성) |
+| EX13 | 샘플률 이탈 : 1초 창의 data-ready 수가 설정 fs와 1 %보다 크게 다름(REQ-14) | 오류 비트, 계속. N_s와 홉이 샘플 수로 정해져 있어 추론은 그대로 돌고 시간 축만 바뀐다 | ERR_STATUS.RATE, DR_RATE, RD_RATE | 잰 샘플률을 메타데이터에 적는다(REQ-14). 설정을 다시 적용하거나 1 kHz 대비책(REQ-01)으로 바꾼다 | TC-E13 (스트림 엔진 RTL 뒤 작성) |
+| EX14 | PS 멈춤 : heartbeat가 끊기고 수집 FIFO를 아무도 읽지 않음 | 오류 비트, 계속. 판정과 차단은 계속된다(REQ-10). 감시기는 CA11 정책을 따른다(추천안 : derate 운전). 수집 FIFO는 가득 차면 새 샘플을 버리고 추론 경로에는 영향이 없다 | ERR_STATUS.HB_LOST·CAPTURE_OVF, STATUS.HB_OK 0, CAPTURE_DROP_CNT | PS가 다시 살아나면 ERR_STATUS를 읽어 기록하고 지운 뒤 heartbeat를 다시 시작한다. 재무장은 heartbeat가 유효할 때만 한다 | TC-E14 (코어 RTL 뒤 작성. 시스템 시험은 REQ-10 확인 방법대로 4단계와 방문 당일) |
+
+### 3.3 v1에서 이어받는 예외
+
+v1이 정하고 시험한 예외([v1 README 14-1절](https://github.com/dlgus0630/Project07_VibrationNPU/blob/v1.0/README.md#14-1-self-checking-rtl-simulation), 모터·안전은 같은 README 9절)를 v2 표에 이렇게 잇는다.
+
+| v1 예외 | v1 시험 | v2 |
+|---|---|---|
+| BUSY 중 START 거부 | AXI TB | 이어받는다(EX5). RUNNING 중 START도 거부한다 |
+| 처리 중 리셋이면 중단(reset abort), busy 유지 | 코어 TB | 이어받는다. ABORT(EX7)와 소프트 리셋(EX8)으로 나눈다 |
+| 구동 중 heartbeat 500 ms 단절이면 watchdog이 PWM을 LOW로 래치 | Safety TB, 모터 동등성 TB | 감지는 이어받는다(EX14의 HB_LOST). 차단할지는 CA11을 따른다. 추천안이 승인되면 차단 대신 derate 운전을 하고 보호는 계속한다 |
+| BRAM 소유권 : PS가 입력을 다 쓴 뒤 START, PL이 결과를 다 쓴 뒤 PS가 읽음 | 코어 TB | 소프트웨어 약속 대신 하드웨어 잠금(EX4)으로 바꾼다. v2에서는 PS가 입력을 쓰지 않는다(REQ-10) |
 
 ## 4. 이식성 규칙
 
