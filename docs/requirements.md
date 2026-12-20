@@ -212,20 +212,20 @@ PE 수 = ⌈ 필요 MAC/s ÷ (f_clk × η) ⌉     (η : 사용률. 성능 모�
 
 | 요구 | 설계 절 | 확인 | 결과 증거 |
 |---|---|---|---|
-| REQ-01 | [미정] 1단계 | 방문 당일 수집, 샘플률 모니터 | — |
+| REQ-01 | [구조 1.2절](architecture.md#12-블록-사양) 센서 스트림 엔진 | 방문 당일 수집, 샘플률 모니터 | — |
 | REQ-02 | [미정] 1단계 | run 단위 교차 검증(기준선 B0 ~ B3과 같은 분할) | — |
-| REQ-03 | [미정] 1단계 | 리플 주입 시작 → 차단 측정 | — |
-| REQ-04 | [미정] 1단계 | 성능 카운터, 성능 모델 예측과 비교 | — |
-| REQ-05 | [미정] 1단계 | 컴파일러 범위 검사 시험 | — |
-| REQ-06 | [미정] 3단계 | 모델 교체 시험 | — |
-| REQ-07 | [미정] 1단계 | Vivado·ORFS 타이밍 | — |
-| REQ-08 | [미정] 1단계 | Vivado 사용률 | — |
+| REQ-03 | [구조 1.2절](architecture.md#12-블록-사양) 입력 링 버퍼, [2절 CA12](architecture.md#2-결정-표), [3.2절 EX11](architecture.md#32-예외-동작-표) | 리플 주입 시작 → 차단 측정 | — |
+| REQ-04 | [구조 2절 CA1·CA2](architecture.md#2-결정-표) | 성능 카운터, 성능 모델 예측과 비교 | — |
+| REQ-05 | [구조 1.2절](architecture.md#12-블록-사양) 층 제어기, [2절 CA9](architecture.md#2-결정-표), [3.2절 EX1 ~ EX3](architecture.md#32-예외-동작-표) | 컴파일러 범위 검사 시험 | — |
+| REQ-06 | [구조 2절 CA3·CA4·CA6](architecture.md#2-결정-표). 교체 절차 [미정] 3단계 | 모델 교체 시험 | — |
+| REQ-07 | [구조 1.3절](architecture.md#13-클럭-도메인과-cdc), [2절 CA2·CA7](architecture.md#2-결정-표) | Vivado·ORFS 타이밍 | — |
+| REQ-08 | [구조 2절 CA2·CA3](architecture.md#2-결정-표) | Vivado 사용률 | — |
 | REQ-09 | [미정] 3단계 | 보드 비교 측정 | — |
-| REQ-10 | [미정] 1단계 | PS 정지 시나리오 시험, 방문 당일 PS 정지 | — |
-| REQ-11 | [SV 사용 범위](sv_subset.md) | 린트, `flow/flow02`, `flow/asic` | [0-1 실행 증거](evidence/sv_matrix_2026-12-13/README.md) (도구 확인 단계) |
-| REQ-12 | [미정] 1단계 | 카운터 레지스터 시험 | — |
-| REQ-13 | [미정] 1단계 | 방문 당일 데이터 통계 | — |
-| REQ-14 | [미정] 3단계 | 시험 수집 메타데이터 | — |
+| REQ-10 | [구조 1.1절](architecture.md#11-블록과-데이터-경로), [2절 CA6·CA11·CA12](architecture.md#2-결정-표), [3.2절 EX14](architecture.md#32-예외-동작-표) | PS 정지 시나리오 시험, 방문 당일 PS 정지 | — |
+| REQ-11 | [SV 사용 범위](sv_subset.md), [구조 4절](architecture.md#4-이식성-규칙) | 린트, `flow/flow02`, `flow/asic` | [0-1 실행 증거](evidence/sv_matrix_2026-12-13/README.md) (도구 확인 단계) |
+| REQ-12 | [구조 1.2절](architecture.md#12-블록-사양) 결과·카운터, [3.1절](architecture.md#31-최소-상태-레지스터-초안) | 카운터 레지스터 시험 | — |
+| REQ-13 | [구조 1.2절](architecture.md#12-블록-사양) 입력 양자화 | 방문 당일 데이터 통계 | — |
+| REQ-14 | [구조 1.2절](architecture.md#12-블록-사양) 샘플률 모니터, [3.2절 EX12·EX13](architecture.md#32-예외-동작-표). 메타데이터 기록 [미정] 3단계 | 시험 수집 메타데이터 | — |
 
 요구 번호에 매이지 않은 검증 :
 
