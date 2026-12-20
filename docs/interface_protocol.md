@@ -111,6 +111,5 @@ bind async_fifo stream_checker #(
 
 ## 6. 남은 점
 
-- 1단계 구조 결정 표에서 멈춤 방식과 버스 선택이 정해지면, valid-ready를 쓰는 경계마다 이 규약을 적용할지 이 문서에 적는다.
 - S3 구조 검사를 v2 실행기의 린트 단계에 넣을지는 실행기의 린트 단계를 정할 때 함께 정한다(`docs/sv_subset.md` 4절).
 - TB가 검사기의 FAIL 수를 자기 판정에 넣는 방법(`tb/common/README.md` 2.3절)을 기존 TB에 적용할지는 정하지 않았다. 지금 `tb_async_fifo.sv`는 검사기 FAIL 수를 읽지 않는다.
