@@ -50,6 +50,7 @@ vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs async_fifo
 | async_fifo | 콘솔 `RESULT gray_cells` | `set_bus_skew -from`이 잡는 `wr_ptr_gray_reg*`·`rd_ptr_gray_reg*` 셀 수가 방향마다 ADDR_W + 1 (ADDR_W 3이면 `wr 4 rd 4`) |
 
 - async_fifo 합성에는 `-keep_equivalent_registers`를 붙인다(`run_fpga.tcl`). 그레이 포인터 맨 위 비트는 이진 포인터 맨 위 비트와 같은 값이라 Vivado가 두 레지스터를 하나로 합칠 수 있다(확인용 구현에서 두 방향 모두 합쳤다, 5절). 그러면 그 비트는 CDC-3 행으로 빠지고 `set_bus_skew`가 ADDR_W비트만 묶는데, CDC 요약·규칙·버스 스큐 Slack·TIMING-9/10·ASYNC_REG 기준은 모두 통과한다. 재사용 RTL에 FPGA 전용 속성을 넣지 않고 이 흐름의 합성 설정으로 막는다(0-2 설계 문서 7절 M5와 같은 원칙). 그레이 셀 수, 버스 스큐 끝점 수, CDC-6 비트 기준(2026-12-20 추가)이 이 경우를 잡는다.
+- 이 옵션은 그레이 포인터 레지스터에만 걸리지 않고 async_fifo 합성 전체에 걸린다. 붙이면 Vivado가 같은 값을 갖는 레지스터를 합치지 않고 모두 남기므로, 이 흐름이 내는 async_fifo의 플립플롭 수(`synth_utilization.rpt`, `route_utilization.rpt`, 실행기의 측정 기록)는 옵션 없는 기본 합성과 다를 수 있다. 플립플롭 수를 다른 결과와 비교할 때는 이 옵션을 붙인 합성의 값임을 함께 적는다. 옵션을 빼지 않는 까닭은 위와 같다 : 빼면 그레이 맨 위 비트가 이진 맨 위 비트와 합쳐져 방향마다 그레이 셀이 ADDR_W개로 줄고, 그레이 셀 수 기준(`RESULT gray_cells`, 방향마다 ADDR_W + 1)에 맞지 않는다(5절). mac_pipe 합성에는 붙이지 않는다.
 
 - 확인용 구현에서 나온 경고 중 아래는 이 흐름에서 예상되는 것으로 본다 [판단]. 작업자 RTL에서 다른 경고가 나오면 따로 적는다.
   - `route_methodology.rpt` TIMING-18(입출력 지연 없음) : mac_pipe는 out of context라 입출력 포트에 지연을 주지 않았다. async_fifo는 `rd_data` 8비트의 `wr_clk` 기준 출력 지연 없음만 남는다. `rd_data` 출력 지연은 받는 쪽 클럭 `rd_clk` 기준으로만 주었고, 메모리 셀(`wr_clk`) → `rd_data` 경로는 `wr_clk` → `rd_clk` `set_max_delay -datapath_only`와 `rd_clk` 출력 지연으로 검사된다(5절).
