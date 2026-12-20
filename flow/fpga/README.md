@@ -14,7 +14,7 @@
 - 부품은 0-1 매트릭스와 같은 xc7z020clg400-1이다.
 - 10 ns는 clk_sys 100 MHz와 같게 둔 값이다. `rd_clk` 8 ns는 더 빠른 연산 클럭을 흉내 낸 0-2 시험용 값이고, 두 클럭의 주기가 서로 나누어떨어지지 않게 했다 [판단].
 - 두 클럭 사이 제약은 Vivado 2024.2 설치 폴더의 XPM_CDC_GRAY 제약(`data/ip/xpm/xpm_cdc/tcl/xpm_cdc_gray.tcl`)과 같은 방식이다. 그 파일은 그레이 레지스터 → 첫 동기화 단에 보내는 클럭 주기로 `set_max_delay -datapath_only`를, 두 주기 중 작은 값으로 `set_bus_skew`를 걸고 CDC-6을 면제한다. XPM 메모리 제약(`xpm_memory_xdc.tcl`)도 분산 RAM을 지나 읽기 레지스터로 가는 경로에 쓰기 클럭 주기로 `-datapath_only`를 건다.
-- 여기서는 `set_max_delay`를 클럭에서 클럭으로 건다. 그래서 메모리 → `rd_data`처럼 작업자가 정할 이름에 기대지 않는다. `set_bus_skew`의 `-from`은 4.2절에서 고정한 `wr_ptr_gray`·`rd_ptr_gray`이고, `-to`는 받는 클럭의 레지스터 전체(`all_registers -clock`)다. `-to`에 클럭을 주면 Constraints 18-611 Critical Warning과 함께 제약이 버려진다(5절).
+- 여기서는 `set_max_delay`를 클럭에서 클럭으로 건다. 그래서 작업자가 정할 레지스터 이름에 기대지 않는다. 클럭에서 클럭으로 건 제약은 레지스터 사이 경로에 닿는다. out of context에서 출력 지연이 없는 `rd_data`로 끝나는 경로(메모리 → `rd_data`)는 검사되지 않는다. `set_bus_skew`의 `-from`은 4.2절에서 고정한 `wr_ptr_gray`·`rd_ptr_gray`이고, `-to`는 받는 클럭의 레지스터 전체(`all_registers -clock`)다. `-to`에 클럭을 주면 Constraints 18-611 Critical Warning과 함께 제약이 버려진다(5절).
 
 ## 2. 실행
 
