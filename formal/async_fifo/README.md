@@ -82,10 +82,10 @@ sby -f -d ../../build/formal/async_fifo_cover async_fifo_cover.sby
 | empty를 지금 포인터로 판정 (한 클럭 늦게 걸림) | P2 FAIL (16단계) | FAIL (TC2 TC5 TC6 TC7 TC8) |
 | rd_data를 레지스터로 냄 (show-ahead가 아님) | P4 FAIL (20단계) | FAIL (TC5 TC7 TC8) |
 | wr_full이어도 쓰기를 받음 | P1 FAIL (16단계) | FAIL (TC4 TC5) |
-| 쓰기 쪽 읽기 포인터 동기화를 1단으로 | PASS (950초) | PASS |
+| 쓰기 쪽 읽기 포인터 동기화를 1단으로 | PASS (950초) | FAIL (TC7, `wr_full`이 받아들인 에지 뒤 wr_clk 상승 에지 2개째에 내려감. 2026-12-20 지연 측정을 바꾼 뒤. 그 전 TB는 PASS) |
 
 - 동기화 1단 결함을 뺀 여섯 결함을 형식 검증과 TB가 모두 잡았다. MV7·MV8에서 실패한 속성은 앞서 적어 둔 예상(MV7 P1, MV8 P3)과 같다.
-- 동기화 단 수는 기능 결과를 바꾸지 않는다. 형식 검증과 시뮬레이션에는 준안정 상태가 없어서, 1단이면 포인터가 한 클럭 빨리 건너갈 뿐 full·empty는 여전히 맞다. 이 결함은 FPGA 흐름의 CDC 보고서로 본다.
+- 동기화 단 수는 기능 결과를 바꾸지 않는다. 형식 검증과 시뮬레이션에는 준안정 상태가 없어서, 1단이면 포인터가 한 클럭 빨리 건너갈 뿐 full·empty는 여전히 맞다. 이 결함은 TB의 지연 측정과 CDC 보고서가 함께 본다. TB는 받아들인 에지 뒤 반대 도메인 상승 에지 수가 정확히 3인지 재므로(0-2 설계 문서 7절 F7) 1단이면 2로 세어 FAIL이다(`tb/README.md`).
 - 같은 두 구현에 동기화 레지스터 4개(`ASYNC_REG`)를 붙여 Vivado 2024.2 `report_cdc`(xc7z020clg400-1, out_of_context, 두 클럭 비동기 묶음)를 돌렸다. 확인용 구현은 두 방향 모두 끝점 4개가 Safe(CDC-3 Info, CDC-6 Warning)이고 Critical이 없었다. 동기화 1단 사본은 rd_clk → wr_clk 방향 끝점 8개가 Unknown(CDC-1, CDC-4 Critical)이고, `report_methodology`에 TIMING-9(Unknown CDC Logic)가 1건 더해졌다.
 - CDC-6(여러 비트를 동기화)은 그레이 포인터 버스라서 나오는 Warning이다. 그레이 코드라 한 번에 한 비트만 바뀌는 것은 P3이 증명한다 [판단].
 
@@ -93,5 +93,5 @@ sby -f -d ../../build/formal/async_fifo_cover async_fifo_cover.sby
 
 - 작업자 RTL이 생기면 prove와 cover를 돌려 결과를 여기에 적는다.
 - 뮤테이션 MV7, MV8은 작업자 RTL의 저장소 밖 사본에서 다시 돌린다. 확인용 구현에서는 MV7이 P1, MV8이 P3으로 FAIL했다(4.3절).
-- 동기화 1단 결함은 `report_cdc`로만 잡힌다. 판정 기준은 0-2 설계 문서 1절(CDC 구조)에, ASYNC_REG를 붙이는 곳은 7절 F6(승인 전)에 적었다.
+- 동기화 1단 결함은 형식 검증으로는 잡히지 않고 TB의 지연 측정과 `report_cdc`가 잡는다. 판정 기준은 0-2 설계 문서 1절(CDC 구조)에, ASYNC_REG를 붙이는 곳은 7절 F6(승인 전)에 적었다.
 - A2는 동기화 레지스터를 리셋하는 설계와 하지 않는 설계를 모두 덮도록 정했다. 증명이 리셋 순서 때문에 FAIL하면 반례의 리셋 구간부터 본다.
