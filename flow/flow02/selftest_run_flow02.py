@@ -8,6 +8,7 @@ Vivado·xsim·Verilator·sby를 부르지 않는다. 가짜 보고서는 임시 
     A : CDC 규칙 표 (기준 2, 규칙 줄을 하나도 못 읽으면 ERROR)
     B : 버스 스큐 여유 (기준 3, NaN·inf는 문제)
     C : 실행 중에 바뀐 입력 파일 (시작과 끝의 해시 비교)
+    D : 그레이 포인터 비트 (기준 6 ~ 8, 셀 수·버스 스큐 끝점 수·CDC-6이 덮는 비트)
 run_flow02.py의 판정 함수나 보고서 읽는 방식을 고치면 이 시험을 다시 돌린다. 모두 맞으면 종료 코드 0이다.
 """
 import sys
@@ -58,7 +59,7 @@ CDC Type: No Common Primary Clock
 
 Row  ID     Severity  Description                                     Depth  Exception                Source (From)           Destination (To)
 ---  -----  --------  ----------------------------------------------  -----  -----------------------  ----------------------  -------------------------------
-  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  wr_ptr_gray_reg[3:0]/C  u_wr_ptr_sync/stage1_reg[3:0]/D
+  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  wr_ptr_gray_reg[3:0]/C  rd_side_sync/first_reg[3:0]/D
 
 Source Clock: rd_clk
 Destination Clock: wr_clk
@@ -66,7 +67,7 @@ CDC Type: No Common Primary Clock
 
 Row  ID     Severity  Description                                     Depth  Exception                Source (From)           Destination (To)
 ---  -----  --------  ----------------------------------------------  -----  -----------------------  ----------------------  -------------------------------
-  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  rd_ptr_gray_reg[3:0]/C  u_rd_ptr_sync/stage1_reg[3:0]/D
+  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  rd_ptr_gray_reg[3:0]/C  wr_side_sync/first_reg[3:0]/D
 '''
 
 # route_methodology.rpt : TIMING-9·10 없음
@@ -82,11 +83,40 @@ GOOD_METHODOLOGY = '''Report Methodology
 # 콘솔 : run_fpga.tcl의 RESULT 줄
 GOOD_OUTPUT = '''RESULT WNS_ns 1.000
 RESULT ASYNC_REG_cells 16
+RESULT gray_cells wr 4 rd 4
+'''
+
+# route_cdc.rpt : Vivado가 그레이 맨 위 비트를 이진 맨 위 비트와 합친 경우 (-keep_equivalent_registers 없이 합성,
+# 2026-12-20 확인용 구현에서 나온 모양). 그레이 3비트만 CDC-6이고 맨 위 비트는 이진 레지스터에서 CDC-3으로 건넌다.
+MERGED_CDC_DETAILS = '''CDC Report
+
+ID     Severity  Count  Description
+-----  --------  -----  ----------------------------------------------
+CDC-3  Info          2  1-bit synchronized with ASYNC_REG property
+CDC-6  Warning       2  Multi-bit synchronized with ASYNC_REG property
+
+Source Clock: wr_clk
+Destination Clock: rd_clk
+CDC Type: No Common Primary Clock
+
+Row  ID     Severity  Description                                     Depth  Exception                Source (From)           Destination (To)
+---  -----  --------  ----------------------------------------------  -----  -----------------------  ----------------------  -------------------------------
+  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  wr_ptr_gray_reg[2:0]/C  rd_side_sync/first_reg[2:0]/D
+  2  CDC-3  Info      1-bit synchronized with ASYNC_REG property          2  Max Delay Datapath Only  wr_ptr_binary_reg[3]/C  rd_side_sync/first_reg[3]/D
+
+Source Clock: rd_clk
+Destination Clock: wr_clk
+CDC Type: No Common Primary Clock
+
+Row  ID     Severity  Description                                     Depth  Exception                Source (From)           Destination (To)
+---  -----  --------  ----------------------------------------------  -----  -----------------------  ----------------------  -------------------------------
+  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  rd_ptr_gray_reg[2:0]/C  wr_side_sync/first_reg[2:0]/D
+  2  CDC-3  Info      1-bit synchronized with ASYNC_REG property          2  Max Delay Datapath Only  rd_ptr_binary_reg[3]/C  wr_side_sync/first_reg[3]/D
 '''
 
 
-def bus_skew_report(slack_1, slack_2):
-    """route_bus_skew.rpt 모양의 글. 두 제약의 Slack(ns) 칸에 넣을 글을 받는다."""
+def bus_skew_report(slack_1, slack_2, endpoints_1=4, endpoints_2=4):
+    """route_bus_skew.rpt 모양의 글. 두 제약의 Slack(ns) 칸에 넣을 글과 제약마다 Endpoints 수를 받는다."""
     return f'''Bus Skew Report
 
 1. Bus Skew Report Summary
@@ -104,12 +134,12 @@ Id  Position  From                            To                              Co
 Id: 1
 set_bus_skew -from [get_cells wr_ptr_gray_reg*] -to [all_registers -clock rd_clk] 8.000
 Requirement: 8.000ns
-Endpoints: 4
+Endpoints: {endpoints_1}
 
 Id: 2
 set_bus_skew -from [get_cells rd_ptr_gray_reg*] -to [all_registers -clock wr_clk] 8.000
 Requirement: 8.000ns
-Endpoints: 4
+Endpoints: {endpoints_2}
 '''
 
 
@@ -231,12 +261,90 @@ def part_c():
 
 
 # ---------------------------------------------------------------------------
+# D : 그레이 포인터 비트 (기준 6 ~ 8)
+# ---------------------------------------------------------------------------
+def part_d(work):
+    print('--- D : gray pointer bits (criteria 6 to 8)')
+
+    # D1 : 맨 위 비트가 이진 레지스터와 합쳐짐. 기준 1 ~ 5는 모두 통과하던 모양이다
+    out = work / 'd1'
+    details = MERGED_CDC_DETAILS
+    write_reports(out, GOOD_CDC_SUMMARY, details, bus_skew_report('7.300', '7.300', 3, 3), GOOD_METHODOLOGY)
+    output = GOOD_OUTPUT.replace('RESULT gray_cells wr 4 rd 4', 'RESULT gray_cells wr 3 rd 3')
+    problems = run_flow02.async_fifo_problems(out, output)
+    expect('D1 merged, gray_cells wr', 'vivado.log : RESULT gray_cells wr 3, expected 4' in problems, True)
+    expect('D1 merged, gray_cells rd', 'vivado.log : RESULT gray_cells rd 3, expected 4' in problems, True)
+    expect('D1 merged, bus skew wr Endpoints',
+           'route_bus_skew.rpt : wr_ptr_gray_reg* constraint Endpoints 3, expected 4' in problems, True)
+    expect('D1 merged, bus skew rd Endpoints',
+           'route_bus_skew.rpt : rd_ptr_gray_reg* constraint Endpoints 3, expected 4' in problems, True)
+    expect('D1 merged, CDC-6 wr bits',
+           'route_cdc.rpt wr_clk -> rd_clk : CDC-6 rows cover wr_ptr_gray_reg bits [0, 1, 2], expected [0, 1, 2, 3]'
+           in problems, True)
+    expect('D1 merged, CDC-6 rd bits',
+           'route_cdc.rpt rd_clk -> wr_clk : CDC-6 rows cover rd_ptr_gray_reg bits [0, 1, 2], expected [0, 1, 2, 3]'
+           in problems, True)
+    expect('D1 merged, problem count', len(problems), 6)
+
+    # D2 : 쓰기 쪽 그레이 맨 위 비트를 같은 값의 다른 레지스터가 보냄 (셀 수와 끝점 수는 4로 둔 경우)
+    out = work / 'd2'
+    details = GOOD_CDC_DETAILS.replace(
+        '  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  '
+        'wr_ptr_gray_reg[3:0]/C  rd_side_sync/first_reg[3:0]/D\n',
+        '  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  '
+        'wr_ptr_gray_reg[2:0]/C  rd_side_sync/first_reg[2:0]/D\n'
+        '  2  CDC-3  Info      1-bit synchronized with ASYNC_REG property          2  Max Delay Datapath Only  '
+        'wr_top_copy_reg/C       rd_side_sync/first_reg[3]/D\n')
+    write_reports(out, GOOD_CDC_SUMMARY, details, bus_skew_report('7.300', '7.300'), GOOD_METHODOLOGY)
+    problems = run_flow02.async_fifo_problems(out, GOOD_OUTPUT)
+    expect('D2 copy register, problems',
+           problems,
+           ['route_cdc.rpt wr_clk -> rd_clk : CDC-6 rows cover wr_ptr_gray_reg bits [0, 1, 2], expected [0, 1, 2, 3]'])
+
+    # D3 : 보내는 비트와 받는 비트의 범위가 다름 (하나씩 짝이 아님)
+    out = work / 'd3'
+    details = GOOD_CDC_DETAILS.replace('rd_side_sync/first_reg[3:0]/D', 'rd_side_sync/first_reg[4:1]/D')
+    write_reports(out, GOOD_CDC_SUMMARY, details, bus_skew_report('7.300', '7.300'), GOOD_METHODOLOGY)
+    problems = run_flow02.async_fifo_problems(out, GOOD_OUTPUT)
+    expect('D3 bits not paired, problem', any('do not pair bit to bit' in problem for problem in problems), True)
+
+    # D4 : CDC-6을 그레이가 아닌 레지스터가 보냄
+    out = work / 'd4'
+    details = GOOD_CDC_DETAILS.replace('rd_ptr_gray_reg[3:0]/C', 'rd_ptr_binary_reg[3:0]/C')
+    write_reports(out, GOOD_CDC_SUMMARY, details, bus_skew_report('7.300', '7.300'), GOOD_METHODOLOGY)
+    problems = run_flow02.async_fifo_problems(out, GOOD_OUTPUT)
+    expect('D4 source not gray, problem', any('is not rd_ptr_gray_reg' in problem for problem in problems), True)
+
+    # D5 : 콘솔에 gray_cells 줄이 없음 (run_fpga.tcl이 옛 판)
+    out = work / 'd5'
+    write_reports(out, GOOD_CDC_SUMMARY, GOOD_CDC_DETAILS, bus_skew_report('7.300', '7.300'), GOOD_METHODOLOGY)
+    output = GOOD_OUTPUT.replace('RESULT gray_cells wr 4 rd 4\n', '')
+    problems = run_flow02.async_fifo_problems(out, output)
+    expect('D5 no gray_cells line, problems', problems, ['vivado.log : no "RESULT gray_cells wr <n> rd <n>" line'])
+
+    # D6 : CDC-6 행이 비트마다 따로 나옴 (같은 비트끼리 짝이면 문제 없음)
+    out = work / 'd6'
+    details = GOOD_CDC_DETAILS.replace(
+        '  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  '
+        'wr_ptr_gray_reg[3:0]/C  rd_side_sync/first_reg[3:0]/D\n',
+        '  1  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  '
+        'wr_ptr_gray_reg[3]/C  rd_side_sync/first_reg[3]/D\n'
+        '  2  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  '
+        'wr_ptr_gray_reg[2]/C  rd_side_sync/first_reg[2]/D\n'
+        '  3  CDC-6  Warning   Multi-bit synchronized with ASYNC_REG property      2  Max Delay Datapath Only  '
+        'wr_ptr_gray_reg[1:0]/C  rd_side_sync/first_reg[1:0]/D\n')
+    write_reports(out, GOOD_CDC_SUMMARY, details, bus_skew_report('7.300', '7.300'), GOOD_METHODOLOGY)
+    expect('D6 CDC-6 rows per bit, problems', run_flow02.async_fifo_problems(out, GOOD_OUTPUT), [])
+
+
+# ---------------------------------------------------------------------------
 def main():
     with tempfile.TemporaryDirectory(prefix='selftest_run_flow02_') as temporary:
         work = Path(temporary)
         part_a(work)
         part_b(work)
         part_c()
+        part_d(work)
     print()
     print(f'{ok_count} OK, {len(bad_list)} BAD')
     if bad_list:

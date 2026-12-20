@@ -74,6 +74,7 @@ FPGA_OUT = 'out'   # fpga 작업 폴더 안의 run_fpga.tcl 출력 폴더 (보�
 # async_fifo FPGA 기준 (FPGA README 3절)
 ASYNC_REG_CELLS = 16                    # 2단 × (ADDR_W 3 + 1)비트 × 2방향
 ALLOWED_CDC_RULES = ('CDC-3', 'CDC-6')  # route_cdc.rpt 규칙 표에 나와도 되는 ID
+GRAY_BITS = 4                           # 방향마다 그레이 포인터 비트 수 (ADDR_W 3 + 1)
 
 # results.json의 sources 칸에 해시를 적는 입력 파일 (없으면 null)
 SOURCES = [MAC_PIPE, SYNC_2FF, ASYNC_FIFO, TB_MAC_PIPE, TB_ASYNC_FIFO,
@@ -565,6 +566,110 @@ def cdc_rule_lines(text):
     return rules
 
 
+def cdc_detail_rows(text, source_clock, destination_clock):
+    """route_cdc.rpt(report_cdc -details)에서 한 방향의 상세 행. 돌려주는 값 : [(규칙 ID, 보내는 핀, 받는 핀, 줄), …]
+
+    방향 머리 : "Source Clock: wr_clk" 줄 다음 "Destination Clock: rd_clk" 줄
+    행 모양   :   1  CDC-6  Warning  Multi-bit synchronized …  2  Max Delay Datapath Only  wr_ptr_gray_reg[3:0]/C  rd_side_sync/first_reg[3:0]/D
+    행 번호로 시작하고, 끝의 두 칸이 보내는 핀(Source (From))과 받는 핀(Destination (To))이다
+    (Description과 Exception 칸에 빈칸이 있으므로 끝에서부터 읽는다).
+    """
+    rows = []
+    current_source = None
+    current_destination = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        source = re.match(r'^Source Clock:\s*(\S+)', stripped)
+        if source:
+            current_source = source.group(1)
+            current_destination = None
+            continue
+        destination = re.match(r'^Destination Clock:\s*(\S+)', stripped)
+        if destination:
+            current_destination = destination.group(1)
+            continue
+        if current_source != source_clock or current_destination != destination_clock:
+            continue
+        fields = stripped.split()
+        if len(fields) < 4 or not fields[0].isdigit() or not fields[1].startswith('CDC-'):
+            continue
+        rows.append((fields[1], fields[-2], fields[-1], ' '.join(fields)))
+    return rows
+
+
+def pin_bits(pin):
+    """핀 이름을 셀 이름과 비트 목록으로 나눈다. 돌려주는 값 : (셀 이름, [비트, …]), 모양이 다르면 None
+
+    'wr_ptr_gray_reg[3:0]/C' → ('wr_ptr_gray_reg', [3, 2, 1, 0])
+    'wr_ptr_gray_reg[3]/C'   → ('wr_ptr_gray_reg', [3])
+    """
+    match = re.fullmatch(r'(.+?)\[(\d+)(?::(\d+))?\]/[A-Z]+', pin)
+    if match is None:
+        return None
+    high = int(match.group(2))
+    if match.group(3) is None:
+        low = high
+    else:
+        low = int(match.group(3))
+    if high < low:
+        return None
+    return match.group(1), list(range(high, low - 1, -1))
+
+
+def gray_cdc_problem(text, source_clock, destination_clock, side):
+    """한 방향에서 CDC-6 행이 그레이 포인터 GRAY_BITS비트를 모두 덮고, 보내는 비트와 받는 첫 단 비트가 하나씩 짝인지.
+    돌려주는 값 : 문제 글, 없으면 ''
+
+    보내는 셀 : <side>_ptr_gray_reg (0-2 설계 문서 4.2절에서 고정한 이름에 Vivado가 _reg를 붙인 것)
+    CDC-6 행마다 보내는 핀과 받는 핀의 비트 범위가 같아야 한다 (비트 i → 비트 i). 받는 셀 이름은 작업자가 정하므로 보지 않는다.
+    그레이 비트 하나를 다른 레지스터(예 : 합쳐진 이진 포인터 맨 위 비트, 같은 값을 따로 만든 복사본)가 보내면
+    그 비트는 CDC-3 행으로 빠져 CDC-6이 GRAY_BITS비트를 덮지 못한다.
+    """
+    direction = f'{source_clock} -> {destination_clock}'
+    gray_cell = f'{side}_ptr_gray_reg'
+    covered = []
+    for rule, source_pin, destination_pin, line in cdc_detail_rows(text, source_clock, destination_clock):
+        if rule != 'CDC-6':
+            continue
+        source = pin_bits(source_pin)
+        destination = pin_bits(destination_pin)
+        if source is None or destination is None:
+            return f'route_cdc.rpt {direction} : cannot read the bits of a CDC-6 row : "{line}"'
+        if source[0] != gray_cell:
+            return f'route_cdc.rpt {direction} : CDC-6 source {source_pin} is not {gray_cell} : "{line}"'
+        if source[1] != destination[1]:
+            return (f'route_cdc.rpt {direction} : CDC-6 source {source_pin} and destination {destination_pin} '
+                    f'do not pair bit to bit : "{line}"')
+        covered += source[1]
+    expected = list(range(GRAY_BITS))
+    if sorted(covered) != expected:
+        return (f'route_cdc.rpt {direction} : CDC-6 rows cover {gray_cell} bits {sorted(covered)}, '
+                f'expected {expected}')
+    return ''
+
+
+def bus_skew_endpoints(text):
+    """route_bus_skew.rpt "Bus Skew Report Per Constraint"에서 제약마다 Endpoints 수.
+    돌려주는 값 : {'wr': 수, 'rd': 수} (읽은 것만)
+
+    제약 머리 : set_bus_skew -from [get_cells wr_ptr_gray_reg*] -to [all_registers -clock rd_clk] 8.000
+    그 다음에 나오는 "Endpoints: <수>" 줄이 그 제약이 묶은 끝점 수다.
+    """
+    endpoints = {}
+    side = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        head = re.match(r'^set_bus_skew -from \[get_cells (wr|rd)_ptr_gray_reg\*\]', stripped)
+        if head:
+            side = head.group(1)
+            continue
+        count = re.match(r'^Endpoints:\s*(\d+)\s*$', stripped)
+        if count and side is not None:
+            endpoints[side] = int(count.group(1))
+            side = None
+    return endpoints
+
+
 def async_fifo_report_error(out):
     """async_fifo 추가 기준을 읽을 수 없는 경우 (ERROR). 돌려주는 값 : 사유 글, 문제가 없으면 ''
 
@@ -591,6 +696,11 @@ def async_fifo_problems(out, output):
     3) route_bus_skew.rpt : "Bus Skew Report Summary" 표의 행이 2개이고 Slack(ns) 둘 다 유한한 수이며 0 이상
     4) route_methodology.rpt : TIMING-9(Unknown CDC Logic), TIMING-10(Missing property on synchronizer)이 없다
     5) 콘솔 : RESULT ASYNC_REG_cells 16 (2단 × (ADDR_W 3 + 1)비트 × 2방향)
+    6) 콘솔 : RESULT gray_cells wr 4 rd 4 (set_bus_skew -from이 잡는 그레이 포인터 셀, 방향마다 ADDR_W + 1)
+    7) route_bus_skew.rpt : 두 제약 모두 "Endpoints: 4"
+    8) route_cdc.rpt : 방향마다 CDC-6 행이 <쪽>_ptr_gray_reg의 4비트를 모두 덮고, 보내는 비트와 받는 비트의 범위가 같다
+    6 ~ 8은 그레이 포인터 비트 하나가 다른 레지스터에서 나가는 경우를 잡는다. 그때도 1 ~ 5는 모두 통과했다
+    (Safe 4/4, 규칙 CDC-3·CDC-6, 2026-12-20 확인).
     """
     problems = []
 
@@ -637,6 +747,34 @@ def async_fifo_problems(out, output):
         problems.append('vivado.log : no "RESULT ASYNC_REG_cells" line')
     elif int(async_reg.group(1)) != ASYNC_REG_CELLS:
         problems.append(f'vivado.log : RESULT ASYNC_REG_cells {async_reg.group(1)}, expected {ASYNC_REG_CELLS}')
+
+    # 6) set_bus_skew -from이 잡는 그레이 포인터 셀 수
+    gray = re.search(r'^RESULT gray_cells wr (\d+) rd (\d+)\s*$', output, re.MULTILINE)
+    if gray is None:
+        problems.append('vivado.log : no "RESULT gray_cells wr <n> rd <n>" line')
+    else:
+        if int(gray.group(1)) != GRAY_BITS:
+            problems.append(f'vivado.log : RESULT gray_cells wr {gray.group(1)}, expected {GRAY_BITS}')
+        if int(gray.group(2)) != GRAY_BITS:
+            problems.append(f'vivado.log : RESULT gray_cells rd {gray.group(2)}, expected {GRAY_BITS}')
+
+    # 7) 버스 스큐 제약마다 묶은 끝점 수
+    endpoints = bus_skew_endpoints((out / 'route_bus_skew.rpt').read_text(encoding='utf-8', errors='replace'))
+    if endpoints.get('wr') != GRAY_BITS:
+        problems.append(f'route_bus_skew.rpt : wr_ptr_gray_reg* constraint Endpoints {endpoints.get("wr")}, '
+                        f'expected {GRAY_BITS}')
+    if endpoints.get('rd') != GRAY_BITS:
+        problems.append(f'route_bus_skew.rpt : rd_ptr_gray_reg* constraint Endpoints {endpoints.get("rd")}, '
+                        f'expected {GRAY_BITS}')
+
+    # 8) CDC 상세 행 : 그레이 비트가 모두 CDC-6으로 하나씩 짝지어 건넌다
+    details = (out / 'route_cdc.rpt').read_text(encoding='utf-8', errors='replace')
+    write_gray = gray_cdc_problem(details, 'wr_clk', 'rd_clk', 'wr')
+    if write_gray:
+        problems.append(write_gray)
+    read_gray = gray_cdc_problem(details, 'rd_clk', 'wr_clk', 'rd')
+    if read_gray:
+        problems.append(read_gray)
 
     return problems
 
@@ -959,8 +1097,8 @@ def run_fpga_async_fifo(folder):
     명령 : vivado -mode batch -nojournal -nolog -source run_fpga.tcl
            -tclargs async_fifo <작업 폴더>/out none async_fifo.xdc sync_2ff.sv async_fifo.sv
            (소스에 sync_2ff.sv가 있으므로 run_fpga.tcl이 sync_2ff.xdc를 모듈 범위로 읽는다)
-    기준 : fpga_mac_pipe와 같은 공통 기준에, async_fifo_problems의 다섯 기준(CDC 두 방향, CDC 규칙,
-           버스 스큐, 방법론 TIMING-9·10, ASYNC_REG 16셀)을 더한다.
+    기준 : fpga_mac_pipe와 같은 공통 기준에, async_fifo_problems의 여덟 기준(CDC 두 방향, CDC 규칙,
+           버스 스큐, 방법론 TIMING-9·10, ASYNC_REG 16셀, 그레이 셀 수, 버스 스큐 끝점 수, CDC-6 그레이 비트)을 더한다.
            보고서가 없거나 CDC 규칙 표를 한 줄도 읽지 못하면 ERROR (async_fifo_report_error).
     """
     start = time.monotonic()
@@ -987,7 +1125,8 @@ def run_fpga_async_fifo(folder):
         return job_result(folder, start, 'FAIL', '; '.join(problems), logs, measurements)
     return job_result(folder, start, 'PASS',
                       'vivado : no ERROR, no CRITICAL WARNING; CDC both directions all Safe, rules CDC-3/CDC-6 only, '
-                      f'bus skew slack >= 0, no TIMING-9/10, ASYNC_REG_cells {ASYNC_REG_CELLS}',
+                      f'bus skew slack >= 0, no TIMING-9/10, ASYNC_REG_cells {ASYNC_REG_CELLS}, '
+                      f'gray_cells and bus skew Endpoints {GRAY_BITS} per side, CDC-6 covers all gray bits',
                       logs, measurements)
 
 

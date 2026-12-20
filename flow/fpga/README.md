@@ -32,7 +32,7 @@ vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs mac_pipe .
 vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs async_fifo ../fifo none ../../../constraints/fpga/async_fifo.xdc ../../../rtl/common/sync_2ff.sv ../../../rtl/common/async_fifo.sv
 ```
 
-출력 폴더에 남는 것 : `synth_utilization.rpt`, `route_utilization.rpt`, `route_timing_summary.rpt`, `route_cdc_summary.rpt`, `route_cdc.rpt`, `route_bus_skew.rpt`, `route_methodology.rpt`, `route_drc.rpt`, `route_power.rpt`, `<최상위>_funcsim.v`. 콘솔에는 `RESULT WNS_ns …`와 `RESULT ASYNC_REG_cells …` 줄이 나온다.
+출력 폴더에 남는 것 : `synth_utilization.rpt`, `route_utilization.rpt`, `route_timing_summary.rpt`, `route_cdc_summary.rpt`, `route_cdc.rpt`, `route_bus_skew.rpt`, `route_methodology.rpt`, `route_drc.rpt`, `route_power.rpt`, `<최상위>_funcsim.v`. 콘솔에는 `RESULT WNS_ns …`와 `RESULT ASYNC_REG_cells …` 줄이 나온다. async_fifo는 `RESULT gray_cells wr … rd …` 줄도 나온다.
 
 ## 3. 판정
 
@@ -43,9 +43,13 @@ vivado -mode batch -nojournal -nolog -source $F/run_fpga.tcl -tclargs async_fifo
 | mac_pipe | 콘솔 로그 | `Parameter MUL_STAGES bound to: <값>` 줄이 있고 값이 요청한 `MUL_STAGES`와 같다. Vivado 2024.2는 값을 `32'b0…010`처럼 2진으로 찍는다. generic 이름이 틀리면 이 줄 대신 `WARNING: [Synth 8-3301] Unused top level parameter/generic <이름>`만 나오고 기본값으로 합성된다(2026-12-20 확인) |
 | async_fifo | `route_cdc_summary.rpt` | 0-2 설계 문서 1절 "CDC 구조" : 두 방향 모두 Endpoints = Safe, Unsafe·Unknown 0, No ASYNC_REG 0 |
 | async_fifo | `route_cdc.rpt` | 규칙은 CDC-3(Info)과 CDC-6(Warning)뿐 |
-| async_fifo | `route_bus_skew.rpt` | 두 제약 모두 Slack ≥ 0 |
+| async_fifo | `route_cdc.rpt` | 방향마다 CDC-6 행이 `wr_ptr_gray_reg`·`rd_ptr_gray_reg`의 ADDR_W + 1비트를 모두 덮고, 행마다 보내는 비트와 받는 비트의 범위가 같다(비트 i → 비트 i). 받는 셀 이름은 작업자가 정하므로 보지 않는다 |
+| async_fifo | `route_bus_skew.rpt` | 두 제약 모두 Slack ≥ 0이고, 제약마다 `Endpoints`가 ADDR_W + 1 (ADDR_W 3이면 4) |
 | async_fifo | `route_methodology.rpt` | TIMING-9(Unknown CDC Logic), TIMING-10(Missing property on synchronizer) 0건 |
 | async_fifo | 콘솔 `RESULT ASYNC_REG_cells` | 동기화 플립플롭 수와 같다 (2단 × (ADDR_W + 1)비트 × 2방향, ADDR_W 3이면 16) |
+| async_fifo | 콘솔 `RESULT gray_cells` | `set_bus_skew -from`이 잡는 `wr_ptr_gray_reg*`·`rd_ptr_gray_reg*` 셀 수가 방향마다 ADDR_W + 1 (ADDR_W 3이면 `wr 4 rd 4`) |
+
+- async_fifo 합성에는 `-keep_equivalent_registers`를 붙인다(`run_fpga.tcl`). 그레이 포인터 맨 위 비트는 이진 포인터 맨 위 비트와 같은 값이라 Vivado가 두 레지스터를 하나로 합칠 수 있다(확인용 구현에서 두 방향 모두 합쳤다, 5절). 그러면 그 비트는 CDC-3 행으로 빠지고 `set_bus_skew`가 ADDR_W비트만 묶는데, CDC 요약·규칙·버스 스큐 Slack·TIMING-9/10·ASYNC_REG 기준은 모두 통과한다. 재사용 RTL에 FPGA 전용 속성을 넣지 않고 이 흐름의 합성 설정으로 막는다(0-2 설계 문서 7절 M5와 같은 원칙). 그레이 셀 수, 버스 스큐 끝점 수, CDC-6 비트 기준(2026-12-20 추가)이 이 경우를 잡는다.
 
 - 확인용 구현에서 나온 경고 중 아래는 이 흐름에서 예상되는 것으로 본다 [판단]. 작업자 RTL에서 다른 경고가 나오면 따로 적는다.
   - `route_methodology.rpt` TIMING-18(입출력 지연 없음) : mac_pipe는 out of context라 입출력 포트에 지연을 주지 않았다. async_fifo는 `rd_data` 8비트의 `wr_clk` 기준 출력 지연 없음만 남는다. `rd_data` 출력 지연은 받는 쪽 클럭 `rd_clk` 기준으로만 주었고, 메모리 셀(`wr_clk`) → `rd_data` 경로는 `wr_clk` → `rd_clk` `set_max_delay -datapath_only`와 `rd_clk` 출력 지연으로 검사된다(5절).
@@ -80,7 +84,7 @@ async_fifo는 같은 방법으로 `tb_async_fifo`를 `-generic_top "WR_PERIOD=�
 - 처음에는 `set_bus_skew -to [get_clocks …]`로 썼다. Vivado가 Constraints 18-611·18-612 Critical Warning을 내고 제약을 버렸다. `-to [all_registers -clock …]`로 바꾼 뒤 경고 없이 걸렸다.
 - `report_cdc -details`에는 끝점 요약 표(Safe·Unknown·No ASYNC_REG 열)가 없어 요약 보고서를 따로 쓴다.
 
-2026-12-20 입출력 지연을 넣은 뒤 같은 구현으로 다시 확인했다. 수치는 적지 않고 판정만 적는다.
+2026-12-20 입출력 지연, 그레이 셀 기준, `-keep_equivalent_registers`를 넣은 뒤 같은 구현으로 다시 확인했다. 수치는 적지 않고 판정만 적는다.
 
 | 대상 | 결과 |
 |---|---|
@@ -88,6 +92,9 @@ async_fifo는 같은 방법으로 `tb_async_fifo`를 `-generic_top "WR_PERIOD=�
 | `report_timing -to [get_ports rd_data*]`, 읽기 주소 레지스터(`rd_clk`) → 메모리 → `rd_data` | 경로 그룹 `rd_clk`. 요구 시간은 `rd_clk` 한 주기이고 출력 지연 1.6 ns를 뺀다. 여유 양수 |
 | 같은 보고서, 메모리 셀(쓰기 클럭 `wr_clk`) → `rd_data` | 경로 그룹 `rd_clk`. 요구 시간은 `wr_clk` → `rd_clk` `set_max_delay -datapath_only` 10 ns이고 출력 지연 1.6 ns를 뺀다. 여유 양수 |
 | 그 밖의 입출력 경로 (`wr_full`·`rd_empty` 출력, 입력 포트) | 각 포트의 자기 클럭 경로 그룹에서 검사됨. 여유 양수 |
+| 같은 구현, `-keep_equivalent_registers` 없이 (2026-12-20 이전 흐름) | 두 방향 모두 그레이 맨 위 비트가 이진 맨 위 비트와 합쳐짐. 방향마다 CDC-6 행이 3비트, 남은 1비트는 CDC-3 행. 버스 스큐 제약마다 Endpoints 3. 그때의 3절 기준은 모두 통과 |
+| `-keep_equivalent_registers`를 붙인 뒤 | `RESULT gray_cells wr 4 rd 4`. 버스 스큐 제약마다 Endpoints 4. 방향마다 CDC-6 행 하나가 `<쪽>_ptr_gray_reg[3:0]` → 첫 동기화 단 `[3:0]` |
+| 같은 구현에서 쓰기 쪽 그레이 맨 위 비트를 같은 값의 복사 레지스터가 보내게 바꾼 사본 | `gray_cells wr 3`, 쓰기 쪽 제약 Endpoints 3, CDC-6이 `wr_ptr_gray_reg` 비트 0 ~ 2만 덮음. `run_flow02.py` FAIL (그레이 셀 수, 버스 스큐 끝점 수, CDC-6 비트 세 기준 모두) |
 
 ## 6. 남은 일
 

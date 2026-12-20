@@ -44,7 +44,7 @@ python3 flow/flow02/run_flow02.py --module async_fifo --only fpga  # async_fifo 
 | `formal_async_fifo_cover` | `sby -f -d … async_fifo_cover.sby` | `DONE (PASS` | `formal/async_fifo/README.md` 3절 |
 | `formal_async_fifo_prove` | 같음, `async_fifo_prove.sby` | 같음 | 같음 |
 | `fpga_mac_pipe_ms1` ~ `_ms3` | `run_fpga.tcl`, generic `MUL_STAGES=n`, `mac_pipe.xdc` | 종료 코드 0, `ERROR:`·`CRITICAL WARNING:` 줄 0, `RESULT WNS_ns <수>` 줄 있음, 합성 로그에 `Parameter MUL_STAGES bound to: n` 줄 | `flow/fpga/README.md` 3절 |
-| `fpga_async_fifo` | `run_fpga.tcl`, generic 없음, `async_fifo.xdc` (`sync_2ff.xdc`는 스크립트가 읽음) | 위 공통 기준 + 아래 CDC 기준 다섯 가지 | 같음 |
+| `fpga_async_fifo` | `run_fpga.tcl`, generic 없음, `async_fifo.xdc` (`sync_2ff.xdc`는 스크립트가 읽음) | 위 공통 기준 + 아래 CDC 기준 여덟 가지 | 같음 |
 | `gls_mac_pipe_ms1` ~ `_ms3` | `fpga_mac_pipe_ms<n>`의 `mac_pipe_funcsim.v` + glbl + TB, xelab `--relax`, 넷리스트와 같은 MUL_STAGES | `TEST PASS tb_mac_pipe`. PASS 줄에 `MUL_STAGES n ` | `flow/fpga/README.md` 4절 |
 | `gls_async_fifo_10_13`, `_13_10` | `fpga_async_fifo`의 넷리스트 + TB, 두 클럭 비율 | `TEST PASS tb_async_fifo`. PASS 줄에 `WR_PERIOD wr ns RD_PERIOD rd ns` | 같음 |
 
@@ -55,6 +55,11 @@ python3 flow/flow02/run_flow02.py --module async_fifo --only fpga  # async_fifo 
 3. `route_bus_skew.rpt` : "Bus Skew Report Summary" 표의 행이 2개이고 Slack 둘 다 유한한 수이며 0 이상(`nan`·`inf`는 문제로 적는다. `float()`가 읽고 `nan < 0`은 거짓이라 전에는 통과했다)
 4. `route_methodology.rpt` : TIMING-9, TIMING-10이 없다
 5. 콘솔 : `RESULT ASYNC_REG_cells 16` (2단 × (ADDR_W 3 + 1)비트 × 2방향)
+6. 콘솔 : `RESULT gray_cells wr 4 rd 4` (`set_bus_skew -from`이 잡는 `wr_ptr_gray_reg*`·`rd_ptr_gray_reg*` 셀 수, 방향마다 ADDR_W + 1)
+7. `route_bus_skew.rpt` : "Bus Skew Report Per Constraint"의 두 제약 모두 `Endpoints: 4`
+8. `route_cdc.rpt` : 방향마다 CDC-6 행이 `<쪽>_ptr_gray_reg`의 4비트를 모두 덮고, 행마다 보내는 핀과 받는 핀의 비트 범위가 같다(비트 i → 비트 i). 받는 셀 이름은 작업자가 정하므로 보지 않는다
+
+- 6 ~ 8은 2026-12-20에 더했다. 그레이 포인터 비트 하나를 다른 레지스터가 보내면(Vivado가 그레이 맨 위 비트를 같은 값의 이진 맨 위 비트와 합친 경우, 같은 값의 복사 레지스터를 둔 경우) 그 비트가 CDC-3 행으로 빠지고 `set_bus_skew`가 3비트만 묶는데, 1 ~ 5는 모두 통과했다(Safe 4/4, 규칙 CDC-3·CDC-6). 그래서 `run_fpga.tcl`은 async_fifo 합성에 `-keep_equivalent_registers`를 붙인다(FPGA README 3절).
 
 FPGA 작업은 기준과 따로 측정값을 기록한다 : WNS(콘솔 `RESULT WNS_ns`), `route_utilization.rpt`의 Slice LUTs·Slice Registers·LUT as Memory·DSPs, `route_power.rpt`의 Total On-Chip Power. WNS가 음수여도 FAIL로 하지 않는다(FPGA README 3절에서 WNS는 적는 값이다).
 
@@ -113,7 +118,7 @@ FPGA 작업은 기준과 따로 측정값을 기록한다 : WNS(콘솔 `RESULT W
 
 - warnings는 작업 로그의 경고 줄 수다(`WARNING:`, `CRITICAL WARNING:`, `%Warning`, Yosys `Warning:`). 기준이 아니라 기록이다.
 - 입력 파일(`SOURCES` 목록 : RTL, TB, 검사 모듈, `.sby`, `run_fpga.tcl`, XDC)의 해시를 시작할 때와 끝날 때 잰다. 다르면 어느 작업이 어느 판을 읽었는지 알 수 없으므로 모든 작업을 ERROR로 바꾸고, 사유 앞에 `sources changed during the run (<파일>); was <원래 상태> : `를 붙인다.
-- 판정 자체 시험 : `python3 flow/flow02/selftest_run_flow02.py` (저장소 루트에서, 도구 없이). CDC 규칙 표를 못 읽는 보고서, 버스 스큐 Slack `nan`·`inf`·음수·숫자 아님, 실행 중에 바뀐 입력 파일을 가짜 입력으로 확인한다. 사례마다 준비 → 실행 → 기대값 비교로 풀어 썼다. 판정 함수나 보고서 읽는 방식을 고치면 다시 돌린다(모두 맞으면 종료 코드 0).
+- 판정 자체 시험 : `python3 flow/flow02/selftest_run_flow02.py` (저장소 루트에서, 도구 없이). CDC 규칙 표를 못 읽는 보고서, 버스 스큐 Slack `nan`·`inf`·음수·숫자 아님, 실행 중에 바뀐 입력 파일, 그레이 비트가 합쳐지거나 다른 레지스터에서 나가는 보고서(기준 6 ~ 8)를 가짜 입력으로 확인한다. 사례마다 준비 → 실행 → 기대값 비교로 풀어 썼다. 판정 함수나 보고서 읽는 방식을 고치면 다시 돌린다(모두 맞으면 종료 코드 0).
 - 콘솔에는 작업이 끝날 때마다 한 줄(작업 이름, 상태, 걸린 초, 사유 앞부분)이 나온다.
 
 | 종료 코드 | 뜻 |

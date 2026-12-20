@@ -46,7 +46,15 @@ if {$has_sync_2ff} {
 read_xdc $top_xdc
 
 # 3. 합성 : out of context (I/O 버퍼 없이 모듈만). generic이 있으면 최상위 parameter를 바꾼다
-if {$generic eq "none"} {
+#   async_fifo는 -keep_equivalent_registers를 붙인다. 그레이 포인터 맨 위 비트는 이진 포인터 맨 위 비트와 같은 값이라
+#   Vivado가 두 레지스터를 하나로 합치고, 그러면 set_bus_skew의 -from(wr_ptr_gray_reg*, rd_ptr_gray_reg*)이
+#   ADDR_W비트만 잡는다(2026-12-20 확인). 재사용 RTL에 FPGA 전용 속성을 넣지 않고 이 흐름의 합성 설정으로 막는다
+#   (0-2 설계 문서 7절 M5와 같은 원칙).
+if {$top eq "async_fifo" && $generic eq "none"} {
+   synth_design -top $top -part $part -mode out_of_context -keep_equivalent_registers
+} elseif {$top eq "async_fifo"} {
+   synth_design -top $top -part $part -mode out_of_context -keep_equivalent_registers -generic $generic
+} elseif {$generic eq "none"} {
    synth_design -top $top -part $part -mode out_of_context
 } else {
    synth_design -top $top -part $part -mode out_of_context -generic $generic
@@ -72,6 +80,13 @@ report_power             -file [file join $out_dir route_power.rpt]
 set worst_path [get_timing_paths -setup -max_paths 1 -nworst 1]
 puts "RESULT WNS_ns [get_property SLACK $worst_path]"
 puts "RESULT ASYNC_REG_cells [llength [get_cells -hier -filter {ASYNC_REG == TRUE}]]"
+
+# async_fifo : set_bus_skew -from이 잡는 그레이 포인터 셀 수 (방향마다 ADDR_W + 1이어야 모든 비트를 묶는다)
+if {$top eq "async_fifo"} {
+   set wr_gray [llength [get_cells -quiet wr_ptr_gray_reg*]]
+   set rd_gray [llength [get_cells -quiet rd_ptr_gray_reg*]]
+   puts "RESULT gray_cells wr $wr_gray rd $rd_gray"
+}
 
 # 7. 시뮬레이션용 넷리스트 : UNISIM 기본 소자로 된 Verilog (같은 TB로 xsim에서 돌린다)
 write_verilog -mode funcsim -force [file join $out_dir ${top}_funcsim.v]
