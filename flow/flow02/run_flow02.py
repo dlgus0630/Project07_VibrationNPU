@@ -198,12 +198,15 @@ def verilator_lint(folder, options, sources):
     return 'PASS', 'verilator --lint-only -Wall : no %Warning, no %Error'
 
 
-def xsim_tb(folder, sources, tb, generics, snapshot):
+def xsim_tb(folder, sources, tb, generics, snapshot, expected):
     """RTL과 TB를 xvlog -sv → xelab → xsim -runall로 돌린다. 돌려주는 값 : (작업 상태, 사유, 로그 이름 목록)
 
     generics : xelab에 넘기는 인수 목록 (예 : ['-generic_top', 'MUL_STAGES=2'])
+    expected : PASS 줄에 있어야 하는 글 (예 : 'MUL_STAGES 2 '). TB가 PASS 줄에 받은 parameter 값을 찍는다.
     판정 : xvlog·xelab은 sim_runner.judge_tool (오류면 ERROR),
            xsim은 sim_runner.judge_simulation(…, tb)를 matrix_status로 바꾼 값.
+           PASS여도 PASS 줄에 expected가 없으면 ERROR다. parameter 이름이 틀렸거나 값이 빠져
+           기본값으로 돈 결과를 요청한 조합의 PASS로 적지 않는다.
     """
     logs = []
 
@@ -226,19 +229,23 @@ def xsim_tb(folder, sources, tb, generics, snapshot):
                               folder, folder / 'xsim.log', TOOL_S)
     logs.append('xsim.log')
     status, reason = sim_runner.judge_simulation(xsim, tb)
+    if status == 'PASS' and expected not in reason:
+        return 'ERROR', f'xsim : PASS line does not show the requested parameter "{expected}" : {reason}', logs
     return matrix_status(status), f'xsim {status} : {reason}', logs
 
 
-def verilator_tb(folder, sources, tb, parameters):
+def verilator_tb(folder, sources, tb, parameters, expected):
     """verilator --binary --timing으로 RTL과 TB를 빌드해 실행한다. 돌려주는 값 : (작업 상태, 사유, 로그 이름 목록)
 
     parameters : TB 최상위 parameter (예 : ['-GMUL_STAGES=2'])
+    expected   : PASS 줄에 있어야 하는 글 (xsim_tb와 같다)
     판정 (0-1 매트릭스 vl_sim 열과 같은 규칙) :
         빌드 시간 초과, 빌드 종료 코드가 0이 아니거나 실행 파일 없음 → ERROR
         실행 시간 초과                                               → ERROR
         "TEST FAIL" 또는 "Assertion failed" 줄                       → FAIL
         실행 종료 코드가 0이 아님, %Error 줄                          → ERROR
         "TEST PASS <tb>" 줄이 정확히 하나가 아님                      → ERROR
+        PASS 줄에 expected가 없음                                     → ERROR
     TB의 $error는 Verilator에서 "%Error: … Assertion failed in … TCn FAIL : …"로 찍히고,
     기본 설정(+verilator+error+limit 1)에서는 첫 $error에서 시뮬레이션이 멈춘다.
     """
@@ -271,10 +278,12 @@ def verilator_tb(folder, sources, tb, parameters):
     passes = [line.strip() for line in lines if marker.search(line)]
     if len(passes) != 1:
         return 'ERROR', f'run : "TEST PASS {tb}" printed {len(passes)} times', logs
+    if expected not in passes[0]:
+        return 'ERROR', f'run : PASS line does not show the requested parameter "{expected}" : {passes[0]}', logs
     return 'PASS', 'run : ' + passes[0], logs
 
 
-def xsim_netlist(folder, netlist, tb_source, tb, generics, snapshot):
+def xsim_netlist(folder, netlist, tb_source, tb, generics, snapshot, expected):
     """Vivado funcsim 넷리스트에 RTL과 같은 TB를 붙여 xsim으로 돌린다. 돌려주는 값 : (작업 상태, 사유, 로그 이름 목록)
 
     명령 (FPGA README 4절) :
@@ -284,7 +293,8 @@ def xsim_netlist(folder, netlist, tb_source, tb, generics, snapshot):
         xsim <snapshot> -runall --nolog
     --relax : 넷리스트에는 parameter가 남지 않아, TB가 DUT에 넘기는 parameter가 VRFC 10-2861 오류가 된다.
               --relax로 경고로 바꾸고 넘긴 값은 무시된다. 그래서 넷리스트를 만든 generic과 TB parameter를 같게 돌린다.
-    판정 : xsim_tb와 같다.
+              TB 자신의 parameter는 그대로 받는다. PASS 줄의 expected는 TB가 요청한 값으로 돌았는지를 본다.
+    판정 : xsim_tb와 같다 (PASS 줄에 expected가 없으면 ERROR).
     """
     logs = []
 
@@ -314,6 +324,8 @@ def xsim_netlist(folder, netlist, tb_source, tb, generics, snapshot):
                               folder, folder / 'xsim.log', TOOL_S)
     logs.append('xsim.log')
     status, reason = sim_runner.judge_simulation(xsim, tb)
+    if status == 'PASS' and expected not in reason:
+        return 'ERROR', f'netlist xsim : PASS line does not show the requested parameter "{expected}" : {reason}', logs
     return matrix_status(status), f'netlist xsim {status} : {reason}', logs
 
 
@@ -416,6 +428,26 @@ def vivado_error(flow):
     if not re.search(r'^RESULT WNS_ns', output, re.MULTILINE):
         return 'vivado.log : no "RESULT WNS_ns" line (flow did not reach the end)'
     return ''
+
+
+def bound_parameter(output, name):
+    """합성 로그에서 최상위 parameter가 받은 값을 읽는다. 돌려주는 값 : 정수, 줄이 없거나 값을 못 읽으면 None
+
+    synth_design -generic으로 넘긴 값은 "Parameter <name> bound to: <값>" 줄로 나온다 (Vivado 2024.2 확인, 2026-12-20).
+    int unsigned parameter의 값은 32'b0…010처럼 2진으로 찍힌다. 10진 수로 찍히는 경우도 읽는다.
+    이름을 틀리게 넘기면 이 줄 대신 "WARNING: [Synth 8-3301] Unused top level parameter/generic <이름>"이 나오고
+    parameter는 기본값으로 합성된다.
+    """
+    match = re.search(r'^\s*Parameter ' + re.escape(name) + r' bound to: (\S+)', output, re.MULTILINE)
+    if match is None:
+        return None
+    value = match.group(1)
+    binary = re.fullmatch(r"\d+'b([01]+)", value)
+    if binary:
+        return int(binary.group(1), 2)
+    if value.isdigit():
+        return int(value)
+    return None
 
 
 def vivado_problems(output):
@@ -693,7 +725,8 @@ def run_tb_xsim_mac_pipe(folder, mul_stages):
     명령 : xvlog -sv --nolog mac_pipe.sv tb_mac_pipe.sv
            xelab --nolog --timescale 1ns/1ps tb_mac_pipe -generic_top "MUL_STAGES=n" -s tb_mac_pipe_ms<n>
            xsim tb_mac_pipe_ms<n> -runall --nolog
-    기준 : sim_runner.judge_simulation(…, 'tb_mac_pipe') PASS ("TEST PASS tb_mac_pipe" 한 줄, 그 뒤 $finish)
+    기준 : sim_runner.judge_simulation(…, 'tb_mac_pipe') PASS ("TEST PASS tb_mac_pipe" 한 줄, 그 뒤 $finish),
+           PASS 줄에 "MUL_STAGES n " (xsim_tb)
     """
     start = time.monotonic()
     folder.mkdir(parents=True)
@@ -702,7 +735,8 @@ def run_tb_xsim_mac_pipe(folder, mul_stages):
         return job_result(folder, start, 'ERROR', f'source missing: {missing}', [])
 
     status, reason, logs = xsim_tb(folder, [MAC_PIPE, TB_MAC_PIPE], 'tb_mac_pipe',
-                                   ['-generic_top', f'MUL_STAGES={mul_stages}'], f'tb_mac_pipe_ms{mul_stages}')
+                                   ['-generic_top', f'MUL_STAGES={mul_stages}'], f'tb_mac_pipe_ms{mul_stages}',
+                                   f'MUL_STAGES {mul_stages} ')
     return job_result(folder, start, status, reason, logs)
 
 
@@ -712,7 +746,7 @@ def run_tb_xsim_async_fifo(folder, wr_period, rd_period):
     명령 : xvlog -sv --nolog sync_2ff.sv async_fifo.sv tb_async_fifo.sv
            xelab --nolog --timescale 1ns/1ps tb_async_fifo -generic_top "WR_PERIOD=wr" -generic_top "RD_PERIOD=rd" -s …
            xsim … -runall --nolog
-    기준 : sim_runner.judge_simulation(…, 'tb_async_fifo') PASS
+    기준 : sim_runner.judge_simulation(…, 'tb_async_fifo') PASS, PASS 줄에 "WR_PERIOD wr ns RD_PERIOD rd ns" (xsim_tb)
     """
     start = time.monotonic()
     folder.mkdir(parents=True)
@@ -722,7 +756,8 @@ def run_tb_xsim_async_fifo(folder, wr_period, rd_period):
 
     status, reason, logs = xsim_tb(folder, [SYNC_2FF, ASYNC_FIFO, TB_ASYNC_FIFO], 'tb_async_fifo',
                                    ['-generic_top', f'WR_PERIOD={wr_period}', '-generic_top', f'RD_PERIOD={rd_period}'],
-                                   f'tb_async_fifo_{wr_period}_{rd_period}')
+                                   f'tb_async_fifo_{wr_period}_{rd_period}',
+                                   f'WR_PERIOD {wr_period} ns RD_PERIOD {rd_period} ns')
     return job_result(folder, start, status, reason, logs)
 
 
@@ -731,7 +766,7 @@ def run_tb_vl_mac_pipe(folder, mul_stages):
 
     명령 : verilator --binary --timing -GMUL_STAGES=n --top-module tb_mac_pipe --Mdir <작업 폴더>/obj_dir
            mac_pipe.sv tb_mac_pipe.sv 뒤 obj_dir/Vtb_mac_pipe
-    기준 : verilator_tb의 판정 (실행 종료 코드 0, "TEST PASS tb_mac_pipe" 한 줄, %Error 없음)
+    기준 : verilator_tb의 판정 (실행 종료 코드 0, "TEST PASS tb_mac_pipe" 한 줄, %Error 없음, PASS 줄에 "MUL_STAGES n ")
     """
     start = time.monotonic()
     folder.mkdir(parents=True)
@@ -740,7 +775,7 @@ def run_tb_vl_mac_pipe(folder, mul_stages):
         return job_result(folder, start, 'ERROR', f'source missing: {missing}', [])
 
     status, reason, logs = verilator_tb(folder, [MAC_PIPE, TB_MAC_PIPE], 'tb_mac_pipe',
-                                        [f'-GMUL_STAGES={mul_stages}'])
+                                        [f'-GMUL_STAGES={mul_stages}'], f'MUL_STAGES {mul_stages} ')
     return job_result(folder, start, status, reason, logs)
 
 
@@ -749,7 +784,7 @@ def run_tb_vl_async_fifo(folder, wr_period, rd_period):
 
     명령 : verilator --binary --timing -GWR_PERIOD=wr -GRD_PERIOD=rd --top-module tb_async_fifo --Mdir <작업 폴더>/obj_dir
            sync_2ff.sv async_fifo.sv tb_async_fifo.sv 뒤 obj_dir/Vtb_async_fifo
-    기준 : verilator_tb의 판정
+    기준 : verilator_tb의 판정 (PASS 줄에 "WR_PERIOD wr ns RD_PERIOD rd ns")
     """
     start = time.monotonic()
     folder.mkdir(parents=True)
@@ -758,7 +793,8 @@ def run_tb_vl_async_fifo(folder, wr_period, rd_period):
         return job_result(folder, start, 'ERROR', f'source missing: {missing}', [])
 
     status, reason, logs = verilator_tb(folder, [SYNC_2FF, ASYNC_FIFO, TB_ASYNC_FIFO], 'tb_async_fifo',
-                                        [f'-GWR_PERIOD={wr_period}', f'-GRD_PERIOD={rd_period}'])
+                                        [f'-GWR_PERIOD={wr_period}', f'-GRD_PERIOD={rd_period}'],
+                                        f'WR_PERIOD {wr_period} ns RD_PERIOD {rd_period} ns')
     return job_result(folder, start, status, reason, logs)
 
 
@@ -845,7 +881,8 @@ def run_fpga_mac_pipe(folder, mul_stages):
     명령 : vivado -mode batch -nojournal -nolog -source run_fpga.tcl
            -tclargs mac_pipe <작업 폴더>/out MUL_STAGES=n mac_pipe.xdc mac_pipe.sv
     기준 (FPGA README 3절 공통) :
-        ERROR : 시간 초과, 종료 코드가 0이 아님, "ERROR:" 줄, "RESULT WNS_ns" 줄 없음
+        ERROR : 시간 초과, 종료 코드가 0이 아님, "ERROR:" 줄, "RESULT WNS_ns" 줄 없음,
+                합성 로그에 "Parameter MUL_STAGES bound to: n" 줄이 없음 (bound_parameter)
         FAIL  : "CRITICAL WARNING:" 줄, "RESULT WNS_ns" 줄에 숫자 없음
     measurements : WNS, LUT, FF, LUTRAM, DSP, 전력 (기준이 아니라 기록)
     넷리스트 <작업 폴더>/out/mac_pipe_funcsim.v는 같은 실행의 gls_mac_pipe_ms<n>이 쓴다.
@@ -863,11 +900,18 @@ def run_fpga_mac_pipe(folder, mul_stages):
     error = vivado_error(flow)
     if error:
         return job_result(folder, start, 'ERROR', error, logs, measurements)
+    # 합성이 요청한 MUL_STAGES로 돌았는지 : 이름이 틀리면 경고 하나만 남기고 기본값으로 합성한다
+    bound = bound_parameter(flow['output'], 'MUL_STAGES')
+    if bound != mul_stages:
+        return job_result(folder, start, 'ERROR',
+                          f'vivado.log : no "Parameter MUL_STAGES bound to: {mul_stages}" line (read {bound}), '
+                          'synthesis did not take the requested generic', logs, measurements)
 
     problems = vivado_problems(flow['output'])
     if problems:
         return job_result(folder, start, 'FAIL', '; '.join(problems), logs, measurements)
-    return job_result(folder, start, 'PASS', 'vivado : no ERROR, no CRITICAL WARNING, RESULT WNS_ns read',
+    return job_result(folder, start, 'PASS',
+                      f'vivado : MUL_STAGES bound to {mul_stages}, no ERROR, no CRITICAL WARNING, RESULT WNS_ns read',
                       logs, measurements)
 
 
@@ -918,7 +962,7 @@ def run_gls_mac_pipe(folder, mul_stages):
     넷리스트 : 같은 실행 폴더의 fpga_mac_pipe_ms<n>/out/mac_pipe_funcsim.v.
                없으면 ERROR (fpga 작업을 같은 실행에서 돌려야 한다).
     넷리스트를 만든 MUL_STAGES와 TB의 MUL_STAGES가 같아야 한다 (xsim_netlist의 --relax 설명).
-    기준 : sim_runner.judge_simulation(…, 'tb_mac_pipe') PASS
+    기준 : sim_runner.judge_simulation(…, 'tb_mac_pipe') PASS, PASS 줄에 "MUL_STAGES n " (xsim_netlist)
     """
     start = time.monotonic()
     folder.mkdir(parents=True)
@@ -931,7 +975,8 @@ def run_gls_mac_pipe(folder, mul_stages):
                           f'netlist missing: {relative(netlist)} (fpga 작업을 같은 실행에서 돌려야 한다)', [])
 
     status, reason, logs = xsim_netlist(folder, netlist, TB_MAC_PIPE, 'tb_mac_pipe',
-                                        ['-generic_top', f'MUL_STAGES={mul_stages}'], f'gls_mac_pipe_ms{mul_stages}')
+                                        ['-generic_top', f'MUL_STAGES={mul_stages}'], f'gls_mac_pipe_ms{mul_stages}',
+                                        f'MUL_STAGES {mul_stages} ')
     return job_result(folder, start, status, reason, logs)
 
 
@@ -940,7 +985,7 @@ def run_gls_async_fifo(folder, wr_period, rd_period):
 
     넷리스트 : 같은 실행 폴더의 fpga_async_fifo/out/async_fifo_funcsim.v. 없으면 ERROR.
     넷리스트는 기본 parameter(DATA_W 8, ADDR_W 3)로 만들었고 TB 값도 같다.
-    기준 : sim_runner.judge_simulation(…, 'tb_async_fifo') PASS
+    기준 : sim_runner.judge_simulation(…, 'tb_async_fifo') PASS, PASS 줄에 "WR_PERIOD wr ns RD_PERIOD rd ns" (xsim_netlist)
     """
     start = time.monotonic()
     folder.mkdir(parents=True)
@@ -954,7 +999,8 @@ def run_gls_async_fifo(folder, wr_period, rd_period):
 
     status, reason, logs = xsim_netlist(folder, netlist, TB_ASYNC_FIFO, 'tb_async_fifo',
                                         ['-generic_top', f'WR_PERIOD={wr_period}', '-generic_top', f'RD_PERIOD={rd_period}'],
-                                        f'gls_async_fifo_{wr_period}_{rd_period}')
+                                        f'gls_async_fifo_{wr_period}_{rd_period}',
+                                        f'WR_PERIOD {wr_period} ns RD_PERIOD {rd_period} ns')
     return job_result(folder, start, status, reason, logs)
 
 

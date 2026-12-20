@@ -35,18 +35,18 @@ python3 flow/flow02/run_flow02.py --module async_fifo --only fpga  # async_fifo 
 | `lint_async_fifo` | 같은 린트, `sync_2ff.sv async_fifo.sv` | 같음 | 같음 |
 | `lint_formal_mac_pipe` | 같은 린트에 `-DFORMAL`, 설계 + 검사 모듈 + bind | 같음 | `formal/mac_pipe/README.md` 4절 |
 | `lint_formal_async_fifo` | 같음 (async_fifo) | 같음 | `formal/async_fifo/README.md` 4.2절 |
-| `tb_xsim_mac_pipe_ms1` ~ `_ms3` | xvlog → xelab `-generic_top "MUL_STAGES=n"` → xsim | `TEST PASS tb_mac_pipe` 한 줄, 그 뒤 `$finish` 또는 `$stop` 줄 (`sim_runner.judge_simulation`, 0-1 매트릭스와 같은 판정) | `tb/README.md` |
-| `tb_xsim_async_fifo_10_13`, `_13_10` | 같음, `WR_PERIOD`·`RD_PERIOD` 10/13 ns, 13/10 ns | `TEST PASS tb_async_fifo` | 같음 |
-| `tb_vl_mac_pipe_ms1` ~ `_ms3` | Verilator `--binary --timing -GMUL_STAGES=n` 빌드 뒤 실행 | 종료 코드 0, `TEST PASS` 한 줄, `%Error` 없음 (0-1 매트릭스 vl_sim 열과 같은 규칙) | 같음 |
-| `tb_vl_async_fifo_10_13`, `_13_10` | 같음, 두 클럭 비율 | 같음 | 같음 |
+| `tb_xsim_mac_pipe_ms1` ~ `_ms3` | xvlog → xelab `-generic_top "MUL_STAGES=n"` → xsim | `TEST PASS tb_mac_pipe` 한 줄, 그 뒤 `$finish` 또는 `$stop` 줄 (`sim_runner.judge_simulation`, 0-1 매트릭스와 같은 판정). PASS 줄에 `MUL_STAGES n ` | `tb/README.md` |
+| `tb_xsim_async_fifo_10_13`, `_13_10` | 같음, `WR_PERIOD`·`RD_PERIOD` 10/13 ns, 13/10 ns | `TEST PASS tb_async_fifo`. PASS 줄에 `WR_PERIOD wr ns RD_PERIOD rd ns` | 같음 |
+| `tb_vl_mac_pipe_ms1` ~ `_ms3` | Verilator `--binary --timing -GMUL_STAGES=n` 빌드 뒤 실행 | 종료 코드 0, `TEST PASS` 한 줄, `%Error` 없음 (0-1 매트릭스 vl_sim 열과 같은 규칙). PASS 줄에 `MUL_STAGES n ` | 같음 |
+| `tb_vl_async_fifo_10_13`, `_13_10` | 같음, 두 클럭 비율 | 같음. PASS 줄에 `WR_PERIOD wr ns RD_PERIOD rd ns` | 같음 |
 | `formal_mac_pipe_prove` | `sby -f --prefix … mac_pipe_prove.sby` (작업 m1 m2 m3를 한 번에) | 세 작업 모두 `DONE (PASS` | `formal/mac_pipe/README.md` 3절 |
 | `formal_mac_pipe_cover` | 같음, `mac_pipe_cover.sby` | 같음 | 같음 |
 | `formal_async_fifo_cover` | `sby -f -d … async_fifo_cover.sby` | `DONE (PASS` | `formal/async_fifo/README.md` 3절 |
 | `formal_async_fifo_prove` | 같음, `async_fifo_prove.sby` | 같음 | 같음 |
-| `fpga_mac_pipe_ms1` ~ `_ms3` | `run_fpga.tcl`, generic `MUL_STAGES=n`, `mac_pipe.xdc` | 종료 코드 0, `ERROR:`·`CRITICAL WARNING:` 줄 0, `RESULT WNS_ns <수>` 줄 있음 | `flow/fpga/README.md` 3절 |
+| `fpga_mac_pipe_ms1` ~ `_ms3` | `run_fpga.tcl`, generic `MUL_STAGES=n`, `mac_pipe.xdc` | 종료 코드 0, `ERROR:`·`CRITICAL WARNING:` 줄 0, `RESULT WNS_ns <수>` 줄 있음, 합성 로그에 `Parameter MUL_STAGES bound to: n` 줄 | `flow/fpga/README.md` 3절 |
 | `fpga_async_fifo` | `run_fpga.tcl`, generic 없음, `async_fifo.xdc` (`sync_2ff.xdc`는 스크립트가 읽음) | 위 공통 기준 + 아래 CDC 기준 다섯 가지 | 같음 |
-| `gls_mac_pipe_ms1` ~ `_ms3` | `fpga_mac_pipe_ms<n>`의 `mac_pipe_funcsim.v` + glbl + TB, xelab `--relax`, 넷리스트와 같은 MUL_STAGES | `TEST PASS tb_mac_pipe` | `flow/fpga/README.md` 4절 |
-| `gls_async_fifo_10_13`, `_13_10` | `fpga_async_fifo`의 넷리스트 + TB, 두 클럭 비율 | `TEST PASS tb_async_fifo` | 같음 |
+| `gls_mac_pipe_ms1` ~ `_ms3` | `fpga_mac_pipe_ms<n>`의 `mac_pipe_funcsim.v` + glbl + TB, xelab `--relax`, 넷리스트와 같은 MUL_STAGES | `TEST PASS tb_mac_pipe`. PASS 줄에 `MUL_STAGES n ` | `flow/fpga/README.md` 4절 |
+| `gls_async_fifo_10_13`, `_13_10` | `fpga_async_fifo`의 넷리스트 + TB, 두 클럭 비율 | `TEST PASS tb_async_fifo`. PASS 줄에 `WR_PERIOD wr ns RD_PERIOD rd ns` | 같음 |
 
 `fpga_async_fifo`의 CDC 기준 (FPGA README 3절, 0-2 설계 문서 1절 "CDC 구조") :
 
@@ -64,13 +64,15 @@ FPGA 작업은 기준과 따로 측정값을 기록한다 : WNS(콘솔 `RESULT W
 |---|---|
 | PASS | 기준을 채움 |
 | FAIL | 끝까지 돌았지만 기준을 못 채움 : 린트 경고, TB가 틀린 값을 찾음(`TEST FAIL`, `$error`), 증명 반례, 닿지 않은 cover, `CRITICAL WARNING`, CDC 기준 불합격 |
-| ERROR | 도구가 거부했거나 끝까지 돌지 못함 : 문법 오류, 시간 초과, 비정상 종료, `TEST PASS` 줄 없음, 소스 없음, 넷리스트 없음 |
+| ERROR | 도구가 거부했거나 끝까지 돌지 못함 : 문법 오류, 시간 초과, 비정상 종료, `TEST PASS` 줄 없음, 소스 없음, 넷리스트 없음. PASS 줄이나 합성 로그에 요청한 parameter 값이 없음 |
 
 - `formal_mac_pipe_*`는 세 작업 중 하나라도 FAIL이면 FAIL, 그렇지 않고 하나라도 PASS가 아니면 ERROR다.
 - sby 작업은 `DONE (PASS` 줄이 있어도 sby가 시간 초과로 끝나거나 종료 코드가 0이 아니면(신호로 끝남 포함) ERROR다. `DONE (` 줄을 읽지 못해도 ERROR다. 반례를 찾은 `DONE (FAIL`은 그대로 FAIL이다.
 - cover가 닿지 못하면 사유에 sby 요약의 "unreached cover statements:" 다음 줄들(cover 이름과 위치)을 붙인다.
 - 린트에서 `-Wall` 경고가 있으면 Verilator가 `%Error: Exiting due to N warning(s)`를 덧붙인다. 이 줄은 경고로 보고 FAIL로 한다. 다른 `%Error` 줄은 ERROR다. Verilator가 신호로 끝나면(종료 코드 음수) 경고가 있어도 ERROR다.
 - 사유 글에는 어긋난 것(보고서 이름, 줄, 값, 실패한 assertion)을 적는다.
+- TB 작업은 PASS 줄에 요청한 parameter 값(`MUL_STAGES n `, `WR_PERIOD wr ns RD_PERIOD rd ns`)이 있어야 PASS다. 없으면 ERROR(`PASS line does not show the requested parameter`)다. 이름을 틀리게 넘기면 xelab·Verilator가 그 값을 버리고 기본값(MUL_STAGES 1, 10/13)으로 돌아, 다른 조합의 PASS가 요청한 조합의 PASS로 적히기 때문이다. 넷리스트 시뮬레이션도 TB 자신의 parameter는 받으므로 같은 판정을 쓴다.
+- `fpga_mac_pipe_*`는 Vivado 합성 로그(`vivado.log`)에서 `Parameter MUL_STAGES bound to: <값>` 줄을 읽는다. Vivado 2024.2는 `int unsigned` 값을 `32'b00000000000000000000000000000010`처럼 2진으로 찍는다. 줄이 없거나 값이 다르면 ERROR다. 이름을 틀리게 넘기면 이 줄 대신 `WARNING: [Synth 8-3301] Unused top level parameter/generic <이름>`만 나오고 기본값으로 합성된다(2026-12-20 확인).
 
 ## 3. 걸리는 시간
 
