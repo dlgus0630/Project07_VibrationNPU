@@ -25,9 +25,9 @@ y = sat8( relu( round( (acc + bias) × M ÷ 2^s ) ) )        relu는 층의 활�
 | 단계 | 정의 | 결정 |
 |---|---|---|
 | 누산 | 곱(INT8 × INT8)을 더하고 A비트 2의 보수로 되돌아간다. 항마다 되돌리든 다 더한 뒤 한 번 되돌리든 값이 같다(2^A로 나눈 나머지 계산). 모델은 뒤의 방법으로 계산한다 | CA9, 0-2 M4 |
-| bias 더하기 | acc + bias. bias는 출력 채널마다 하나이고 bias 폭 ≤ A라 합은 A + 1비트 안이다. 되돌아가지 않는다 | CA8, CA9 |
-| 배율 | × M. M은 출력 채널마다 하나, W_M비트 부호 없는 정수(0 ~ 2^W_M − 1) | CA8 |
-| 반올림 | s ≥ 1이면 (v + 2^(s−1)) >> s (산술 오른쪽 시프트). 딱 반인 값은 +∞ 쪽(2.5 → 3, −2.5 → −2). s = 0이면 더할 값이 0이고 v 그대로다. s는 0 ~ 시프트 최댓값 | CA10 |
+| bias 더하기 | acc + bias. bias는 출력 채널마다 하나이고 bias 폭 ≤ A라 합은 A + 1비트 안이다. 되돌아가지 않는다 | CA8, CA9, CA17 |
+| 배율 | × M. M은 출력 채널마다 하나, W_M비트 부호 없는 정수(0 ~ 2^W_M − 1) | CA8, CA17 |
+| 반올림 | s ≥ 1이면 (v + 2^(s−1)) >> s (산술 오른쪽 시프트). 딱 반인 값은 +∞ 쪽(2.5 → 3, −2.5 → −2). s = 0이면 더할 값이 0이고 v 그대로다. s는 0 ~ 시프트 최댓값 | CA10, CA17 |
 | ReLU | 반올림한 넓은 폭의 값에 적용하고, 그 뒤에 포화한다. 아래 8비트만 남긴 값의 부호로 ReLU를 하면 다르다(200 → 127이어야 하는데 0xC8의 부호로는 0) | CA8 |
 | 포화 | INT8(−128 ~ 127)로 자른다 | CA9 |
 
@@ -38,17 +38,17 @@ y = sat8( relu( round( (acc + bias) × M ÷ 2^s ) ) )        relu는 층의 활�
 
 텐서는 `tensor[c][t]`(c 채널, t 길이 축 위치)이고 값은 Python 정수다. 층 계산은 누산 → 재양자화(1절) 두 단계다.
 
-아래에서 "승인 전"인 규칙은 구조 문서에 아직 결정 번호가 없는 것이다 [판단].
+"결정" 칸은 구조 문서 2절의 번호다. CA13 ~ CA17은 이 모델에서 정해 2026-12-21에 승인했다.
 
-| 층·항목 | 규칙 | 상태 |
+| 층·항목 | 규칙 | 결정 |
 |---|---|---|
-| CONV1D 출력 길이 | out_len = ⌊(in_len + 2 × pad − kernel) ÷ stride⌋ + 1. 나눗셈의 나머지만큼 끝 입력은 쓰지 않는다. 출력 위치 t의 창은 입력 위치 t × stride − pad부터 kernel개다. PyTorch `Conv1d(padding = pad)`와 같다 | 승인 전 |
-| CONV1D 패딩 | 입력 양쪽에 0을 pad개씩 붙인다. 0 ≤ pad ≤ kernel − 1이고 in_len + 2 × pad ≥ kernel이어야 한다. INT8 대칭 양자화라 0은 실수 0과 같다 | 승인 전 |
-| CONV1D stride | 1 이상의 정수면 계산한다. 하드웨어가 받는 stride 집합(시험은 1, 2, 4)은 REQ-05 범위라 1-2 사양 파일이 정한다 | — |
+| CONV1D 출력 길이 | out_len = ⌊(in_len + 2 × pad − kernel) ÷ stride⌋ + 1. 나눗셈의 나머지만큼 끝 입력은 쓰지 않는다. 출력 위치 t의 창은 입력 위치 t × stride − pad부터 kernel개다. PyTorch `Conv1d(padding = pad)`와 같다 | CA13 |
+| CONV1D 패딩 | 입력 양쪽에 0을 pad개씩 붙인다. 0 ≤ pad ≤ kernel − 1이고 in_len + 2 × pad ≥ kernel이어야 한다. INT8 대칭 양자화라 0은 실수 0과 같다 | CA13 |
+| CONV1D stride | 1 이상의 정수면 계산한다. 하드웨어가 받는 stride 집합(시험은 1, 2, 4)은 REQ-05 범위라 1-2 사양 파일이 정한다 | CA13 |
 | CONV1D 가중치 | `weights[out_c][in_c][tap]`, 누산 항 수 = in_ch × kernel | — |
-| GAP | 채널마다 길이 축 전체를 누산기에 더하고, 다른 층과 같은 재양자화(채널마다 bias, M, s)를 한다. 1 ÷ in_len은 컴파일러가 M ÷ 2^s에 넣는다. 나눗셈기가 없고 길이가 2의 거듭제곱이 아니어도 된다. 누산 항 수 = in_len(K_max 검사에 쓴다). 출력 길이 1 | 승인 전 |
-| FC | 입력 [in_ch][in_len] 전체가 출력 하나의 창이다. `weights[out_c][in_c][t]`(PyTorch에서 [C][L]을 펼친 순서 c × L + t와 같다). GAP 뒤면 in_len = 1. 누산 항 수 = in_ch × in_len. 출력 길이 1 | 승인 전 |
-| 결과 | 마지막 층 출력 길이가 1일 때 채널 값이 클래스 점수다. argmax는 같은 최댓값이 여럿이면 가장 작은 번호다 | 승인 전 |
+| GAP | 채널마다 길이 축 전체를 누산기에 더하고, 다른 층과 같은 재양자화(채널마다 bias, M, s)를 한다. 1 ÷ in_len은 컴파일러가 M ÷ 2^s에 넣는다. 나눗셈기가 없고 길이가 2의 거듭제곱이 아니어도 된다. 누산 항 수 = in_len(K_max 검사에 쓴다). 출력 길이 1 | CA14 |
+| FC | 입력 [in_ch][in_len] 전체가 출력 하나의 창이다. `weights[out_c][in_c][t]`(PyTorch에서 [C][L]을 펼친 순서 c × L + t와 같다). GAP 뒤면 in_len = 1. 누산 항 수 = in_ch × in_len. 출력 길이 1 | CA15 |
+| 결과 | 마지막 층 출력 길이가 1일 때 채널 값이 클래스 점수다. argmax는 같은 최댓값이 여럿이면 가장 작은 번호다 | CA16 |
 | 재양자화 표 | 층마다 출력 채널 수만큼 (bias, M, s). GAP은 채널 수만큼 | CA8 |
 
 ## 3. 범위 검사
@@ -58,7 +58,7 @@ y = sat8( relu( round( (acc + bias) × M ÷ 2^s ) ) )        relu는 층의 활�
 | 경우 | 예외 | 구조 문서 |
 |---|---|---|
 | 층 수, 채널, 길이, 커널, stride 가운데 0, 출력 길이 0 | `ModelRejected`, 원인 0 | EX1 |
-| 누산 항 수 > K_max, pad > kernel − 1 | `ModelRejected`, 원인 1 | EX2 |
+| 누산 항 수 > K_max, pad > kernel − 1 | `ModelRejected`, 원인 1 | EX2, CA13 |
 | 지원하지 않는 층 종류 | `ModelRejected`, 원인 2 | EX3 |
 | bias·M·s·가중치가 표 폭 밖 | `ParameterRangeError` (컴파일러가 거부) | CA8, CA9 |
 | 앞 층 출력과 다음 층 입력의 크기가 다름 | `ValueError` | — |
