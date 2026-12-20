@@ -54,6 +54,8 @@ Vivado 2024.2, Verilator 5.055, Yosys 0.71+234, slang 플러그인 12.1.0+42710c
 | r21_sync_read_mem | PASS | PASS | PASS | PASS | PASS | PASS | PASS | NA |
 | r22_procedural_for | PASS | PASS | PASS | PASS | ERROR | PASS | PASS | NA |
 
+R11 ~ R13(r11_counter_formal, r12_delay2, r13_bind)의 검사 구문은 `` `ifdef FORMAL`` 안에 있어 sby 밖 열에서는 컴파일되지 않았다. 그 열들의 PASS는 같은 파일의 회로 부분만 돌린 결과다(r13_bind는 R01의 설계와 TB를 다시 돌렸다). 그래서 `docs/sv_subset.md` 2절에는 그 칸을 해당 없음(—)으로 적는다. 판정은 sby 결과로 한다.
+
 음성 사례 `r01_negative`(선언하지 않은 net 두 곳)는 PASS로, 두 곳 모두 vl_lint의 `IMPLICIT` 경고로 잡혔다.
 
 ## 5. 이 사본에 없는 것
