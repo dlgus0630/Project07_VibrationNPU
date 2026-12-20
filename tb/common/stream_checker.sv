@@ -31,7 +31,7 @@ module stream_checker #(
    parameter int unsigned DATA_W     = 8,   // data 폭
    parameter int unsigned SIDE_W     = 1,   // 부가 신호를 이어 붙인 폭. 부가 신호가 없으면 1로 두고 1'b0을 잇는다
    parameter int unsigned CHECK_MODE = 0    // 0 = 보내는 쪽 검증 (assert), 1 = 받는 쪽 검증 (assume)
-                                            // 다른 값은 쓰지 않는다 (0과 같이 assert로 동작한다)
+                                            // 다른 값이면 엘라보레이션에서 $fatal로 멈춘다
 ) (
    input  logic              clk,     // 스트림이 쓰는 클럭
    input  logic              rst,     // 그 도메인에 동기된 리셋 (active high)
@@ -140,7 +140,7 @@ module stream_checker #(
          end
 
       end
-      else begin : g_assert
+      else if (CHECK_MODE == 0) begin : g_assert
 
          // S2 : 멈춘 다음 에지에 valid '1', data 그대로 (보내는 쪽 검증)
          always @(posedge clk) begin : s2_proc
@@ -179,6 +179,12 @@ module stream_checker #(
                end
             end
          end
+
+      end
+      else begin : g_bad_mode
+
+         // 0과 1 밖의 값 : 아무 규칙도 보지 않은 채 지나가지 않게 엘라보레이션에서 멈춘다
+         $fatal(1, "CHECK_MODE %0d out of range, expected 0 or 1", CHECK_MODE);
 
       end
    endgenerate
