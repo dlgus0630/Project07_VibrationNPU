@@ -15,7 +15,7 @@
 | 보고서 | 면적(셀, 이용률), 목표 클럭에서의 WNS·TNS, 전력 |
 | 검사 | 흐름이 제공하는 DRC·LVS를 통과한다. 제공하지 않는 검사는 "하지 않음"으로 적는다 |
 | 게이트 수준 시뮬레이션 | 같은 TB가 합성 넷리스트에서 PASS한다. 배선 뒤 지연(SDF)을 넣지 않으면 "기능 확인용, 지연 미포함"으로 적는다 |
-| CDC 구조 (async_fifo, FPGA) | Vivado 합성 뒤 `report_cdc`에서 두 방향 모두 끝점이 전부 Safe이고(Unsafe·Unknown 0), ASYNC_REG 누락(No ASYNC_REG 열)이 0이다. 나와도 되는 규칙은 CDC-3(Info)과 CDC-6(Warning, 그레이 포인터 버스)뿐이다. Critical은 0건, ASYNC_REG 누락 규칙 CDC-2·CDC-5도 0건이다 (2026-12-14 추가, 5절). ASIC 흐름(OpenROAD)에는 같은 검사가 없어 CDC 구조는 이 FPGA 결과로만 판정한다 |
+| CDC 구조 (async_fifo, FPGA) | Vivado 합성 뒤 `report_cdc`에서 두 방향 모두 끝점이 전부 Safe이고(Unsafe·Unknown 0), ASYNC_REG 누락(No ASYNC_REG 열)이 0이다. 나와도 되는 규칙은 CDC-3(Info)과 CDC-6(Warning, 그레이 포인터 버스)뿐이다. Critical은 0건, ASYNC_REG 누락 규칙 CDC-2·CDC-5도 0건이다 (2026-12-14 추가, 5절). ASIC 흐름(OpenROAD)에는 같은 검사가 없어 CDC 구조는 이 FPGA 결과로만 판정한다. 2026-12-20 추가 : 그레이 포인터의 모든 비트가 그레이 레지스터에서 나가는지도 본다. `set_bus_skew -from`이 잡는 `wr_ptr_gray_reg*`·`rd_ptr_gray_reg*` 셀 수가 방향마다 ADDR_W + 1(콘솔 `RESULT gray_cells`), `route_bus_skew.rpt`의 두 제약 모두 `Endpoints`가 ADDR_W + 1, `route_cdc.rpt`의 CDC-6 행이 방향마다 그레이 포인터 ADDR_W + 1비트를 모두 덮고 행마다 비트 i → 비트 i다 (`flow/flow02/README.md` 2절 기준 6 ~ 8, `flow/fpga/README.md` 3절) |
 
 시간 제한 : ASIC 흐름이 1주 안에 끝나지 않으면 대안 흐름으로 바꾸고, 2주를 넘기면 "Yosys 합성 + 정적 타이밍"까지만 하고 그렇게 적는다.
 
@@ -170,7 +170,7 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 | TB | Project07 TB 표준 형식. mac_pipe는 `acc_out`을 리셋 직후 확인하지 않는다(D6 : 데이터 경로는 리셋하지 않을 수 있고, 리셋 뒤 첫 입력은 `clear`와 함께 온다). `acc_valid`는 리셋 직후부터 확인한다. mac_pipe : 리셋, clear 시작, 누산, 음수 곱, 양 끝 값(−128 × −128 등), in_valid 0일 때 유지, MUL_STAGES 1·2·3 각각. 2026-12-14 보강 : 누산 도중 네 항을 더 읽어 출력 비트를 가르고, 연속 두 clear, 곱이 0인 유효 항, 유효하지 않은 clear, 음수 쪽 되돌아감, 파이프라인이 찬 채로 리셋을 더했다. async_fifo : 하나 쓰고 읽기, 8개 채워 full, 다 꺼내 empty, full에서 쓰기 무시, empty에서 읽기 무시, 두 클럭 비율 두 가지 이상(예 : 10 ns·13 ns, 13 ns·10 ns). 2026-12-14 보강 : 깃발이 일찍 바뀌지 않는 하한, 데이터가 있는 채로 다시 리셋, 하나만 든 채로 기다림을 더했다 | 기대값은 사양에서 직접 계산한 값을 TC마다 적는다 |
 | 형식 검증 | mac_pipe : acc_valid 시점(리셋 우선 포함), 결과 값(clear·누산·26비트 되돌아감), 결과 없는 클럭의 유지 (2026-12-14 추가). async_fifo : full에서 쓰기가 막힘, empty에서 읽기가 막힘, 그레이 포인터가 클럭마다 최대 1비트 바뀜, 데이터가 순서대로 나옴. 각 단언에 cover를 붙여 도달을 확인한다 | 두 클럭 사전 확인(2026-12-13, 저장소 밖 2단 동기화 예제) : slang + sby `multiclock on`에서 `$past`는 그 블록의 클럭 기준으로 만들어진다. `smtbmc yices` prove는 참 속성에서 귀납이 막혀 UNKNOWN이었고, bmc와 `abc pdr` prove는 참 PASS·거짓 FAIL로 맞았다. 그래서 async_fifo의 prove는 `abc pdr`로 한다. multiclock의 depth는 전역 단계 수로 보인다 [미확인]. cover 모드는 0-1에서 쓰지 않았다 |
 | 뮤테이션 | async_fifo MV7(full 판정의 상위 비트 반전 누락), MV8(그레이 변환식). mac_pipe : clear 지연 누락, 부호 확장을 0 확장으로 | 버리는 작업 사본에서만 한다 |
-| CDC 구조 검사 | async_fifo : Vivado `report_cdc`, 기준은 1절. 동기화 단 수와 ASYNC_REG는 형식 검증과 TB가 보지 못한다(준안정 상태가 없어 1단이어도 기능 결과가 같다) | 2026-12-14 저장소 밖 확인(xc7z020clg400-1, out_of_context) : 확인용 구현은 두 방향 끝점 4개씩 모두 Safe(CDC-3, CDC-6). 동기화 1단 사본은 rd_clk → wr_clk 끝점 8개가 Unknown(CDC-1, CDC-4 Critical). ASYNC_REG를 뺀 사본은 Safe지만 CDC-2·CDC-5 Warning, No ASYNC_REG 4개씩, `report_methodology` TIMING-10. 제약을 `set_clock_groups -asynchronous`로 하든 두 클럭 사이 `set_max_delay -datapath_only`로 하든 판정은 같았다. OOC에서는 메모리 → `rd_data`가 출력 포트에서 끝나 끝점이 아니다. 받는 레지스터와 함께 합성하면 이 경로가 따로 보고될 수 있다 [미확인] |
+| CDC 구조 검사 | async_fifo : Vivado `report_cdc`, 기준은 1절. 형식 검증은 동기화 단 수와 ASYNC_REG를 보지 못한다(준안정 상태가 없어 1단이어도 기능 결과가 같다). TB는 건너는 지연을 상승 에지 수로 정확히 재므로(7절 F7) 동기화 단이 모자라면 잡는다(2026-12-20). ASYNC_REG는 `report_cdc`로만 본다 | 2026-12-14 저장소 밖 확인(xc7z020clg400-1, out_of_context) : 확인용 구현은 두 방향 끝점 4개씩 모두 Safe(CDC-3, CDC-6). 동기화 1단 사본은 rd_clk → wr_clk 끝점 8개가 Unknown(CDC-1, CDC-4 Critical). ASYNC_REG를 뺀 사본은 Safe지만 CDC-2·CDC-5 Warning, No ASYNC_REG 4개씩, `report_methodology` TIMING-10. 제약을 `set_clock_groups -asynchronous`로 하든 두 클럭 사이 `set_max_delay -datapath_only`로 하든 판정은 같았다. OOC에서는 메모리 → `rd_data`가 출력 포트에서 끝나 끝점이 아니다. 받는 레지스터와 함께 합성하면 이 경로가 따로 보고될 수 있다 [미확인] |
 | 린트 | Verilator `--lint-only -Wall`, 경고 0 | 결정 A의 선언하지 않은 net 검출 포함 |
 | 게이트 수준 시뮬레이션 | Vivado funcsim 넷리스트, ASIC 합성 넷리스트 + SKY130 셀 Verilog 모델, 같은 TB | 최상위 포트가 1차원 벡터라 같은 TB가 붙는다(결정 B) |
 
@@ -187,10 +187,10 @@ INT8 × INT8 곱을 26비트로 누산한다. 곱셈 경로의 파이프라인 �
 | `flow/flow02/` | 흐름 시험 실행기 : 린트, TB(xsim·Verilator), 형식 검증, FPGA 흐름, funcsim 넷리스트 시뮬레이션 29개 작업을 명령 하나로 돌리고 작업마다 PASS·FAIL·ERROR를 정한다. README (2026-12-14 추가) |
 | `flow/asic/`, `constraints/asic/` | ORFS 설계 설정(`mac_pipe/`, `async_fifo/`의 `config.mk`, `constraints/asic/<모듈>.sdc`)과 실행기 `run_asic.py`(흐름 → DRC → LVS → STA 점검, PASS·FAIL·ERROR), README 7절 (2026-12-14 추가) |
 
-- 논리 없는 포트 스텁(저장소 밖)으로 xsim·Verilator 컴파일과 실행, sby 실행까지만 확인했다. 스텁에서 나온 FAIL은 TB와 검사기가 맞는지를 말해 주지 않는다. TB의 타이밍 가정(지연 대기, 도메인을 건너는 클럭 수 2 ~ 4, 위의 걸리는 쪽 규칙)과 결함 검출력은 작업자 RTL이 생긴 뒤 확인한다.
+- 논리 없는 포트 스텁(저장소 밖)으로 xsim·Verilator 컴파일과 실행, sby 실행까지만 확인했다. 스텁에서 나온 FAIL은 TB와 검사기가 맞는지를 말해 주지 않는다. TB의 타이밍 가정(지연 대기, 도메인을 건너는 지연은 받아들인 에지 뒤 반대 도메인 3번째 상승 에지(7절 F7), 위의 걸리는 쪽 규칙)과 결함 검출력은 작업자 RTL이 생긴 뒤 확인한다.
 - mac_pipe는 2026-12-14에 저장소 밖 확인용 구현으로 TB와 형식 검증을 맞대어 보았다. TB는 MUL_STAGES 1·2·3에서 PASS, 형식 검증은 세 작업 모두 증명되었고, 결함 6가지를 둘 다 잡았다(`formal/mac_pipe/README.md` 4절). 확인용 구현은 저장소에 넣지 않는다.
-- async_fifo도 2026-12-14에 같은 방법으로 맞대어 보았다. TB는 두 클럭 비율에서 PASS, prove는 약 15분에 증명, 결함 7가지 중 6가지를 둘 다 잡았다. 남은 하나(동기화 1단)는 기능 결과를 바꾸지 않아 형식 검증과 TB로는 보이지 않고, Vivado `report_cdc`에서 Critical로 잡혔다(`formal/async_fifo/README.md` 4절).
-- 2026-12-14에 두 TB를 보강하고(mac_pipe TC11 ~ TC15, async_fifo TC9 ~ TC10, 기존 TC에는 확인만 더함) 저장소 밖 결함 사본으로 다시 맞대어 보았다. mac_pipe는 비트 교환 55개와 기능 결함 12개를 모두 새 TB가 잡았고(보강 전에는 하나도 못 잡았다), async_fifo는 결함 5종을 두 주기 조합에서 돌려 동기화 1단과 13/10의 읽기 쪽 재리셋 잔류를 뺀 나머지를 잡았다. 그 둘이 왜 안 보이는지는 `tb/README.md`에 적었다.
+- async_fifo도 2026-12-14에 같은 방법으로 맞대어 보았다. TB는 두 클럭 비율에서 PASS, prove는 약 15분에 증명, 결함 7가지 중 6가지를 둘 다 잡았다. 남은 하나(동기화 1단)는 기능 결과를 바꾸지 않아 형식 검증과 TB로는 보이지 않고, Vivado `report_cdc`에서 Critical로 잡혔다(`formal/async_fifo/README.md` 4절). 2026-12-20 지연 측정을 F7로 바꾼 뒤로는 TB가 잡는다(`tb/README.md`).
+- 2026-12-14에 두 TB를 보강하고(mac_pipe TC11 ~ TC15, async_fifo TC9 ~ TC10, 기존 TC에는 확인만 더함) 저장소 밖 결함 사본으로 다시 맞대어 보았다. mac_pipe는 비트 교환 55개와 기능 결함 12개를 모두 새 TB가 잡았고(보강 전에는 하나도 못 잡았다), async_fifo는 결함 5종을 두 주기 조합에서 돌려 동기화 1단과 13/10의 읽기 쪽 재리셋 잔류를 뺀 나머지를 잡았다. 그 둘이 왜 안 보이는지는 `tb/README.md`에 적었다. 2026-12-20 지연 측정을 F7로 바꾸고 TC9b를 더한 뒤로는 둘 다 TB가 잡는다.
 - 형식 검증의 임의 순번 `chosen`은 리셋·initial 없이 자기 값을 유지하는 레지스터로 만든다. slang 앞단에서 `(* anyconst *)`는 단계마다 바뀌는 값이 되었고, `$anyconst`·`rand const`는 거부되었다(저장소 밖 사전 확인).
 
 ## 6. 예측 기록 (측정 전에 작업자가 적는다)
