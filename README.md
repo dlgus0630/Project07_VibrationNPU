@@ -12,7 +12,7 @@ Zybo Z7-20에서 모터 진동을 분류하는 프로그래머블 INT8 NPU를 Sy
 |---|---|---|---|
 | 0-1 | 도구별 SystemVerilog 문법 지원 시험과 사용 범위 결정 | 끝남 (2026-12-13 승인) | [SV 사용 범위](docs/sv_subset.md), [실행 증거](docs/evidence/sv_matrix_2026-12-13/README.md) |
 | 0-2 | 작은 모듈 두 개(`mac_pipe`, `async_fifo`)로 린트 → 시뮬레이션 → 형식 검증 → FPGA → ASIC 흐름 시험 | 진행 중. 설계 문서, TB, 형식 검사기, 실행기는 준비됐고 RTL은 작성 전이다 | [0-2 설계](docs/0-2_flow_test_design.md), [실행기](flow/flow02/README.md) |
-| 1 | 요구사항, 성능 모델, 코어 RTL | 진행 중. 요구사항과 구조 초안(결정 CA1, CA4 ~ CA19 승인), 비트 정확 기준 모델(1-3), 성능 모델 v0(1-4) 코드가 준비됐다. 계산값(1-1), 단일 사양 파일(1-2), 코어 RTL은 다음이다 | [요구사항](docs/requirements.md), [구조](docs/architecture.md), [기준 모델](model/ref/README.md), [성능 모델](model/perf/README.md) |
+| 1 | 요구사항, 성능 모델, 코어 RTL | 진행 중. 요구사항과 구조 초안(결정 CA1, CA4 ~ CA24 승인), 비트 정확 기준 모델(1-3), 성능 모델 v0(1-4), 단일 사양 파일과 생성기(1-2, 값은 1-1 뒤에 채움), 코어 이식성 검사가 준비됐다. 계산값(1-1)과 코어 RTL은 다음이다 | [요구사항](docs/requirements.md), [구조](docs/architecture.md), [기준 모델](model/ref/README.md), [성능 모델](model/perf/README.md), [사양](spec/README.md), [이식성 검사](flow/lint/README.md) |
 | 2 | 비트 폭·파이프라인 탐색, 검증 강화 | 예정 | — |
 | 3 | 컴파일러와 모델 교체, 센서 입력, PS 소프트웨어 | 예정 | — |
 | 4 | 클럭 도메인 분리, ASIC 전체 흐름, 에너지 | 예정 | — |
@@ -27,7 +27,8 @@ Zybo Z7-20에서 모터 진동을 분류하는 프로그래머블 INT8 NPU를 Sy
 | [`tb/`](tb/) | 검증 | 자가 판정 시뮬레이션 TB |
 | [`formal/`](formal/) | 검증 | SymbiYosys 형식 검증 검사기와 `.sby` |
 | [`constraints/`](constraints/) | 구현 | FPGA `.xdc`, ASIC `.sdc` |
-| [`flow/`](flow/) | 구현 | FPGA(Vivado), ASIC(ORFS), 0-2 흐름 실행기, SV 호환 시험, 공용 실행 도구(`flow/common/`) |
+| [`flow/`](flow/) | 구현 | FPGA(Vivado), ASIC(ORFS), 0-2 흐름 실행기, SV 호환 시험, 코어 이식성 검사(`flow/lint/`), 공용 실행 도구(`flow/common/`) |
+| [`spec/`](spec/) | 기준 | 단일 사양 파일(`accel_spec.toml`)과 생성기. RTL·기준 모델·PS가 쓸 SV 패키지, Python 모듈, C 헤더를 만든다 |
 | [`model/`](model/) | 기준 | v1 실측 데이터셋과 단순 기준선(`model/baseline/`), 비트 정확 기준 모델과 시험 벡터 생성(`model/ref/`), 성능 모델(`model/perf/`) |
 
 ## 재현 방법
@@ -49,6 +50,9 @@ python3 flow/asic/run_asic.py --design mac_pipe --mul-stages 1   # ASIC 흐름 (
 python3 flow/asic/run_asic.py --design async_fifo
 python3 -B -m unittest discover -s model/ref -p 'test_*.py'    # 기준 모델 시험
 python3 -B -m unittest discover -s model/perf -p 'test_*.py'   # 성능 모델 시험
+python3 -B -m unittest discover -s spec -p 'test_*.py'         # 사양 생성기 시험
+python3 -B -m unittest discover -s flow/lint -p 'test_*.py'    # 이식성 검사 시험
+python3 -B flow/lint/check_portability.py rtl/core             # 코어 RTL 이식성 검사 (rtl/core가 없으면 종료 코드 2)
 ```
 
 RTL 파일이 없으면 그 파일이 필요한 작업만 ERROR(`source missing`)로 끝나고 나머지는 그대로 돕니다. 넷리스트 시뮬레이션(gls)은 같은 실행의 FPGA 작업이 만든 넷리스트를 쓰므로, FPGA 작업이 RTL 없이 끝나면 ERROR(`netlist missing`)가 됩니다. 선택 인수는 [0-2 실행기](flow/flow02/README.md), [ASIC 흐름](flow/asic/README.md), [SV 호환 시험](flow/sv_matrix/README.md)에 있습니다.
