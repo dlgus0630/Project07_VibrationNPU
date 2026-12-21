@@ -87,6 +87,7 @@ error_count = error_count + dut.u_stream_checker.s2_fail_count + dut.u_stream_ch
 - `stream_send_change_data`는 `out_ready`를 읽지 않는 것이 결함이라 Verilator `-Wall` 린트가 `UNUSEDSIGNAL out_ready`를 낸다. 시험 모듈이라 그대로 둔다.
 - 시뮬레이션 TB `tb_stream_checker.sv`는 같은 스트림에 받는 쪽 검증(`CHECK_MODE 1`) 검사기 `u_assume_checker`를 하나 더 직접 붙여, 시뮬레이션에서 assume 모드도 같은 FAIL을 내는지 본다.
 - 형식 검증의 받는 쪽 검증 시험 `stream_checker_assume_test.sv`는 스트림 신호를 모두 자유 입력으로 두고, assume 검사기와 assert 검사기를 같은 신호에 붙인다. 가정이 있으면 단언이 증명되고(`assume_on` PASS), 가정을 빼면 반례가 나와야 한다(`assume_off` FAIL).
+- 자체 시험에 따로 없는 경우(2026-12-21 대조) : 리셋 첫 에지에 `valid`와 `ready`가 모두 1인 경우(S1의 제외), 리셋이 이어지는 동안에만 `valid`를 올리는 송신기(S4의 지속 리셋), `ready`가 `valid`를 조합으로 따르는 수신기(S3의 허용 방향). 규칙과 검사식이 어긋난 곳은 없었다. 1단계 코어에서 실행기에 넣을 때 송신기를 더할지 정한다.
 
 ### 3.2 시뮬레이션
 
