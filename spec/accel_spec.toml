@@ -1,0 +1,764 @@
+# 가속기 단일 사양 (1-2)
+#
+# 이 파일 하나에서 SV 패키지, Python 모듈, C 헤더를 만든다(spec/gen_spec.py). 형식은 spec/README.md에 있다.
+# 결정 번호(CA, EX, REQ)는 docs/architecture.md와 docs/requirements.md의 번호다.
+#
+# 값 없음 표시 : 아직 정하지 않은 값은 "[미정] <정할 단계>" 문자열로 둔다(예 : "[미정] 1-1").
+# 키는 지우지 않는다. 생성기는 이 표시가 하나라도 있으면 빠진 값을 모두 적고 종료 코드 3으로 멈추며 아무것도 쓰지 않는다.
+#
+# 이 파일에는 1-1 계산값(창 길이, 판정 주기, PE 수, 버퍼 크기, 지연 목표, 클럭, REQ-05 최댓값, K_max)을 넣지 않았다.
+# 구조, 규칙, 결정 번호, 근거만 채웠다. 값은 1-1 계산 뒤(일부는 2단계 비트 폭 스윕, 3단계) 채운다.
+
+format_version = 1
+
+
+# ---------------------------------------------------------------------------
+# REQ-05 프로그래머블 범위의 최댓값
+# ---------------------------------------------------------------------------
+# 컴파일러는 이 범위 밖 모델을 거부하고, 하드웨어는 RUN·START 때 디스크립터를 검사한다(EX1 ~ EX3).
+# 디스크립터 필드 폭은 이 값에서 계산한다(README 2절). 단위가 없는 값은 개수다.
+[range]
+layers_max = "[미정] 1-1"           # 층 수 최댓값. 디스크립터 표 깊이, ERR_INFO 층 번호 폭
+input_channels_max = "[미정] 1-1"   # 모델 입력 채널 최댓값. REQ-05가 자이로까지로 적었다. 1-1에서 다른 최댓값과 함께 넣는다
+layer_channels_max = "[미정] 1-1"   # 층 채널(in_ch, out_ch) 최댓값. 클래스 수도 이 안이다(CA16)
+input_length_max = "[미정] 1-1"     # 입력 길이 최댓값(창의 샘플 수 N_s). 모든 층의 입력·출력 길이도 이 값을 넘지 않는다
+kernel_max = "[미정] 1-1"           # CONV1D 커널 최댓값. pad 최댓값은 kernel_max − 1이다(CA13, rules.padding)
+stride_set = "[미정] 1-1"           # 하드웨어가 받는 stride 집합. 오름차순 정수 목록(CA13)
+k_max = "[미정] 1-1"                # 누산 항 수 최댓값 K_max. CONV1D in_ch × k, FC in_ch × in_len, GAP in_len (CA9, EX2)
+output_tensor_max = "[미정] 1-1"    # 층 출력 텐서 최댓값 out_ch × out_len (바이트, INT8). 활성화 버퍼 하나의 하한(CA3)
+weights_max = "[미정] 1-1"          # 모델 가중치 합의 최댓값 (바이트, INT8). 가중치 버퍼의 하한(CA3, CA6)
+macs_max = "[미정] 1-1"             # 추론당 MAC 최댓값. 컴파일러 거부 검사에 쓴다
+
+
+# ---------------------------------------------------------------------------
+# 하드웨어 parameter
+# ---------------------------------------------------------------------------
+[hardware]
+pe_count = "[미정] 1-1"             # PE 수 N (CA2). 데이터 흐름은 출력 고정(CA1)
+acc_width = "[미정] 1-1"            # 누산기 폭 A, 부호 포함 (CA9). 검사 : A ≥ A_min = ⌊log2 K_max⌋ + 16
+bias_width = "[미정] 1-1·2단계"     # bias 표 폭, 부호 포함 (CA17). 검사 : bias 폭 ≤ A (CA9)
+mult_width = "[미정] 1-1·2단계"     # 재양자화 배율 M의 폭 W_M, 부호 없음 (CA8, CA17)
+shift_max = "[미정] 1-1·2단계"      # 오른쪽 시프트 s의 최댓값 (CA10, CA17). 검사 : s 최댓값 ≤ A + 1 (덧셈기 폭 A + 1 + W_M)
+mul_stages = "[미정] 1-1·2단계"     # 곱셈 파이프라인 단수 MUL_STAGES, 1 이상 (0-2 M2)
+requant_units = "[미정] 1-1"        # 재양자화기 수 R. 1 또는 N (CA8, CA18)
+clk_sys_hz = "[미정] 1-1"           # clk_sys 주파수 (Hz, 정수). AXI-Lite, 레지스터, 센서 스트림 엔진, 안전 감시기 (REQ-07)
+clk_c_hz = "[미정] 1-1"             # clk_c 주파수 (Hz, 정수). 입력 링 버퍼, 가속기. 1 ~ 3단계는 clk_sys와 같은 클럭 (구조 1.3절)
+
+
+# ---------------------------------------------------------------------------
+# 온칩 버퍼 깊이 (CA3)
+# ---------------------------------------------------------------------------
+# 디스크립터 표 깊이는 range.layers_max다(따로 두지 않는다).
+[buffer]
+input_ring_depth = "[미정] 1-1"     # 입력 링, 채널마다 샘플 수. 구조 1.2절 : ≥ N_s + 홉 + 여유. 검사 : ≥ input_length_max
+activation_depth = "[미정] 1-1"     # 활성화 A, B 각각의 바이트 (핑퐁 두 벌). 검사 : ≥ output_tensor_max
+weight_depth = "[미정] 1-1"         # 가중치 버퍼 바이트 (한 벌, 실행 전 한 번 적재, CA6). 검사 : ≥ weights_max
+requant_depth = "[미정] 1-1"        # 재양자화 표 항목 수 (출력 채널 하나에 항목 하나, CA8). 모델의 출력 채널 합을 담는다
+result_depth = "[미정] 1-1"         # 결과 버퍼 바이트 (마지막 층 출력, 클래스 점수 INT8)
+
+
+# ---------------------------------------------------------------------------
+# PS heartbeat (CA11, EX14)
+# ---------------------------------------------------------------------------
+# PS가 HEARTBEAT 레지스터의 KICK을 period_us마다 쓴다. timeout_us 동안 KICK이 없으면 ERR_STATUS.HB_LOST, STATUS.HB_OK 0.
+# 감시 시간 초과 값은 v1 값에서 출발해 3단계에서 정한다(CA11).
+[heartbeat]
+period_us = "[미정] 3단계"          # heartbeat 주기 (µs, 정수)
+timeout_us = "[미정] 3단계"         # 감시 시간 초과 (µs, 정수). 생성기는 clk_sys 사이클 수로도 낸다
+timeout_min_periods = 2             # 검사 규칙 : timeout_us ≥ timeout_min_periods × period_us. 한 번 늦은 heartbeat로 HB_LOST가 서지 않게 한다 [판단]
+
+
+# ---------------------------------------------------------------------------
+# 산술과 층 규칙 : 숫자가 아니라 규칙 이름과 결정 번호로 적는다
+# ---------------------------------------------------------------------------
+# 생성기는 승인된 규칙 이름만 받고, 생성물에 규칙 상수(RULE_*)와 거기서 나오는 수(SAT_MIN, SAT_MAX 등)를 낸다.
+# 정의는 기준 모델 model/ref/README.md 1·2절이다. 다른 규칙으로 바꾸려면 결정을 다시 열고 기준 모델, 생성기, RTL을 함께 고친다.
+[rules]
+rounding = { rule = "add_half_shift", decision = "CA10" }           # s ≥ 1이면 (v + 2^(s−1)) >>> s, s = 0이면 v
+saturation = { rule = "int8", decision = "CA9" }                    # 재양자화 출력을 −128 ~ 127로 포화
+relu_position = { rule = "before_saturation", decision = "CA8" }    # ReLU는 반올림한 넓은 값에 적용하고 그 뒤에 포화
+accumulator = { rule = "wrap", decision = "CA9" }                   # 누산기는 A비트 2의 보수로 되돌아감 (넘치지 않는 폭으로 둔다)
+requant_scope = { rule = "per_output_channel", decision = "CA8" }   # 출력 채널마다 bias, M, s
+multiplier_sign = { rule = "unsigned", decision = "CA17" }          # M은 W_M비트 부호 없는 정수
+padding = { rule = "symmetric_zero", decision = "CA13" }            # 양쪽에 0을 pad개, 0 ≤ pad ≤ kernel − 1
+fc_weight_order = { rule = "out_in_position", decision = "CA15" }   # FC 가중치 [out][c][t]
+gap_mode = { rule = "single_pe", decision = "CA19" }                # GAP은 채널씩 PE 하나, 가중치 자리에 상수 1
+argmax_tie = { rule = "lowest_index", decision = "CA16" }           # 같은 최댓값이면 가장 작은 번호
+
+
+# ---------------------------------------------------------------------------
+# 번호
+# ---------------------------------------------------------------------------
+# 생성기는 표마다 정해진 이름을 모두 요구한다. 필드 폭은 가장 큰 번호에서 나온다(code 규칙).
+
+# 층 종류 (구조 1.2절 층 제어기). 기준 모델 벡터 형식(layers.hex)의 번호와 같다. 이 밖의 값은 EX3
+[codes.layer_kind]
+CONV1D = { code = 0, doc = "1D 합성곱 (CA13)" }
+FC = { code = 1, doc = "완전 연결 (CA15)" }
+GAP = { code = 2, doc = "전역 평균 풀링 (CA14, CA19)" }
+
+# 버퍼 번호 (구조 1.2절, CA3). 디스크립터의 src, dst
+[codes.buffer]
+INPUT_RING = { code = 0, doc = "입력 링 버퍼. src로만 쓴다" }
+ACT_A = { code = 1, doc = "활성화 A" }
+ACT_B = { code = 2, doc = "활성화 B" }
+RESULT = { code = 3, doc = "결과 버퍼. dst로만 쓴다" }
+
+# 활성 함수 (구조 1.2절, CA8)
+[codes.activation]
+NONE = { code = 0, doc = "없음" }
+RELU = { code = 1, doc = "ReLU (포화 전에 적용)" }
+
+# ERR_INFO 원인 (구조 3.1절, EX1 ~ EX3)
+[codes.err_cause]
+SIZE_ZERO = { code = 0, doc = "크기 0 (EX1)" }
+OVER_MAX = { code = 1, doc = "최댓값 초과 (EX2)" }
+UNSUPPORTED_KIND = { code = 2, doc = "지원하지 않는 층 종류 (EX3)" }
+BUFFER_RANGE = { code = 3, doc = "버퍼 범위를 넘음 (EX2)" }
+NO_LAST = { code = 4, doc = "마지막 층 표시 없음 (EX2)" }
+
+
+# ---------------------------------------------------------------------------
+# 디스크립터 (층 하나. 구조 1.2절 층 제어기)
+# ---------------------------------------------------------------------------
+# 32비트 워드 배치 : 필드마다 word를 적는다. 같은 word의 필드는 적은 순서대로 LSB부터 붙고, 남은 위 비트는 0(예약)이다.
+# 필드가 word를 넘으면 생성기가 거부한다. word 번호는 0부터 빈 번호 없이 적은 순서대로 늘어난다.
+# 폭은 숫자로 적지 않는다. width_rule과 width_of(값을 가져올 사양 항목)로 계산한다(README 2절) :
+#   count   : ⌈log2(최댓값 + 1)⌉     개수 (0 ~ 최댓값)
+#   index   : ⌈log2(깊이)⌉           주소와 번호 (0 ~ 깊이 − 1)
+#   code    : ⌈log2(가장 큰 번호 + 1)⌉  번호 표의 값
+#   flag    : 1 (width_of를 적지 않는다)
+#   param   : hardware 폭 parameter 그대로
+# width_of에 여럿을 적으면 그 가운데 가장 큰 값을 쓴다. derived.pad_max = kernel_max − 1 (CA13), derived.stride_max = stride_set의 최댓값.
+# FC와 GAP은 kernel, stride, pad를 쓰지 않고 0을 넣는다(창은 in_len 전체다. CA14, CA15). GAP은 w_off도 0이다.
+[descriptor]
+
+# 워드 0 : 종류, 활성 함수, 표시, 버퍼 번호, 커널 모양
+[[descriptor.fields]]
+name = "kind"
+word = 0
+width_rule = "code"
+width_of = ["codes.layer_kind"]
+doc = "층 종류"
+basis = "구조 1.2절, EX3"
+
+[[descriptor.fields]]
+name = "act"
+word = 0
+width_rule = "code"
+width_of = ["codes.activation"]
+doc = "활성 함수 (없음 / ReLU)"
+basis = "구조 1.2절, CA8"
+
+[[descriptor.fields]]
+name = "last"
+word = 0
+width_rule = "flag"
+doc = "마지막 층 표시. 표에 이 표시가 없으면 EX2 원인 4"
+basis = "구조 1.2절, 3.1절 ERR_INFO"
+
+[[descriptor.fields]]
+name = "src"
+word = 0
+width_rule = "code"
+width_of = ["codes.buffer"]
+doc = "읽을 버퍼 번호"
+basis = "구조 1.2절, CA3"
+
+[[descriptor.fields]]
+name = "dst"
+word = 0
+width_rule = "code"
+width_of = ["codes.buffer"]
+doc = "쓸 버퍼 번호"
+basis = "구조 1.2절, CA3"
+
+[[descriptor.fields]]
+name = "kernel"
+word = 0
+width_rule = "count"
+width_of = ["range.kernel_max"]
+doc = "CONV1D 커널. FC·GAP은 0"
+basis = "REQ-05, CA13"
+
+[[descriptor.fields]]
+name = "stride"
+word = 0
+width_rule = "count"
+width_of = ["derived.stride_max"]
+doc = "CONV1D stride (stride_set의 값). FC·GAP은 0"
+basis = "REQ-05, CA13"
+
+[[descriptor.fields]]
+name = "pad"
+word = 0
+width_rule = "count"
+width_of = ["derived.pad_max"]
+doc = "CONV1D 양쪽 0 패딩 수 (0 ~ kernel − 1). FC·GAP은 0"
+basis = "CA13"
+
+# 워드 1 : 채널
+[[descriptor.fields]]
+name = "in_ch"
+word = 1
+width_rule = "count"
+width_of = ["range.input_channels_max", "range.layer_channels_max"]
+doc = "입력 채널 수"
+basis = "REQ-05"
+
+[[descriptor.fields]]
+name = "out_ch"
+word = 1
+width_rule = "count"
+width_of = ["range.layer_channels_max"]
+doc = "출력 채널 수. GAP은 in_ch와 같다"
+basis = "REQ-05, CA14"
+
+# 워드 2 : 길이
+[[descriptor.fields]]
+name = "in_len"
+word = 2
+width_rule = "count"
+width_of = ["range.input_length_max"]
+doc = "입력 길이"
+basis = "REQ-05"
+
+[[descriptor.fields]]
+name = "out_len"
+word = 2
+width_rule = "count"
+width_of = ["range.input_length_max"]
+doc = "출력 길이. 컴파일러가 계산해 넣는다(CONV1D는 CA13 식, FC·GAP은 1). 하드웨어에 나눗셈기가 없다"
+basis = "구조 1.2절, CA13"
+
+# 워드 3 ~ 6 : 버퍼 안 시작 주소. 폭이 버퍼 깊이에 따라 커지므로 하나씩 둔다
+[[descriptor.fields]]
+name = "src_off"
+word = 3
+width_rule = "index"
+width_of = ["buffer.activation_depth"]
+doc = "읽을 버퍼 안 시작 주소 (바이트). src가 입력 링이면 0 (링 버퍼가 래치한 창 시작부터 읽는다)"
+basis = "구조 1.2절, EX2 원인 3"
+
+[[descriptor.fields]]
+name = "dst_off"
+word = 4
+width_rule = "index"
+width_of = ["buffer.activation_depth", "buffer.result_depth"]
+doc = "쓸 버퍼 안 시작 주소 (바이트)"
+basis = "구조 1.2절, EX2 원인 3"
+
+[[descriptor.fields]]
+name = "w_off"
+word = 5
+width_rule = "index"
+width_of = ["buffer.weight_depth"]
+doc = "가중치 버퍼 안 시작 주소 (바이트). GAP은 0"
+basis = "구조 1.2절, CA6"
+
+[[descriptor.fields]]
+name = "q_off"
+word = 6
+width_rule = "index"
+width_of = ["buffer.requant_depth"]
+doc = "재양자화 표 시작 항목 번호"
+basis = "구조 1.2절, CA8"
+
+
+# ---------------------------------------------------------------------------
+# 재양자화 표 항목 (출력 채널 하나. CA8, CA17)
+# ---------------------------------------------------------------------------
+# 배치 규칙은 디스크립터와 같다. signed = true인 필드는 그 폭의 2의 보수다.
+[requant]
+
+[[requant.fields]]
+name = "bias"
+word = 0
+width_rule = "param"
+width_of = ["hardware.bias_width"]
+signed = true
+doc = "bias (누산기 영역의 정수)"
+basis = "CA8, CA17"
+
+[[requant.fields]]
+name = "mult"
+word = 1
+width_rule = "param"
+width_of = ["hardware.mult_width"]
+doc = "배율 M (부호 없음)"
+basis = "CA8, CA17"
+
+[[requant.fields]]
+name = "shift"
+word = 1
+width_rule = "count"
+width_of = ["hardware.shift_max"]
+doc = "오른쪽 시프트 s (0 ~ s 최댓값)"
+basis = "CA10, CA17"
+
+
+# ---------------------------------------------------------------------------
+# 층별 성능 카운터 (REQ-12, 구조 1.2절 결과·카운터)
+# ---------------------------------------------------------------------------
+# 층마다 32비트 카운터를 적은 순서대로 둔다. PERF 창의 크기는 layers_max × (항목 수를 2의 거듭제곱으로 올린 워드) × 4다.
+# 원인별 stall 카운터는 원인 이름을 RTL 카운터 정의 때 정한다(model/perf/README.md 7절). 그때 여기에 더한다.
+[[perf.per_layer]]
+name = "LAYER_CYCLES"
+doc = "층 사이클 (디스크립터 읽기 시작부터 층 전환까지)"
+
+[[perf.per_layer]]
+name = "LAYER_BUSY"
+doc = "층 PE busy 사이클"
+
+
+# ---------------------------------------------------------------------------
+# 레지스터 맵 (AXI-Lite, CA4. 구조 3.1절)
+# ---------------------------------------------------------------------------
+# 주소는 바이트 주소다. 레지스터는 register_block_bytes 안에 적은 offset에 두고, 창(window)은 그 뒤에 둔다.
+# access : ro 읽기 전용, rw 읽기·쓰기, w1c 1을 써서 지움, wo 쓰기 전용(읽으면 0).
+# 필드 access : ro, rw, w1c, pulse(1을 쓰면 한 번 동작하고 읽으면 0).
+# 맵 밖 주소와 비운 주소는 SLVERR이다(EX6). 잠긴 영역 쓰기도 SLVERR다(EX4).
+# 카운터는 모두 32비트 한 워드다. 여러 워드짜리 카운터를 더하면 하위 워드를 읽을 때 상위 워드를 붙잡는다(구조 1.2절).
+[regmap]
+data_width = 32                 # AXI-Lite 데이터 폭. 생성기는 32만 받는다
+register_block_bytes = 0x100    # 레지스터 구역 크기 (2의 거듭제곱). 0x080 ~ 0x0FF는 비워 두었다(아래 끝 주석)
+
+[[regmap.registers]]
+name = "HW_ID"
+offset = 0x000
+access = "ro"
+doc = "하드웨어 ID : 사양 파일 SHA-256의 앞 32비트. 생성기가 값을 넣는다. PS는 모델 바이너리의 사양 해시와 비교한다"
+basis = "1-2"
+
+[[regmap.registers]]
+name = "CTRL"
+offset = 0x004
+access = "rw"
+doc = "제어"
+basis = "구조 3.1절"
+
+[[regmap.registers.fields]]
+name = "RUN"
+lsb = 0
+width_rule = "flag"
+access = "rw"
+doc = "1 = 트리거마다 추론. 0 → 1에서 디스크립터 표를 검사한다(EX1 ~ EX3)"
+
+[[regmap.registers.fields]]
+name = "START"
+lsb = 1
+width_rule = "flag"
+access = "pulse"
+doc = "1을 쓰면 지금 창으로 한 번 추론 (RUN 0일 때. 아니면 EX5)"
+
+[[regmap.registers.fields]]
+name = "ABORT"
+lsb = 2
+width_rule = "flag"
+access = "pulse"
+doc = "1을 쓰면 진행 중 추론을 중단하고 RUN을 0으로 (EX7)"
+
+[[regmap.registers.fields]]
+name = "SOFT_RESET"
+lsb = 3
+width_rule = "flag"
+access = "pulse"
+doc = "1을 쓰면 clk_c 쪽 제어 상태를 리셋하고 RUN을 0으로 (EX8)"
+
+[[regmap.registers.fields]]
+name = "SENSOR_EN"
+lsb = 4
+width_rule = "flag"
+access = "rw"
+doc = "센서 스트림 엔진을 켬"
+
+[[regmap.registers.fields]]
+name = "CAPTURE_EN"
+lsb = 5
+width_rule = "flag"
+access = "rw"
+doc = "수집 FIFO에 원값을 넣음"
+
+[[regmap.registers.fields]]
+name = "CNT_CLR"
+lsb = 6
+width_rule = "flag"
+access = "pulse"
+doc = "1을 쓰면 오류 카운터를 0으로 지움"
+
+[[regmap.registers]]
+name = "STATUS"
+offset = 0x008
+access = "ro"
+doc = "상태"
+basis = "구조 3.1절"
+
+[[regmap.registers.fields]]
+name = "BUSY"
+lsb = 0
+width_rule = "flag"
+access = "ro"
+doc = "추론 중 (clk_c 상태를 동기화한 값)"
+
+[[regmap.registers.fields]]
+name = "RUNNING"
+lsb = 1
+width_rule = "flag"
+access = "ro"
+doc = "RUN 요청이 검사를 통과해 자동 실행 중"
+
+[[regmap.registers.fields]]
+name = "LOCKED"
+lsb = 2
+width_rule = "flag"
+access = "ro"
+doc = "모델 메모리와 clk_c 쪽 설정 쓰기가 잠김 (EX4)"
+
+[[regmap.registers.fields]]
+name = "ERR"
+lsb = 3
+width_rule = "flag"
+access = "ro"
+doc = "ERR_STATUS가 0이 아님"
+
+[[regmap.registers.fields]]
+name = "SENSOR_OK"
+lsb = 4
+width_rule = "flag"
+access = "ro"
+doc = "최근 T_dr 안에 data-ready가 있었음"
+
+[[regmap.registers.fields]]
+name = "HB_OK"
+lsb = 5
+width_rule = "flag"
+access = "ro"
+doc = "heartbeat가 유효함 (안전 감시기 상태)"
+
+[[regmap.registers]]
+name = "IRQ_STATUS"
+offset = 0x00C
+access = "w1c"
+doc = "인터럽트 상태. 인터럽트 선은 (IRQ_STATUS AND IRQ_EN)의 OR (CA5)"
+basis = "구조 3.1절, CA5"
+
+[[regmap.registers.fields]]
+name = "DONE"
+lsb = 0
+width_rule = "flag"
+access = "w1c"
+doc = "새 결과"
+
+[[regmap.registers.fields]]
+name = "ERR"
+lsb = 1
+width_rule = "flag"
+access = "w1c"
+doc = "ERR_STATUS에 새 비트"
+
+[[regmap.registers]]
+name = "IRQ_EN"
+offset = 0x010
+access = "rw"
+doc = "인터럽트 허용"
+basis = "구조 3.1절, CA5"
+
+[[regmap.registers.fields]]
+name = "DONE"
+lsb = 0
+width_rule = "flag"
+access = "rw"
+doc = "새 결과 인터럽트 허용"
+
+[[regmap.registers.fields]]
+name = "ERR"
+lsb = 1
+width_rule = "flag"
+access = "rw"
+doc = "오류 인터럽트 허용"
+
+[[regmap.registers]]
+name = "ERR_STATUS"
+offset = 0x014
+access = "w1c"
+doc = "오류 상태. 한 번 서면 남고 1을 써서 지운다"
+basis = "구조 3.1절, 3.2절"
+
+[[regmap.registers.fields]]
+name = "CFG_RANGE"
+lsb = 0
+width_rule = "flag"
+access = "w1c"
+doc = "범위 밖 설정 (EX1 ~ EX3)"
+
+[[regmap.registers.fields]]
+name = "WR_LOCKED"
+lsb = 1
+width_rule = "flag"
+access = "w1c"
+doc = "잠긴 영역 쓰기 (EX4)"
+
+[[regmap.registers.fields]]
+name = "START_REJ"
+lsb = 2
+width_rule = "flag"
+access = "w1c"
+doc = "실행 중 START (EX5)"
+
+[[regmap.registers.fields]]
+name = "BUS_ADDR"
+lsb = 3
+width_rule = "flag"
+access = "w1c"
+doc = "맵 밖 주소 접근 (EX6)"
+
+[[regmap.registers.fields]]
+name = "ABORTED"
+lsb = 4
+width_rule = "flag"
+access = "w1c"
+doc = "ABORT 또는 소프트 리셋으로 중단 (EX7, EX8, 정보)"
+
+[[regmap.registers.fields]]
+name = "DEADLINE"
+lsb = 5
+width_rule = "flag"
+access = "w1c"
+doc = "가속기가 바쁠 때 트리거가 옴 (EX11)"
+
+[[regmap.registers.fields]]
+name = "WIN_OVERWRITE"
+lsb = 6
+width_rule = "flag"
+access = "w1c"
+doc = "추론 중 창이 덮임 (EX11)"
+
+[[regmap.registers.fields]]
+name = "OVERRUN"
+lsb = 7
+width_rule = "flag"
+access = "w1c"
+doc = "읽는 중 data-ready (EX12)"
+
+[[regmap.registers.fields]]
+name = "STREAM_DROP"
+lsb = 8
+width_rule = "flag"
+access = "w1c"
+doc = "async_fifo가 가득 차 샘플을 버림 (EX12)"
+
+[[regmap.registers.fields]]
+name = "RATE"
+lsb = 9
+width_rule = "flag"
+access = "w1c"
+doc = "샘플률 이탈 (EX13)"
+
+[[regmap.registers.fields]]
+name = "SENSOR_TIMEOUT"
+lsb = 10
+width_rule = "flag"
+access = "w1c"
+doc = "data-ready가 T_dr 동안 없음 (EX10)"
+
+[[regmap.registers.fields]]
+name = "CAPTURE_OVF"
+lsb = 11
+width_rule = "flag"
+access = "w1c"
+doc = "수집 FIFO 넘침 (EX14)"
+
+[[regmap.registers.fields]]
+name = "HB_LOST"
+lsb = 12
+width_rule = "flag"
+access = "w1c"
+doc = "heartbeat 끊김 (EX14, 안전 감시기)"
+
+[[regmap.registers.fields]]
+name = "STALE"
+lsb = 13
+width_rule = "flag"
+access = "w1c"
+doc = "결과 신선도 시간 초과 (EX10, EX11, CA12)"
+
+[[regmap.registers]]
+name = "ERR_INFO"
+offset = 0x018
+access = "ro"
+doc = "처음 난 CFG_RANGE의 원인과 층 번호. ERR_STATUS.CFG_RANGE를 지우면 함께 지워진다"
+basis = "구조 3.1절"
+
+[[regmap.registers.fields]]
+name = "CAUSE"
+lsb = 0
+width_rule = "code"
+width_of = ["codes.err_cause"]
+access = "ro"
+doc = "원인 (codes.err_cause)"
+
+[[regmap.registers.fields]]
+name = "LAYER"
+lsb = 16
+width_rule = "index"
+width_of = ["range.layers_max"]
+access = "ro"
+doc = "층 번호"
+
+[[regmap.registers]]
+name = "HEARTBEAT"
+offset = 0x01C
+access = "wo"
+doc = "PS heartbeat (heartbeat.period_us마다 KICK을 쓴다)"
+basis = "CA11, EX14"
+
+[[regmap.registers.fields]]
+name = "KICK"
+lsb = 0
+width_rule = "flag"
+access = "pulse"
+doc = "1을 쓰면 heartbeat 한 번"
+
+[[regmap.registers]]
+name = "RESULT_INFO"
+offset = 0x020
+access = "ro"
+doc = "마지막 결과의 argmax와 표시 비트. 점수는 RESULT 창"
+basis = "구조 1.2절 결과·카운터, CA16"
+
+[[regmap.registers.fields]]
+name = "ARGMAX"
+lsb = 0
+width_rule = "index"
+width_of = ["range.layer_channels_max"]
+access = "ro"
+doc = "argmax (같은 점수면 가장 작은 번호, CA16)"
+
+[[regmap.registers.fields]]
+name = "SAMPLE_DROP"
+lsb = 16
+width_rule = "flag"
+access = "ro"
+doc = "창에 누락 샘플이 있음 (EX12)"
+
+[[regmap.registers.fields]]
+name = "INVALID"
+lsb = 17
+width_rule = "flag"
+access = "ro"
+doc = "무효 : 추론 중 창이 덮임 (EX11). 감시기는 판정으로 쓰지 않는다"
+
+[[regmap.registers]]
+name = "RESULT_SEQ"
+offset = 0x024
+access = "ro"
+doc = "추론 번호"
+basis = "구조 1.2절 결과·카운터"
+
+[[regmap.registers]]
+name = "RESULT_SAMPLE"
+offset = 0x028
+access = "ro"
+doc = "창 끝 샘플 번호"
+basis = "구조 1.2절 결과·카운터"
+
+[[regmap.registers]]
+name = "LATENCY_CYCLES"
+offset = 0x02C
+access = "ro"
+doc = "마지막 추론의 창 끝 → 결과 사이클 (clk_c)"
+basis = "구조 1.2절, REQ-12"
+
+[[regmap.registers]]
+name = "DEADLINE_CNT"
+offset = 0x040
+access = "ro"
+doc = "마감 초과 횟수 (EX11)"
+basis = "구조 3.1절"
+
+[[regmap.registers]]
+name = "OVERRUN_CNT"
+offset = 0x044
+access = "ro"
+doc = "오버런 횟수 (EX12)"
+basis = "구조 3.1절"
+
+[[regmap.registers]]
+name = "DROP_CNT"
+offset = 0x048
+access = "ro"
+doc = "async_fifo 앞에서 버린 샘플 수 (EX12)"
+basis = "구조 3.1절"
+
+[[regmap.registers]]
+name = "CAPTURE_DROP_CNT"
+offset = 0x04C
+access = "ro"
+doc = "수집 FIFO에서 버린 샘플 수 (EX14)"
+basis = "구조 3.1절"
+
+[[regmap.registers]]
+name = "CLIP_CNT"
+offset = 0x050
+access = "ro"
+doc = "입력 양자화에서 포화한 샘플 수 (REQ-13)"
+basis = "구조 3.1절"
+
+[[regmap.registers]]
+name = "DR_RATE"
+offset = 0x054
+access = "ro"
+doc = "1초 창의 data-ready 수 (REQ-14)"
+basis = "구조 3.1절"
+
+[[regmap.registers]]
+name = "RD_RATE"
+offset = 0x058
+access = "ro"
+doc = "1초 창의 읽기 완료 수 (REQ-14)"
+basis = "구조 3.1절"
+
+# 0x080 ~ 0x0FF : 비워 두었다. 센서 스트림 엔진 설정(SCLK 분주, 센서 프로파일, 입력 shift), 링 버퍼 설정(N_s, 홉),
+#                 수집 FIFO 읽기 레지스터는 해당 블록을 정할 때 여기에 더한다.
+
+# 창 : base = "auto"면 적은 순서대로 앞 창(처음은 레지스터 구역) 끝 다음의, 자기 크기로 정렬된 첫 주소에 둔다.
+# 정수로 적으면 그 주소에 두고 정렬과 겹침을 검사한다. 크기는 size_rule로 사양 값에서 계산하고 2의 거듭제곱으로 올린다.
+[[regmap.windows]]
+name = "DESC"
+base = "auto"
+access = "wo"
+size_rule = "descriptor_table"
+doc = "디스크립터 표 : layers_max × DESC_STRIDE_WORDS × 4 바이트. 층 i는 i × DESC_STRIDE_WORDS × 4부터"
+basis = "구조 1.2절, EX4"
+
+[[regmap.windows]]
+name = "PERF"
+base = "auto"
+access = "ro"
+size_rule = "perf_counters"
+doc = "층별 성능 카운터 : layers_max × PERF_STRIDE_WORDS × 4 바이트"
+basis = "REQ-12"
+
+[[regmap.windows]]
+name = "RESULT"
+base = "auto"
+access = "ro"
+size_rule = "result_bytes"
+doc = "클래스 점수 INT8, 워드마다 4개 (낮은 바이트가 앞 번호)"
+basis = "구조 1.2절 결과·카운터"
+
+[[regmap.windows]]
+name = "REQUANT"
+base = "auto"
+access = "wo"
+size_rule = "requant_table"
+doc = "재양자화 표 : requant_depth × RQ_STRIDE_WORDS × 4 바이트"
+basis = "CA8, CA17, EX4"
+
+[[regmap.windows]]
+name = "WEIGHT"
+base = "auto"
+access = "wo"
+size_rule = "weight_bytes"
+doc = "가중치 INT8, 워드마다 4개 (낮은 바이트가 앞 주소). WSTRB를 따른다"
+basis = "CA6, EX4"
