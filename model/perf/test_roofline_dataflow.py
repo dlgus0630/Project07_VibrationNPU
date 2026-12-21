@@ -134,6 +134,26 @@ class ConvDataflowTest(unittest.TestCase):
         self.assertFalse(position_verdict.reopen)
 
 
+class ClosedFormTest(unittest.TestCase):
+    """README 2.8절의 닫힌 식 두 가지."""
+
+    def test_weight_stationary_minus_output_stationary(self):
+        # 가중치 고정 − 출력 고정 = out_ch × (K + out_len × (K − 2)) = 8 × (6 + 8 × 4) = 304 (= 840 − 536)
+        spec = conv_case()
+        hw = make_hw(4, 4)
+        difference = weight_stationary_counts(spec, hw).total() - output_stationary_counts(spec, hw).total()
+        self.assertEqual(difference, 304)
+
+    def test_output_position_equals_output_stationary_without_padding_and_remainder(self):
+        # in 2×8, out_ch 8, k 3, p 0 → out_len 6. N 2는 8과 6을 나눈다. 입력 안 창 위치 6 × 3 = 18
+        # 출력 고정 : 활성화 4 × 2 × 18 = 144, 가중치 8 × 6 × 6 = 288, 출력 48 → 480
+        # 출력 위치 병렬 : 활성화 8 × 2 × 18 = 288, 가중치 8 × 3 × 6 = 144, 출력 48 → 480
+        spec = conv1d_spec(in_ch=2, in_len=8, out_ch=8, kernel=3, stride=1, pad=0)
+        hw = make_hw(2, 2)
+        self.assertEqual(output_stationary_counts(spec, hw).total(), 480)
+        self.assertEqual(output_position_counts(spec, hw).total(), 480)
+
+
 class FcDataflowTest(unittest.TestCase):
     """FC in 4×2 → 3, N 2, 가중치 포트 2 B. 누산 항 수 8."""
 
