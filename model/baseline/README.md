@@ -64,3 +64,26 @@ python3 model/baseline/baseline_threshold.py model/baseline/v1_dataset
 ```
 
 - Python 3 표준 라이브러리만 쓴다.
+
+## run 하나씩 빼기 (run 간 편차)
+
+[docs/requirements.md](../../docs/requirements.md) 3.3절 "run 간 편차"의 계산이다. `leave_one_run_out.py`가 위 특징 함수(`feature_columns`)와 `fit_threshold`, `confusion_matrix`를 그대로 쓴다.
+
+- run 나누기 : samples·labels 파일에는 run 번호 열이 없다. 두 파일은 `dataset.json`의 `train_run_ids`(학습 파일)와 `validation_run_ids`(검증 파일) 순서대로 run마다 60창(`source_runs`의 `windows`)을 이어 붙인 것이라, 그 순서와 개수로 나눈다. 이렇게 나눈 여섯 run의 창 값은 v1.0 태그의 `measurements/final_50pct/<run>.csv`와 같음을 한 번 확인했다.
+- (1) 여섯 run에서 하나를 빼고 나머지 300창으로 임계값과 방향을 다시 맞춘 뒤 뺀 run 60창을 평가한다. 특징마다 run별 정확도, 평균·최소·최대·모표준편차·표본 표준편차, 여섯 fold의 예측을 모은 balanced accuracy를 낸다. run 하나는 한 클래스만 담아 run 하나의 balanced accuracy는 정의되지 않는다.
+- (2) 끝번호가 같은 정상·이상 run 두 개(01, 02, 03)를 함께 빼고 나머지 240창으로 맞춘 뒤 뺀 120창을 평가한다. 끝번호 03을 빼면 위 학습·검증 분할과 같다.
+- 특징은 `rms`, `band1`, `band2`, `band3`이다(3.3절이 쓴 넷).
+
+| 특징 | (1) run별 정확도 (%) | (1) 표본 표준편차 (%p) | (1) 모은 balanced accuracy (%) | (2) 01, 02, 03 (%) |
+|---|---|---|---|---|
+| `rms`, `band1`, `band3` | 모두 100 | 0 | 100 | 모두 100 |
+| `band2` | 70.000, 76.667, 85.000, 68.333, 81.667, 68.333 (normal 01 ~ 03, fault 01 ~ 03 순서) | 7.226 (모표준편차 6.597, 평균 75.000) | 75.000 | 72.500, 81.667, 86.667 |
+
+```bash
+python3 -B model/baseline/leave_one_run_out.py
+python3 -B -m unittest discover -s model/baseline -p 'test_*.py' -v
+```
+
+- 표는 stdout에 쓴다. fold마다 맞춘 임계값과 뺀 창의 혼동행렬도 함께 쓴다.
+- 다른 데이터셋 폴더는 첫 인수로 준다. 나눈 창 수의 합이 파일과 다르거나 run 구간의 라벨이 condition과 다르면 "멈춤 : …"과 종료 코드 2로 끝낸다.
+- 시험 `test_leave_one_run_out.py`는 위 값을 손으로 적어 확인한다.
