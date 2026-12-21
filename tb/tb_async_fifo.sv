@@ -993,7 +993,7 @@ module tb_async_fifo #(
       // 결과 출력과 끝 : TC에서 FAIL이 하나라도 있으면 TEST PASS를 찍지 않는다
       //------------------------------------------------------
       if (error_count == 0) begin
-         $display("TEST PASS tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns TC1-TC10 TC9b (reset, one entry, fill, write when full, drain, read when empty, full release, streaming)", WR_PERIOD, RD_PERIOD);
+         $display("TEST PASS tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns TC1-TC10 TC9b (reset, one entry, fill, write when full, drain, read when empty, full release, streaming, reset with data and enables high, reset with data and enables low, single entry hold)", WR_PERIOD, RD_PERIOD);
       end
       else begin
          $display("TEST FAIL tb_async_fifo WR_PERIOD %0d ns RD_PERIOD %0d ns errors %0d", WR_PERIOD, RD_PERIOD, error_count);

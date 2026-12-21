@@ -879,7 +879,7 @@ module tb_mac_pipe #(
       // 결과 출력과 끝 : TC에서 FAIL이 하나라도 있으면 TEST PASS를 찍지 않는다
       //------------------------------------------------------
       if (error_count == 0) begin
-         $display("TEST PASS tb_mac_pipe MUL_STAGES %0d TC1-TC15 (reset, clear start, accumulate, clear without valid, extremes, negative sum, bubble, wrap, reset priority, bit distinction)", MUL_STAGES);
+         $display("TEST PASS tb_mac_pipe MUL_STAGES %0d TC1-TC15 (reset, clear start, accumulate, clear without valid, extremes, negative sum, bubble, wrap, reset priority, bit distinction, back-to-back clear, zero product, invalid clear not carried, negative wrap and continue, reset with full pipeline)", MUL_STAGES);
       end
       else begin
          $display("TEST FAIL tb_mac_pipe MUL_STAGES %0d errors %0d", MUL_STAGES, error_count);
