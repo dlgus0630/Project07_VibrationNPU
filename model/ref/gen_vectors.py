@@ -775,19 +775,27 @@ def main():
         shift_max=args.shift_max,
         k_max=args.k_max,
     )
-    cfg = GenConfig(
-        in_ch=args.in_ch,
-        in_len=args.in_len,
-        conv_layers_min=args.conv_layers_min,
-        conv_layers_max=args.conv_layers_max,
-        ch_max=args.ch_max,
-        kernel_max=args.kernel_max,
-        strides=parse_strides(args.strides),
-        classes=args.classes,
-        pe_count=args.pe_count,
-        random_models=args.random_models,
-    )
-    names = generate_all(out_dir, args.seed, cfg, hw)
+    # 인수 검사와 생성에서 나는 ValueError는 역추적 대신 까닭 한 줄과 종료 코드 2로 끝낸다.
+    # 생성 도중 멈추면(예 : W_M이 작아 s = 0에서도 배율을 담지 못함) 그때까지 쓴 사례가 폴더에 남는다.
+    try:
+        cfg = GenConfig(
+            in_ch=args.in_ch,
+            in_len=args.in_len,
+            conv_layers_min=args.conv_layers_min,
+            conv_layers_max=args.conv_layers_max,
+            ch_max=args.ch_max,
+            kernel_max=args.kernel_max,
+            strides=parse_strides(args.strides),
+            classes=args.classes,
+            pe_count=args.pe_count,
+            random_models=args.random_models,
+        )
+        names = generate_all(out_dir, args.seed, cfg, hw)
+    except ValueError as error:
+        print(f'멈춤 : {error}', file=sys.stderr)
+        if out_dir.exists() and any(out_dir.iterdir()):
+            print(f'{out_dir}에 일부 사례만 남았다. 폴더를 지운 뒤 인수를 고쳐 다시 부른다', file=sys.stderr)
+        return 2
     with open(out_dir / 'generator.txt', 'w', encoding='utf-8', newline='\n') as handle:
         handle.write('python3 -B model/ref/gen_vectors.py ' + ' '.join(sys.argv[1:]) + '\n')
     print(f'사례 {len(names)}개를 {out_dir}에 썼다')
