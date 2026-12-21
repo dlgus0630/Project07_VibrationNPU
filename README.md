@@ -50,6 +50,7 @@ python3 flow/asic/run_asic.py --design mac_pipe --mul-stages 1   # ASIC 흐름 (
 python3 flow/asic/run_asic.py --design async_fifo
 python3 -B -m unittest discover -s model/ref -p 'test_*.py'    # 기준 모델 시험
 python3 -B -m unittest discover -s model/perf -p 'test_*.py'   # 성능 모델 시험
+python3 -B -m unittest discover -s model/baseline -p 'test_*.py'   # 단순 기준선과 run 간 편차 시험
 python3 -B -m unittest discover -s spec -p 'test_*.py'         # 사양 생성기 시험
 python3 -B -m unittest discover -s flow/lint -p 'test_*.py'    # 이식성 검사 시험
 python3 -B flow/lint/check_portability.py rtl/core             # 코어 RTL 이식성 검사 (rtl/core가 없으면 종료 코드 2)

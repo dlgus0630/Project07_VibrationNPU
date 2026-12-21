@@ -18,7 +18,7 @@
     (2) 끝번호(run 번호의 마지막 '_' 뒤)가 같은 정상 run과 이상 run 두 개를 함께 빼고 같은 방법으로 평가한다.
         끝번호 03을 빼면 baseline_threshold.py의 학습·검증 분할과 같다.
 
-특징 : rms, band1(bin 1 ~ 6), band2(bin 7 ~ 12), band3(bin 13 ~ 20). 3.3절의 계산에 쓰지 않은 band4는 내지 않는다.
+특징 : baseline_threshold.py의 다섯 특징 rms, band1(bin 1 ~ 6), band2(bin 7 ~ 12), band3(bin 13 ~ 20), band4(bin 21 ~ 31).
 표준 라이브러리만 쓴다.
 """
 from dataclasses import dataclass
@@ -38,7 +38,7 @@ from baseline_threshold import (
 )
 
 
-FEATURE_NAMES = ('rms', 'band1', 'band2', 'band3')
+FEATURE_NAMES = ('rms', 'band1', 'band2', 'band3', 'band4')
 
 DEFAULT_DATASET = Path(__file__).resolve().parent / 'v1_dataset'
 
@@ -109,7 +109,7 @@ def load_runs(folder):
             raise ValueError(f'{run_id}가 학습 파일에도 검증 파일에도 없다')
         run_windows = windows_by_run[run_id]
         rms, band1, band2, band3, band4 = feature_columns(run_windows)
-        features = {'rms': rms, 'band1': band1, 'band2': band2, 'band3': band3}
+        features = {'rms': rms, 'band1': band1, 'band2': band2, 'band3': band3, 'band4': band4}
         runs.append(Run(run_id=run_id, label=label_per_run[run_id], windows=run_windows, features=features))
     return runs
 

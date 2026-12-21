@@ -177,6 +177,66 @@ class Band2Test(unittest.TestCase):
         self.assertAlmostEqual(pair_accuracy(self.results, 'band2', '03'), 86.667, places=3)
 
 
+class Band4Test(unittest.TestCase):
+    """대역 4 (bin 21 ~ 31) : 천장에 닿지 않는 두 번째 특징."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.runs, cls.results = evaluate_dataset(DEFAULT_DATASET)
+
+    def test_normal_50_01(self):
+        # 50/60
+        self.assertAlmostEqual(single_accuracy(self.results, 'band4', 'normal_50_01'), 83.333, places=3)
+
+    def test_normal_50_02(self):
+        # 47/60
+        self.assertAlmostEqual(single_accuracy(self.results, 'band4', 'normal_50_02'), 78.333, places=3)
+
+    def test_normal_50_03(self):
+        # 54/60
+        self.assertAlmostEqual(single_accuracy(self.results, 'band4', 'normal_50_03'), 90.000, places=3)
+
+    def test_fault_ripple_01(self):
+        # 49/60
+        self.assertAlmostEqual(single_accuracy(self.results, 'band4', 'fault_ripple_01'), 81.667, places=3)
+
+    def test_fault_ripple_02(self):
+        # 52/60
+        self.assertAlmostEqual(single_accuracy(self.results, 'band4', 'fault_ripple_02'), 86.667, places=3)
+
+    def test_fault_ripple_03(self):
+        # 51/60
+        self.assertAlmostEqual(single_accuracy(self.results, 'band4', 'fault_ripple_03'), 85.000, places=3)
+
+    def test_mean(self):
+        # (50 + 47 + 54 + 49 + 52 + 51) ÷ 360 × 100 = 303 ÷ 360 × 100 = 84.167
+        self.assertAlmostEqual(self.results['band4'].single_summary.mean, 84.167, places=3)
+
+    def test_sample_stdev(self):
+        # 평균과의 차 −0.833, −5.833, 5.833, −2.5, 2.5, 0.833 → 제곱합 81.94 ÷ 5 = 16.39 → 4.048
+        self.assertAlmostEqual(self.results['band4'].single_summary.sample_stdev, 4.048, places=3)
+
+    def test_population_stdev(self):
+        # 제곱합 81.94 ÷ 6 = 13.66 → 3.696
+        self.assertAlmostEqual(self.results['band4'].single_summary.population_stdev, 3.696, places=3)
+
+    def test_pooled_balanced_accuracy(self):
+        # 정상 (50 + 47 + 54) ÷ 180 = 83.889 %, 이상 (49 + 52 + 51) ÷ 180 = 84.444 % → 평균 84.167
+        self.assertAlmostEqual(self.results['band4'].single_summary.pooled_balanced_accuracy, 84.167, places=3)
+
+    def test_pair_01(self):
+        # 101/120
+        self.assertAlmostEqual(pair_accuracy(self.results, 'band4', '01'), 84.167, places=3)
+
+    def test_pair_02(self):
+        # 111/120
+        self.assertAlmostEqual(pair_accuracy(self.results, 'band4', '02'), 92.500, places=3)
+
+    def test_pair_03_is_original_split(self):
+        # 108/120. 끝번호 03을 빼면 baseline_threshold.py의 분할과 같아 result.txt의 band4 검증 108/120과 같다
+        self.assertAlmostEqual(pair_accuracy(self.results, 'band4', '03'), 90.000, places=3)
+
+
 class CommandLineTest(unittest.TestCase):
     """명령줄 실행 : 표를 stdout에 쓰고 종료 코드 0."""
 
