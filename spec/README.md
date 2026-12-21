@@ -326,5 +326,6 @@ python3 -B -m unittest discover -s spec -p 'test_*.py' -v
 - 원인별 stall 카운터 : 원인 이름을 RTL 카운터 정의 때 정한다. 그때 `[[perf.per_layer]]`에 더한다.
 - 0x080 ~ 0x0FF : 센서 스트림 엔진(SCLK 분주, 센서 프로파일, 입력 shift), 링 버퍼(N_s, 홉), 수집 FIFO 읽기 레지스터와
   결과 신선도 시간(T_fresh), data-ready 시간 초과(T_dr) 설정 자리. 해당 블록을 정할 때 더한다.
+  SCLK 분주는 설정 쓰기용(1 MHz 이하)과 센서 레지스터 읽기용(20 MHz 이하) 두 값이다(구조 1.2절 센서 스트림 엔진, 요구사항 4.4절).
 - 모델 메모리 창(DESC, REQUANT, WEIGHT)을 다시 읽어 확인할지 : 지금은 쓰기 전용(`wo`)이다.
 - 32비트 카운터가 넘칠 때(멈춤 또는 되돌아감) : 정하지 않았다.
