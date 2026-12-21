@@ -1888,6 +1888,12 @@ def main(argv=None):
     if target.exists() and not target.is_dir():
         print(f'사용법 오류 : {target}가 폴더가 아니다', file=sys.stderr)
         return EXIT_USAGE
+    # 생성물 이름에 파일이 아닌 것(폴더 등)이 있으면 세 파일 가운데 일부만 쓰고 멈출 수 있다. 쓰기 전에 거부한다
+    for name in OUTPUT_FILES:
+        output_path = target / name
+        if output_path.exists() and not output_path.is_file():
+            print(f'사용법 오류 : {output_path}가 파일이 아니다', file=sys.stderr)
+            return EXIT_USAGE
 
     spec, problems = load_spec(spec_path)
     print_problems(problems)

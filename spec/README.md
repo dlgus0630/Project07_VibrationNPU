@@ -232,9 +232,9 @@ TOML 파일이다. 맨 위에 `format_version = 1`을 둔다. 생성기는 이 �
 |---|---|---|---|
 | DESC | wo | `descriptor_table` | layers_max × DESC_STRIDE_WORDS × 4. 층 i는 i × DESC_STRIDE_WORDS × 4부터 |
 | PERF | ro | `perf_counters` | layers_max × PERF_STRIDE_WORDS × 4 |
-| RESULT | ro | `result_bytes` | result_depth (INT8, 워드마다 4개, 낮은 바이트가 앞 번호) |
+| RESULT | ro | `result_bytes` | result_depth를 4의 배수로 올린 값 (INT8, 워드마다 4개, 낮은 바이트가 앞 번호) |
 | REQUANT | wo | `requant_table` | requant_depth × RQ_STRIDE_WORDS × 4 |
-| WEIGHT | wo | `weight_bytes` | weight_depth (INT8, 워드마다 4개, 낮은 바이트가 앞 주소) |
+| WEIGHT | wo | `weight_bytes` | weight_depth를 4의 배수로 올린 값 (INT8, 워드마다 4개, 낮은 바이트가 앞 주소) |
 
 - 창 크기 = 사용 바이트를 2의 거듭제곱으로 올린 값(최소 4).
 - `base = "auto"` : 적은 순서대로, 앞 창 끝(처음은 `register_block_bytes`) 다음의 자기 크기로 정렬된 첫 주소.
@@ -265,11 +265,11 @@ python3 -B spec/gen_spec.py --spec <사양 파일> --check <폴더>    # 생성�
 |---|---|
 | 0 | 생성했다. `--check`는 생성물이 같다 |
 | 1 | 사양 오류 (TOML 문법, 형식, 규칙 위반). 이유를 모두 적고 아무것도 쓰지 않는다 |
-| 2 | 사용법 오류 (인자, 사양 파일 없음, 대상이 폴더가 아님) |
+| 2 | 사용법 오류 (인자, 사양 파일 없음, 대상이 폴더가 아님, 대상 폴더에서 생성물 이름이 파일이 아닌 것에 쓰임) |
 | 3 | 값 없음. `[미정]` 항목을 모두 적고 아무것도 쓰지 않는다 |
 | 4 | `--check` : 생성물이 없거나 다르다. 파일 이름과 처음 다른 줄을 적는다. 고치지 않는다 |
 
-- `--out`은 폴더가 없으면 만들고 세 파일만 덮어쓴다. 오류면 폴더를 만들지도, 있던 파일을 바꾸지도 않는다.
+- `--out`은 폴더가 없으면 만들고 세 파일만 덮어쓴다. 종료 코드 1 ~ 3이면 폴더를 만들지도, 있던 파일을 바꾸지도 않는다. 사양과 대상을 모두 검사한 뒤 쓰기 시작하므로, 쓰는 도중 멈추는 것은 디스크 가득 참 같은 입출력 오류뿐이다. 그때는 traceback과 함께 일부 파일만 바뀌었을 수 있으니 다시 만든다.
 - 같은 사양 파일이면 생성물은 바이트까지 같다(시각, 경로를 적지 않는다. 사양 파일 이름만 적는다).
 
 ### 5.1 생성물

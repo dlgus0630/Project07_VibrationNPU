@@ -192,6 +192,18 @@ class CommandLineTest(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn('폴더가 아니다', result.stderr)
 
+    def test_output_name_taken_by_folder(self):
+        # accel_spec.py 자리에 폴더가 있으면 쓰기 전에 거부한다. 앞 순서의 accel_spec_pkg.sv도 바뀌지 않는다
+        with work_dir() as folder:
+            out = Path(folder) / 'out'
+            (out / 'accel_spec.py').mkdir(parents=True)
+            (out / 'accel_spec_pkg.sv').write_text('BEFORE\n', encoding='utf-8')
+            result = run_generator('--spec', 'spec/test_specs/small.toml', '--out', out)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('accel_spec.py가 파일이 아니다', result.stderr)
+            self.assertEqual((out / 'accel_spec_pkg.sv').read_text(encoding='utf-8'), 'BEFORE\n')
+            self.assertFalse((out / 'accel_spec.h').exists())
+
 
 # Verilator 제어 파일 : 패키지 파일 안의 UNUSEDPARAM만 끈다. 패키지는 상수를 모아 둔 것이라
 # 한 모듈이 모든 상수를 쓰지 않는다. 사양 하위 집합은 패키지 안에 린트 주석을 두지 않는다
