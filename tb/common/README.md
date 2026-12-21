@@ -120,7 +120,7 @@ $VL --binary --timing --assert -GSENDER=1 --top-module tb_stream_checker --Mdir 
 ```
 
 - Verilator 실행 파일은 기본 설정에서 첫 `$error`에서 멈추고 종료 코드 1로 끝난다. 끝까지 돌려 TB의 끝 줄(규칙별 FAIL 수)을 보려면 `+verilator+error+limit+1000`을 붙인다. 이때는 FAIL이 있어도 종료 코드가 0이므로 끝 줄로 판정한다.
-- 검사기 린트는 `-DFORMAL`, `-GCHECK_MODE=1`을 붙여서도 돌린다. TB 린트(`--lint-only -Wall --timing --top-module tb_stream_checker` + 위 파일 목록)는 기존 TB와 같은 `PROCASSINIT`(클럭 선언) 경고 하나를 낸다.
+- 검사기 린트는 `-DFORMAL`, `-GCHECK_MODE=1`을 붙여서도 돌린다. TB 린트(`--lint-only -Wall --timing --top-module tb_stream_checker` + 위 파일 목록)는 기존 TB와 같은 `PROCASSINIT`(클럭 선언) 경고 하나를 내고, 경고를 오류로 다루므로 종료 코드 1로 끝난다. 이 경고 하나만 있으면 받아들인다.
 
 ### 3.3 형식 검증
 

@@ -51,7 +51,7 @@ python3 -B -m unittest discover -s model/ref -p 'test_*.py'    # 기준 모델 �
 python3 -B -m unittest discover -s model/perf -p 'test_*.py'   # 성능 모델 시험
 ```
 
-RTL 파일이 없으면 그 파일이 필요한 작업만 ERROR(`source missing`)로 끝나고 나머지는 그대로 돕니다. 선택 인수는 [0-2 실행기](flow/flow02/README.md), [ASIC 흐름](flow/asic/README.md), [SV 호환 시험](flow/sv_matrix/README.md)에 있습니다.
+RTL 파일이 없으면 그 파일이 필요한 작업만 ERROR(`source missing`)로 끝나고 나머지는 그대로 돕니다. 넷리스트 시뮬레이션(gls)은 같은 실행의 FPGA 작업이 만든 넷리스트를 쓰므로, FPGA 작업이 RTL 없이 끝나면 ERROR(`netlist missing`)가 됩니다. 선택 인수는 [0-2 실행기](flow/flow02/README.md), [ASIC 흐름](flow/asic/README.md), [SV 호환 시험](flow/sv_matrix/README.md)에 있습니다.
 
 ## v1 요약
 
