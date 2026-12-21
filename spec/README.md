@@ -190,7 +190,7 @@ TOML 파일이다. 맨 위에 `format_version = 1`을 둔다. 생성기는 이 �
 ## 4. 레지스터 맵
 
 주소는 바이트 주소다. 레지스터는 `register_block_bytes` 안의 적은 offset에 둔다. offset은 4의 배수이고 겹치면 안 된다.
-맵 밖 주소와 비운 주소는 SLVERR이다(EX6). 잠긴 영역 쓰기도 SLVERR다(EX4). 카운터는 모두 32비트 한 워드다.
+맵 밖 주소와 비운 주소는 SLVERR이다(EX6). 잠긴 영역 쓰기도 SLVERR다(EX4). 카운터는 모두 32비트 한 워드다. 넘치면 사건 수와 사이클 수는 2^32 − 1에서 멈추고, 번호(RESULT_SEQ, RESULT_SAMPLE)는 되돌아간다. 사이클 수는 추론마다 0에서 다시 센다(CA25).
 
 | access | 뜻 |
 |---|---|
@@ -328,4 +328,3 @@ python3 -B -m unittest discover -s spec -p 'test_*.py' -v
   결과 신선도 시간(T_fresh), data-ready 시간 초과(T_dr) 설정 자리. 해당 블록을 정할 때 더한다.
   SCLK 분주는 설정 쓰기용(1 MHz 이하)과 센서 레지스터 읽기용(20 MHz 이하) 두 값이다(구조 1.2절 센서 스트림 엔진, 요구사항 4.4절).
 - 모델 메모리 창(DESC, REQUANT, WEIGHT)을 다시 읽어 확인할지 : 지금은 쓰기 전용(`wo`)이다.
-- 32비트 카운터가 넘칠 때(멈춤 또는 되돌아감) : 정하지 않았다.

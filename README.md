@@ -12,7 +12,7 @@ Zybo Z7-20에서 모터 진동을 분류하는 프로그래머블 INT8 NPU를 Sy
 |---|---|---|---|
 | 0-1 | 도구별 SystemVerilog 문법 지원 시험과 사용 범위 결정 | 끝남 (2026-12-13 승인) | [SV 사용 범위](docs/sv_subset.md), [실행 증거](docs/evidence/sv_matrix_2026-12-13/README.md) |
 | 0-2 | 작은 모듈 두 개(`mac_pipe`, `async_fifo`)로 린트 → 시뮬레이션 → 형식 검증 → FPGA → ASIC 흐름 시험 | 진행 중. 설계 문서, TB, 형식 검사기, 실행기는 준비됐고 RTL은 작성 전이다 | [0-2 설계](docs/0-2_flow_test_design.md), [실행기](flow/flow02/README.md) |
-| 1 | 요구사항, 성능 모델, 코어 RTL | 진행 중. 요구사항과 구조 초안(결정 CA1, CA4 ~ CA24 승인), 비트 정확 기준 모델(1-3), 성능 모델 v0(1-4), 단일 사양 파일과 생성기(1-2, 값은 1-1 뒤에 채움), 코어 이식성 검사가 준비됐다. 계산값(1-1)과 코어 RTL은 다음이다 | [요구사항](docs/requirements.md), [구조](docs/architecture.md), [기준 모델](model/ref/README.md), [성능 모델](model/perf/README.md), [사양](spec/README.md), [이식성 검사](flow/lint/README.md) |
+| 1 | 요구사항, 성능 모델, 코어 RTL | 진행 중. 요구사항과 구조 초안(결정 CA1, CA4 ~ CA25 승인), 비트 정확 기준 모델(1-3), 성능 모델 v0(1-4), 단일 사양 파일과 생성기(1-2, 값은 1-1 뒤에 채움), 코어 이식성 검사가 준비됐다. 계산값(1-1)과 코어 RTL은 다음이다 | [요구사항](docs/requirements.md), [구조](docs/architecture.md), [기준 모델](model/ref/README.md), [성능 모델](model/perf/README.md), [사양](spec/README.md), [이식성 검사](flow/lint/README.md) |
 | 2 | 비트 폭·파이프라인 탐색, 검증 강화 | 예정 | — |
 | 3 | 컴파일러와 모델 교체, 센서 입력, PS 소프트웨어 | 예정 | — |
 | 4 | 클럭 도메인 분리, ASIC 전체 흐름, 에너지 | 예정 | — |
