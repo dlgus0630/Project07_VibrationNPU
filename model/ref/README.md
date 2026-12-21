@@ -42,7 +42,7 @@ y = sat8( relu( round( (acc + bias) × M ÷ 2^s ) ) )        relu는 층의 활�
 
 | 층·항목 | 규칙 | 결정 |
 |---|---|---|
-| CONV1D 출력 길이 | out_len = ⌊(in_len + 2 × pad − kernel) ÷ stride⌋ + 1. 나눗셈의 나머지만큼 끝 입력은 쓰지 않는다. 출력 위치 t의 창은 입력 위치 t × stride − pad부터 kernel개다. PyTorch `Conv1d(padding = pad)`와 같다 | CA13 |
+| CONV1D 출력 길이 | out_len = ⌊(in_len + 2 × pad − kernel) ÷ stride⌋ + 1. 나눗셈의 나머지만큼 패딩을 붙인 열의 끝자리는 쓰지 않는다(패딩이 있으면 그 자리가 오른쪽 패딩일 수 있다). 출력 위치 t의 창은 입력 위치 t × stride − pad부터 kernel개다. PyTorch `Conv1d(padding = pad)`와 같다 | CA13 |
 | CONV1D 패딩 | 입력 양쪽에 0을 pad개씩 붙인다. 0 ≤ pad ≤ kernel − 1이고 in_len + 2 × pad ≥ kernel이어야 한다. INT8 대칭 양자화라 0은 실수 0과 같다 | CA13 |
 | CONV1D stride | 1 이상의 정수면 계산한다. 하드웨어가 받는 stride 집합(시험은 1, 2, 4)은 REQ-05 범위라 1-2 사양 파일이 정한다 | CA13 |
 | CONV1D 가중치 | `weights[out_c][in_c][tap]`, 누산 항 수 = in_ch × kernel | — |
@@ -106,10 +106,10 @@ python3 -B model/ref/gen_vectors.py --out build/ref_vectors/<이름> --seed <시
 |---|---|
 | `edge_input_min`, `edge_input_max`, `edge_input_alternating` | 무작위 모델 하나에 입력 모두 −128, 모두 127, 교대((위치 + 채널)이 짝수면 −128, 홀수면 127) |
 | `edge_bias_saturation` | 커널 1 합성곱의 짝수 채널 bias를 bias 최댓값, 홀수 채널을 최솟값으로, 배율 1. 출력이 127과 −128로 포화한다(bias 폭이 \|acc\| + 128보다 넉넉할 때. `case.txt`에 개수를 적는다) |
-| `edge_acc_extreme` | 누산 항 수 경계(TC-E9 꼴). 층 0이 모든 값을 −128로 만들고, 층 1(ch_max → 2, 커널 min(kernel_max, ⌊K_max ÷ ch_max⌋))이 가중치 −128과 127로 누산의 양·음 끝을 만든다. 되돌아감이 있었는지 `case.txt`에 적는다 |
-| `edge_len_s<stride>_min` | 입력 길이 1, pad = kernel − 1. 모든 창이 양쪽 패딩에 걸친다 |
+| `edge_acc_extreme` | 누산 항 수 경계(TC-E9 꼴). 층 0이 모든 값을 −128로 만들고, 층 1(ch_max → 2, 커널 min(kernel_max, ⌊K_max ÷ ch_max⌋))이 가중치 −128과 127로 누산의 양·음 끝을 만든다(ch_max가 1이면 출력 채널이 하나라 양의 끝만 만든다). 되돌아감이 있었는지 `case.txt`에 적는다 |
+| `edge_len_s<stride>_min` | 입력 길이 1, pad = kernel − 1. 모든 창이 입력 하나와 패딩 kernel − 1개를 덮는다 |
 | `edge_len_s<stride>_exact` | pad = ⌊(kernel − 1) ÷ 2⌋, (in_len + 2 × pad − kernel)이 stride로 나누어떨어지는 길이 |
-| `edge_len_s<stride>_drop` | exact의 길이 + stride − 1. 출력 길이는 같고 끝 입력 stride − 1개를 쓰지 않는다 (stride > 1만) |
+| `edge_len_s<stride>_drop` | exact의 길이 + stride − 1. 출력 길이는 같고 패딩을 붙인 열의 끝 stride − 1자리를 쓰지 않는다. 패딩이 있으면 그 자리가 오른쪽 패딩일 수 있다 (stride > 1만) |
 | `edge_pe_remainder` | 출력 채널 수가 N − 1, N + 1, 2N − 1, 2N + 1 가운데 N이 나누지 못하고 ch_max 이하인 값(최대 세 층). 그런 값이 없으면(N = 1 등) 건너뛰고 `skipped.txt`에 적는다 |
 | `random_<번호>` | 합성곱 conv-layers-min ~ max층(out_ch 1 ~ ch_max, kernel 1 ~ kernel_max, stride는 `--strides`에서, pad는 출력 길이가 1 이상인 값 ~ kernel − 1, ReLU는 네 번에 세 번) → 네 번에 세 번은 GAP → FC, 한 번은 FC 바로 |
 
@@ -171,7 +171,7 @@ SV TB는 아래 파일만 읽는다.
 
 - 두 모델의 차이는 정수 경로의 반올림(CA10), 포화·되돌아감(CA9)이 만든 오차다. 단위는 각 층 출력의 INT8 한 칸이다. 가중치를 INT8로 바꿀 때의 오차는 들어 있지 않다(9절).
 - `error_report`는 층마다 개수, 최대 |오차|, 평균(치우침), RMS, |오차| 구간별 개수(≤ 0.5, ≤ 1, ≤ 2, ≤ 4, > 4), 포화 크기(실수 값 ≥ 127.5 또는 < −128.5)의 개수, 두 모델의 argmax를 낸다. `format_error_report`가 표로 만든다.
-- 층 하나만 보면 포화가 없을 때 |오차| ≤ 0.5다(반올림 하나). 층을 지나면 앞 층의 오차가 배율만큼 커져 쌓인다.
+- 층 하나만 보면 포화와 누산 되돌아감이 없을 때 |오차| ≤ 0.5다(반올림 하나). 되돌아감이 있으면 오차는 2^A × M ÷ 2^s 단위로 커진다. 층을 지나면 앞 층의 오차가 배율만큼 커져 쌓인다.
 
 ## 8. 시험
 

@@ -437,9 +437,10 @@ def length_edge_cases(cfg, hw):
     """패딩이 걸리는 길이 경계의 (이름, stride, kernel, pad, in_len) 목록.
 
     stride마다 :
-        min   : in_len = 1, pad = kernel − 1. 모든 창이 양쪽 패딩에 걸친다
+        min   : in_len = 1, pad = kernel − 1. 모든 창이 입력 하나와 패딩 kernel − 1개를 덮는다
         exact : pad = ⌊(kernel − 1) ÷ 2⌋, (in_len + 2 × pad − kernel)이 stride로 나누어떨어지는 in_len
-        drop  : exact의 in_len + stride − 1. 출력 길이는 exact와 같고 끝의 stride − 1개 입력을 쓰지 않는다 (stride > 1만)
+        drop  : exact의 in_len + stride − 1. 출력 길이는 exact와 같고, 패딩을 붙인 열의 끝 stride − 1자리를 쓰지 않는다
+                (패딩이 있으면 그 자리가 오른쪽 패딩일 수 있다. stride > 1만)
     """
     kernel = min(cfg.kernel_max, hw.k_max // cfg.in_ch)
     cases = []
