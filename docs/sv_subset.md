@@ -176,7 +176,7 @@ R11 ~ R13의 검사 구문은 `` `ifdef FORMAL`` 안에 있어 sby 밖 열에서
 - 실행 : 단독 `build/sv_matrix/run_p60t0_7i`, 전체 `build/sv_matrix/run_raic09i2` (2026-12-13, 18개 사례). 기존 17개 사례의 칸은 `run_sufasc62`와 같다. 경고는 viv_syn의 `Synth 8-7080` 한 줄뿐이다.
 - 0-2 mac_pipe의 전제다. INT8 × INT8 곱(signed 16비트)을 26비트로 누산하고 `>>> 4`를 낸다. TB TC1 ~ TC8은 음수 곱, 최소 곱(−128 × 127), 부호 있는 시프트(−1 >>> 4 = −1), 리셋 우선을 확인한다.
 - 부호 확장 : 대입으로 맡긴 첫 판(`product_ext = product;`, `run_lzvo_ef_`)은 값은 맞았지만 Verilator가 `WIDTHEXPAND` 경고를 내 vl_sim이 멈췄다. 크기 캐스트 `26'(product)`로 바꾸자 모든 열이 경고 없이 통과했다. 크기 캐스트는 signed 여부를 바꾸지 않는다. 복제 연결 `{{10{product[15]}}, product}`도 저장소 밖에서 깨끗했지만 결과가 unsigned라 쓰지 않는다.
-- Vivado는 OOC 합성에서 8 × 8 곱셈을 LUT로 만들었다(DSP 0, LUT 87, CARRY4 19). 로그에 그렇게 정한 까닭은 없다. 저장소 밖에서 `(* use_dsp = "yes" *)`를 붙이자 DSP48E1 1개가 되었고 그 넷리스트도 같은 TB를 통과했다.
+- Vivado는 OOC 합성에서 8 × 8 곱셈을 LUT로 만들었다(모듈 전체 : 곱셈, 26비트 누산, clear·en 선택, 레지스터를 합쳐 DSP 0, LUT 87, CARRY4 19. 곱셈기만 따로 잰 값은 없다). 로그에 그렇게 정한 까닭은 없다. 저장소 밖에서 `(* use_dsp = "yes" *)`를 붙이자 DSP48E1 1개가 되었고 그 넷리스트도 같은 TB를 통과했다.
 - 거짓 PASS 대조 : 누산 덧셈을 0 확장(`{10'b0, product}`)으로 바꾸자 음수 곱을 더하는 TC4만 FAIL(`acc_out 65649 … expected 113`).
 
 ### R16 메모
