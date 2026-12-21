@@ -53,6 +53,7 @@ class RooflineTest(unittest.TestCase):
         # N 4, 가중치 포트 4 B : 읽은 바이트 = 활성화 88 + 가중치 384 = 472, 강도 384 ÷ 472
         # 연산 천장 4 × 100 MHz = 4e8, 대역폭 천장 (1 + 4) × 100 MHz = 5e8 B/s
         # 강도 × 대역폭 = 384 ÷ 472 × 5e8 ≈ 4.07e8 > 4e8 → 연산 제한, 닿을 수 있는 값 4e8
+        # 능선 강도 = 4e8 ÷ 5e8 = 0.8 ≤ 강도 0.814
         # 도달 = 384 ÷ (108 ÷ 1e8) = 384e8 ÷ 108
         inference = predict_inference([conv_case()], make_hw(4, 4))
         point = roofline_points(inference)[0]
@@ -60,6 +61,7 @@ class RooflineTest(unittest.TestCase):
         self.assertAlmostEqual(point.intensity, 384 / 472)
         self.assertAlmostEqual(point.compute_ceiling, 4e8)
         self.assertAlmostEqual(point.bandwidth_ceiling, 5e8)
+        self.assertAlmostEqual(point.ridge_intensity, 0.8)
         self.assertEqual(point.limit, LIMIT_COMPUTE)
         self.assertAlmostEqual(point.attainable_ops_per_s, 4e8)
         self.assertAlmostEqual(point.achieved_ops_per_s, 384e8 / 108)
