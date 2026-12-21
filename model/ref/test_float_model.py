@@ -90,6 +90,11 @@ class FloatLayerTest(unittest.TestCase):
         output = run_layer_float(layer, np.array([[1, 2, 3, 4]], dtype=np.float64))
         self.assertEqual(output.tolist(), [[2.5]])
 
+    def test_unknown_layer_type(self):
+        # 층이 아닌 object → 실수 계산 함수를 고르지 못해 ValueError
+        with self.assertRaises(ValueError):
+            run_layer_float(object(), np.array([[1, 2]], dtype=np.float64))
+
 
 class ErrorReportTest(unittest.TestCase):
     """모델 전체 오차 보고 : 오차가 다음 층으로 전해지는지, 정확한 모델이면 0인지."""

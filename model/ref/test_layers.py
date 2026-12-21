@@ -15,10 +15,12 @@ from layers import (
     GapLayer,
     ModelRejected,
     argmax_first,
+    check_input,
     check_model,
     class_scores,
     conv1d_accumulators,
     conv_output_length,
+    layer_accumulators,
     run_layer_int,
     run_model_int,
 )
@@ -400,6 +402,86 @@ class RangeCheckTest(unittest.TestCase):
         layer = unit_requant_conv(1, 1, 1, 1, 0)
         with self.assertRaises(ValueError):
             run_model_int([layer], [[0, 128]], TEST_HW)
+
+    def test_input_length_zero(self):
+        # 유효한 층 하나, 입력 길이 0 → 층을 보기 전에 원인 0, 층 번호 0
+        layer = unit_requant_conv(1, 1, 1, 1, 0)
+        with self.assertRaises(ModelRejected) as caught:
+            check_model([layer], 1, 0, TEST_HW)
+        self.assertEqual(caught.exception.cause, CAUSE_SIZE_ZERO)
+        self.assertEqual(caught.exception.layer_index, 0)
+
+    def test_gap_channels_zero(self):
+        # 입력 1채널에 GAP 채널 선언 0 → 크기 0, 원인 0
+        with self.assertRaises(ModelRejected) as caught:
+            check_model([unit_gap(0)], 1, 8, TEST_HW)
+        self.assertEqual(caught.exception.cause, CAUSE_SIZE_ZERO)
+
+    def test_gap_channel_mismatch_is_shape_error(self):
+        # 입력 1채널에 GAP 채널 선언 2 → 범위 밖이 아니라 크기 불일치 (ValueError)
+        with self.assertRaises(ValueError) as caught:
+            check_model([unit_gap(2)], 1, 8, TEST_HW)
+        self.assertNotIsInstance(caught.exception, ModelRejected)
+
+    def test_fc_out_ch_zero(self):
+        # 입력 [1][2]에 FC 출력 0 → 크기 0, 원인 0
+        with self.assertRaises(ModelRejected) as caught:
+            check_model([ones_fc(1, 2, 0)], 1, 2, TEST_HW)
+        self.assertEqual(caught.exception.cause, CAUSE_SIZE_ZERO)
+
+    def test_fc_in_len_mismatch_is_shape_error(self):
+        # 입력 [1][2]에 FC in_len 3 → 크기 불일치 (ValueError)
+        with self.assertRaises(ValueError) as caught:
+            check_model([ones_fc(1, 3, 1)], 1, 2, TEST_HW)
+        self.assertNotIsInstance(caught.exception, ModelRejected)
+
+    def test_bias_count_below_out_ch(self):
+        # 출력 채널 2에 bias 1개 → 재양자화 표 길이 불일치 (ValueError)
+        layer = unit_requant_conv(1, 2, 1, 1, 0)
+        layer.bias = [0]
+        with self.assertRaises(ValueError) as caught:
+            check_model([layer], 1, 8, TEST_HW)
+        self.assertNotIsInstance(caught.exception, ModelRejected)
+        self.assertNotIsInstance(caught.exception, ParameterRangeError)
+
+    def test_weights_missing_out_channel(self):
+        # 기대 모양 [1][1][2] (in_ch 1, out_ch 1, kernel 2)에 [] → 출력 채널 수 0 ≠ 1
+        layer = unit_requant_conv(1, 1, 2, 1, 0)
+        layer.weights = []
+        with self.assertRaises(ValueError) as caught:
+            check_model([layer], 1, 8, TEST_HW)
+        self.assertNotIsInstance(caught.exception, ModelRejected)
+
+    def test_weights_missing_in_channel(self):
+        # 기대 모양 [1][1][2]에 [[]] → [0]의 입력 채널 수 0 ≠ 1
+        layer = unit_requant_conv(1, 1, 2, 1, 0)
+        layer.weights = [[]]
+        with self.assertRaises(ValueError) as caught:
+            check_model([layer], 1, 8, TEST_HW)
+        self.assertNotIsInstance(caught.exception, ModelRejected)
+
+    def test_weights_short_taps(self):
+        # 기대 모양 [1][1][2]에 [[[1]]] → [0][0]의 길이 1 ≠ 2
+        layer = unit_requant_conv(1, 1, 2, 1, 0)
+        layer.weights = [[[1]]]
+        with self.assertRaises(ValueError) as caught:
+            check_model([layer], 1, 8, TEST_HW)
+        self.assertNotIsInstance(caught.exception, ModelRejected)
+
+    def test_check_input_missing_channel(self):
+        # 기대 [1][2]에 [] → 입력 채널 수 0 ≠ 1
+        with self.assertRaises(ValueError):
+            check_input([], 1, 2)
+
+    def test_check_input_short_channel(self):
+        # 기대 [1][2]에 [[1]] → 채널 0의 길이 1 ≠ 2
+        with self.assertRaises(ValueError):
+            check_input([[1]], 1, 2)
+
+    def test_layer_accumulators_unknown_type(self):
+        # 층이 아닌 object → 누산 함수를 고르지 못해 ValueError
+        with self.assertRaises(ValueError):
+            layer_accumulators(object(), [[1, 2]], TEST_HW)
 
 
 if __name__ == '__main__':

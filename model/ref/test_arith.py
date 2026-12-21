@@ -188,6 +188,41 @@ class WidthTest(unittest.TestCase):
         # 항 하나 : 2^15 − 1 ≥ 2^14 → 16
         self.assertEqual(min_acc_width(1), 16)
 
+    def test_min_acc_width_zero_terms_is_rejected(self):
+        # K_max는 1 이상
+        with self.assertRaises(ValueError):
+            min_acc_width(0)
+
+    def test_hw_acc_width_one_is_rejected(self):
+        # A는 2 이상 (부호 비트 하나만으로는 누산기가 아니다)
+        hw = HwParams(acc_width=1, bias_width=1, mult_width=12, shift_max=20, k_max=64)
+        with self.assertRaises(ValueError):
+            check_hw_params(hw)
+
+    def test_hw_bias_width_zero_is_rejected(self):
+        # bias 폭은 1 이상
+        hw = HwParams(acc_width=24, bias_width=0, mult_width=12, shift_max=20, k_max=64)
+        with self.assertRaises(ValueError):
+            check_hw_params(hw)
+
+    def test_hw_mult_width_zero_is_rejected(self):
+        # W_M은 1 이상
+        hw = HwParams(acc_width=24, bias_width=24, mult_width=0, shift_max=20, k_max=64)
+        with self.assertRaises(ValueError):
+            check_hw_params(hw)
+
+    def test_hw_negative_shift_max_is_rejected(self):
+        # s 최댓값은 0 이상
+        hw = HwParams(acc_width=24, bias_width=24, mult_width=12, shift_max=-1, k_max=64)
+        with self.assertRaises(ValueError):
+            check_hw_params(hw)
+
+    def test_hw_k_max_zero_is_rejected(self):
+        # K_max는 1 이상
+        hw = HwParams(acc_width=24, bias_width=24, mult_width=12, shift_max=20, k_max=0)
+        with self.assertRaises(ValueError):
+            check_hw_params(hw)
+
     def test_hw_bias_wider_than_acc_is_rejected(self):
         # CA9 : bias 폭 ≤ A
         hw = HwParams(acc_width=24, bias_width=25, mult_width=12, shift_max=20, k_max=64)

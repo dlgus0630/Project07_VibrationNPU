@@ -3,6 +3,7 @@
 실행 (저장소 루트에서) : python3 -B -m unittest discover -s model/ref -p 'test_*.py' -v
 파일은 임시 폴더에 쓰고 시험이 끝나면 지운다.
 """
+from dataclasses import replace
 from pathlib import Path
 import random
 import subprocess
@@ -14,11 +15,15 @@ from arith import HwParams
 from gen_vectors import (
     GenConfig,
     channels_not_divisible,
+    check_config,
     choose_multiplier_shift,
+    clamp_bias,
     draw_int,
     edge_acc_extreme,
     generate_all,
     length_edge_cases,
+    signed_hex,
+    unsigned_hex,
     write_case,
 )
 from layers import Conv1dLayer, FcLayer, run_model_int
@@ -127,6 +132,107 @@ class EdgeChoiceTest(unittest.TestCase):
             ('edge_len_s2_exact', 2, 3, 1, 9),
             ('edge_len_s2_drop', 2, 3, 1, 10),
         ])
+
+
+class ConfigCheckTest(unittest.TestCase):
+    """생성 범위 검사(check_config) : 받아들이는 설정에서 값 하나(또는 짝 하나)만 어긋나게 한다."""
+
+    def make_small_cfg(self):
+        """K_max 4에서 받아들이는 설정 : in_ch 2, in_len 4, ch_max 4 ≤ 4, classes 2 ≤ ch_max."""
+        return GenConfig(
+            in_ch=2, in_len=4, conv_layers_min=1, conv_layers_max=1, ch_max=4, kernel_max=2,
+            strides=(1,), classes=2, pe_count=2, random_models=0,
+        )
+
+    def test_test_config_accepted(self):
+        check_config(TEST_CFG, TEST_HW)
+
+    def test_in_len_zero(self):
+        with self.assertRaises(ValueError):
+            check_config(replace(TEST_CFG, in_len=0), TEST_HW)
+
+    def test_layers_min_above_max(self):
+        # 최소 2 > 최대 1
+        with self.assertRaises(ValueError):
+            check_config(replace(TEST_CFG, conv_layers_min=2, conv_layers_max=1), TEST_HW)
+
+    def test_pe_count_zero(self):
+        with self.assertRaises(ValueError):
+            check_config(replace(TEST_CFG, pe_count=0), TEST_HW)
+
+    def test_random_models_negative(self):
+        with self.assertRaises(ValueError):
+            check_config(replace(TEST_CFG, random_models=-1), TEST_HW)
+
+    def test_strides_empty(self):
+        with self.assertRaises(ValueError):
+            check_config(replace(TEST_CFG, strides=()), TEST_HW)
+
+    def test_stride_zero(self):
+        with self.assertRaises(ValueError):
+            check_config(replace(TEST_CFG, strides=(0,)), TEST_HW)
+
+    def test_small_config_accepted_with_k_max_4(self):
+        hw = HwParams(acc_width=24, bias_width=24, mult_width=12, shift_max=20, k_max=4)
+        check_config(self.make_small_cfg(), hw)
+
+    def test_in_ch_above_k_max(self):
+        # in_ch 5 > K_max 4 (커널 1인 층의 항 수가 in_ch)
+        hw = HwParams(acc_width=24, bias_width=24, mult_width=12, shift_max=20, k_max=4)
+        with self.assertRaises(ValueError):
+            check_config(replace(self.make_small_cfg(), in_ch=5), hw)
+
+    def test_in_len_above_k_max(self):
+        # in_len 5 > K_max 4 (GAP의 항 수가 in_len)
+        hw = HwParams(acc_width=24, bias_width=24, mult_width=12, shift_max=20, k_max=4)
+        with self.assertRaises(ValueError):
+            check_config(replace(self.make_small_cfg(), in_len=5), hw)
+
+    def test_classes_above_ch_max(self):
+        # classes 3 > ch_max 2
+        with self.assertRaises(ValueError):
+            check_config(replace(TEST_CFG, ch_max=2, classes=3), TEST_HW)
+
+
+class ClampBiasTest(unittest.TestCase):
+    """bias 폭 3비트의 범위 : −2^2 ~ 2^2 − 1 = −4 ~ 3."""
+
+    def make_hw(self):
+        return HwParams(acc_width=24, bias_width=3, mult_width=12, shift_max=20, k_max=64)
+
+    def test_below_range_becomes_minus_4(self):
+        self.assertEqual(clamp_bias(-100, self.make_hw()), -4)
+
+    def test_above_range_becomes_3(self):
+        self.assertEqual(clamp_bias(100, self.make_hw()), 3)
+
+    def test_lower_edge_kept(self):
+        self.assertEqual(clamp_bias(-4, self.make_hw()), -4)
+
+    def test_upper_edge_kept(self):
+        self.assertEqual(clamp_bias(3, self.make_hw()), 3)
+
+
+class HexTest(unittest.TestCase):
+    """16진 문자열 : 4비트 부호 있는 범위 −8 ~ 7, 부호 없는 범위 0 ~ 15."""
+
+    def test_signed_upper_edge(self):
+        self.assertEqual(signed_hex(7, 4), '7')
+
+    def test_signed_lower_edge(self):
+        # −8 = 0b1000 → 8
+        self.assertEqual(signed_hex(-8, 4), '8')
+
+    def test_signed_above_range(self):
+        with self.assertRaises(ValueError):
+            signed_hex(8, 4)
+
+    def test_unsigned_upper_edge(self):
+        self.assertEqual(unsigned_hex(15, 4), 'f')
+
+    def test_unsigned_above_range(self):
+        with self.assertRaises(ValueError):
+            unsigned_hex(16, 4)
 
 
 class AccExtremeTest(unittest.TestCase):
@@ -263,6 +369,18 @@ class DeterminismTest(unittest.TestCase):
             self.assertEqual(names[0], 'edge_input_min')
             self.assertEqual(names[-1], 'random_001')
 
+    def test_one_pe_skips_remainder_case(self):
+        # PE 1은 모든 채널 수를 나누므로 edge_pe_remainder가 빠진다 : 16 − 1 = 15개
+        # skipped.txt에 사유 한 줄
+        with tempfile.TemporaryDirectory() as folder:
+            names = generate_all(Path(folder), 11, replace(TEST_CFG, pe_count=1), TEST_HW)
+            self.assertEqual(len(names), 15)
+            self.assertNotIn('edge_pe_remainder', names)
+            self.assertFalse((Path(folder) / 'edge_pe_remainder').exists())
+            skipped = (Path(folder) / 'skipped.txt').read_text(encoding='utf-8').splitlines()
+            self.assertEqual(len(skipped), 1)
+            self.assertTrue(skipped[0].startswith('edge_pe_remainder : PE 수 1'))
+
 
 class CommandLineTest(unittest.TestCase):
     """명령줄 실행 : 빈 폴더에는 쓰고, 비어 있지 않은 폴더는 거부한다. 잘못된 인수는 역추적 없이 종료 코드 2로 멈춘다."""
@@ -324,6 +442,20 @@ class CommandLineTest(unittest.TestCase):
             self.assertTrue((out_dir / 'edge_len_s1_exact').is_dir())
             self.assertFalse((out_dir / 'edge_len_s2_min').exists())
             self.assertFalse((out_dir / 'cases.txt').exists())
+
+    def test_one_pe_reports_skipped_case(self):
+        # 기존 인수에서 PE 수만 1로 바꾼다. edge_pe_remainder가 빠져
+        # 사례 수 = 입력 경계 3 + bias 1 + 누산 1 + 길이 (stride 1 : 2, stride 2·4 : 3씩) 8 + 무작위 1 = 14
+        # stdout에 "건너뛴 사례 :"와 skipped.txt의 사유 줄
+        with tempfile.TemporaryDirectory() as folder:
+            out_dir = Path(folder) / 'vectors'
+            command = self.command(out_dir)
+            command[command.index('--pe-count') + 1] = '1'
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('사례 14개', result.stdout)
+            self.assertIn('건너뛴 사례 :', result.stdout)
+            self.assertIn('edge_pe_remainder : PE 수 1', result.stdout)
 
 
 if __name__ == '__main__':
