@@ -349,7 +349,7 @@ name = "START"
 lsb = 1
 width_rule = "flag"
 access = "pulse"
-doc = "1을 쓰면 지금 창으로 한 번 추론 (RUN 0일 때. 아니면 EX5)"
+doc = "1을 쓰면 지금 창으로 한 번 추론 (RUN, BUSY, RUNNING이 모두 0일 때. 아니면 EX5)"
 
 [[regmap.registers.fields]]
 name = "ABORT"

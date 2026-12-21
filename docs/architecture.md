@@ -151,7 +151,7 @@ ERR_STATUS (한 번 서면 남음, 1을 쓰면 지움) :
 
 ERR_INFO (읽기 전용) : 처음 난 CFG_RANGE의 층 번호와 원인. 원인 0 = 크기 0, 1 = 최댓값 초과, 2 = 지원하지 않는 층 종류, 3 = 버퍼 범위를 넘음, 4 = 마지막 층 표시 없음. 층 번호 폭은 REQ-05 층 수 최댓값에서 나온다, [미정] 1-1. ERR_STATUS.CFG_RANGE를 지우면 함께 지워진다.
 
-카운터 (읽기 전용) : DEADLINE_CNT, OVERRUN_CNT, DROP_CNT, CAPTURE_DROP_CNT, CLIP_CNT(입력 양자화 포화, REQ-13), DR_RATE·RD_RATE(1초 창의 data-ready 수·읽기 완료 수, REQ-14), 그리고 1.2절의 성능 카운터(REQ-12). 결과 레지스터 RESULT에는 1.2절의 결과 필드를 둔다.
+카운터 (읽기 전용) : DEADLINE_CNT, OVERRUN_CNT, DROP_CNT, CAPTURE_DROP_CNT, CLIP_CNT(입력 양자화 포화, REQ-13), DR_RATE·RD_RATE(1초 창의 data-ready 수·읽기 완료 수, REQ-14), 그리고 1.2절의 성능 카운터(REQ-12). 1.2절의 결과 필드는 점수를 담는 RESULT 창과 레지스터 RESULT_INFO(argmax, 표시 비트), RESULT_SEQ, RESULT_SAMPLE, LATENCY_CYCLES로 나눠 둔다(CA23, 사양 파일).
 
 ### 3.2 예외 동작 표
 
@@ -161,8 +161,8 @@ ERR_INFO (읽기 전용) : 처음 난 CFG_RANGE의 층 번호와 원인. 원인 
 
 | 번호 | 상황 | 동작 | 상태 비트 | 복구 (소프트웨어) | 시험 번호 |
 |---|---|---|---|---|---|
-| EX1 | 범위 밖 설정 : 층 크기 0 (채널, 길이, 커널, 층 수 가운데 0) | 거부하고 오류 비트. RUN·START를 받아들이지 않고 추론을 시작하지 않는다 | ERR_STATUS.CFG_RANGE, ERR_INFO(층 번호, 원인 0) | 컴파일러 출력과 적재 내용을 확인하고 디스크립터를 다시 쓴 뒤 CFG_RANGE를 지우고 RUN | TC-E1 (코어 RTL 뒤 작성) |
-| EX2 | 범위 밖 설정 : 최댓값 초과 (REQ-05 최댓값, 누산 항 수 > K_max(CONV1D in_ch × k, FC in_ch × in_len, GAP in_len), pad > k − 1(CA13), 시작 주소 + 길이가 버퍼 깊이를 넘음, 마지막 층 표시 없음) | 거부하고 오류 비트. EX1과 같다 | ERR_STATUS.CFG_RANGE, ERR_INFO(원인 1, 3, 4) | EX1과 같다 | TC-E2 (코어 RTL 뒤 작성) |
+| EX1 | 범위 밖 설정 : 층 크기 0 (채널, 길이, 층 수, CONV1D의 커널 가운데 0. FC·GAP은 kernel·stride·pad를 0으로 두는 것이 정상 인코딩이다(CA22)) | 거부하고 오류 비트. RUN·START를 받아들이지 않고 추론을 시작하지 않는다 | ERR_STATUS.CFG_RANGE, ERR_INFO(층 번호, 원인 0) | 컴파일러 출력과 적재 내용을 확인하고 디스크립터를 다시 쓴 뒤 CFG_RANGE를 지우고 RUN | TC-E1 (코어 RTL 뒤 작성) |
+| EX2 | 범위 밖 설정 : 최댓값 초과 (REQ-05 최댓값, 누산 항 수 > K_max(CONV1D in_ch × k, FC in_ch × in_len, GAP in_len), CONV1D의 pad > k − 1(CA13), 시작 주소 + 길이가 버퍼 깊이를 넘음, 마지막 층 표시 없음) | 거부하고 오류 비트. EX1과 같다 | ERR_STATUS.CFG_RANGE, ERR_INFO(원인 1, 3, 4) | EX1과 같다 | TC-E2 (코어 RTL 뒤 작성) |
 | EX3 | 범위 밖 설정 : 지원하지 않는 층 종류 (CONV1D, FC, GAP 밖의 값) | 거부하고 오류 비트. EX1과 같다 | ERR_STATUS.CFG_RANGE, ERR_INFO(원인 2) | EX1과 같다 | TC-E3 (코어 RTL 뒤 작성) |
 | EX4 | 실행 중 설정이나 가중치 쓰기 (STATUS.LOCKED = 1일 때 디스크립터, 가중치, 재양자화 표, clk_c 쪽 설정 쓰기. SENSOR_EN = 1일 때 스트림 엔진 설정 쓰기) | 거부하고 오류 비트. 쓰기를 버리고 AXI 응답은 SLVERR. 이번 추론은 바뀌지 않는다 | ERR_STATUS.WR_LOCKED | ABORT 또는 RUN 0 → STATUS.LOCKED 0 확인(RUN 요청, 완료 전 START, BUSY가 모두 풀림) → 다시 쓴다. 스트림 엔진 설정은 SENSOR_EN을 0으로 내린 뒤 쓴다. CTRL, IRQ, 지우기 비트는 잠기지 않는다 | TC-E4 (코어 RTL 뒤 작성) |
 | EX5 | 실행 중 START (RUN = 1, BUSY = 1, RUNNING = 1 가운데 하나일 때 START) | 거부하고 오류 비트. 진행 중 추론은 그대로 간다 | ERR_STATUS.START_REJ | 단발 추론은 RUN 0에서 STATUS.BUSY와 RUNNING이 모두 0일 때 START를 다시 쓴다. 자동 실행은 RUN을 쓴다 | TC-E5 (코어 RTL 뒤 작성) |
