@@ -265,7 +265,7 @@ class DeterminismTest(unittest.TestCase):
 
 
 class CommandLineTest(unittest.TestCase):
-    """명령줄 실행 : 빈 폴더에는 쓰고, 비어 있지 않은 폴더는 거부한다."""
+    """명령줄 실행 : 빈 폴더에는 쓰고, 비어 있지 않은 폴더는 거부한다. 잘못된 인수는 역추적 없이 종료 코드 2로 멈춘다."""
 
     def command(self, out_dir):
         return [
@@ -288,6 +288,42 @@ class CommandLineTest(unittest.TestCase):
             (Path(folder) / 'old.txt').write_text('x', encoding='ascii')
             result = subprocess.run(self.command(folder), capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
+
+    def test_bias_wider_than_acc_stops_without_traceback(self):
+        # 기존 인수에서 bias 폭만 25로 바꾼다. 25 > A 24 → check_hw_params의 ValueError (CA9 : bias 폭 ≤ A)
+        # main이 잡아 "멈춤 : …" 한 줄과 종료 코드 2로 끝낸다. 검사가 폴더를 만들기 전이라 폴더가 생기지 않고,
+        # "일부 사례만 남았다" 안내도 나오지 않는다
+        with tempfile.TemporaryDirectory() as folder:
+            out_dir = Path(folder) / 'vectors'
+            command = self.command(out_dir)
+            command[command.index('--bias-width') + 1] = '25'
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('멈춤 :', result.stderr)
+            self.assertNotIn('Traceback', result.stderr)
+            self.assertNotIn('Traceback', result.stdout)
+            self.assertNotIn('일부 사례만 남았다', result.stderr)
+            self.assertFalse(out_dir.exists())
+
+    def test_mult_width_one_stops_after_partial_cases(self):
+        # 기존 인수에서 W_M만 1로 바꾼다. M ≤ 2^1 − 1 = 1이라 s = 0에서 배율 1.5 이상을 담지 못한다
+        # (M = ⌊배율 + 0.5⌋ ≥ 2). 시드 3에서 경계 사례는 edge_input_min ~ edge_len_s1_exact(7개)까지 쓰이고,
+        # edge_len_s2_min(입력 길이 1이라 누산이 작아 배율 4.11)에서 choose_multiplier_shift가 ValueError를 낸다
+        # main은 "멈춤 : …"과 "일부 사례만 남았다" 안내를 쓰고 종료 코드 2. cases.txt는 끝에 쓰므로 없다
+        with tempfile.TemporaryDirectory() as folder:
+            out_dir = Path(folder) / 'vectors'
+            command = self.command(out_dir)
+            command[command.index('--mult-width') + 1] = '1'
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn('멈춤 :', result.stderr)
+            self.assertNotIn('Traceback', result.stderr)
+            self.assertNotIn('Traceback', result.stdout)
+            self.assertIn('일부 사례만 남았다', result.stderr)
+            self.assertTrue((out_dir / 'edge_input_min').is_dir())
+            self.assertTrue((out_dir / 'edge_len_s1_exact').is_dir())
+            self.assertFalse((out_dir / 'edge_len_s2_min').exists())
+            self.assertFalse((out_dir / 'cases.txt').exists())
 
 
 if __name__ == '__main__':
